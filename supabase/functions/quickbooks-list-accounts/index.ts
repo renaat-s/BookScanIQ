@@ -1,12 +1,11 @@
 // QuickBooks Chart of Accounts loader.
 // Uses the user's stored quickbooks_refresh_token + qb_realm_id to:
-//   1. Mint a fresh access_token from Intuit (refresh_token grant).
+//   1. Ask the n8n renew-accounting-token chain for a fresh access_token.
 //   2. Query the user's Chart of Accounts.
 //   3. Return [{ id, name, accountType, classification }] for the UI.
 //
-// We deliberately do NOT persist the new refresh_token rotation here unless
-// Intuit returns a new one, in which case we update user_credentials so the
-// next call still works.
+// Gate 1 (Q45 path a): READ-ONLY for tokens - n8n is the sole renewer of
+// Xero/QuickBooks tokens; this function never writes user_credentials.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 import { corsHeadersFor } from "../_shared/cors.ts";
@@ -39,8 +38,6 @@ Deno.serve(async (req: Request) => {
     const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
     const SUPABASE_ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
     const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-    const QB_CLIENT_ID = Deno.env.get("QUICKBOOKS_CLIENT_ID")!;
-    const QB_CLIENT_SECRET = Deno.env.get("QUICKBOOKS_CLIENT_SECRET")!;
     const QB_ENV = (Deno.env.get("QUICKBOOKS_ENVIRONMENT") ?? "production")
       .toLowerCase();
 
@@ -70,40 +67,64 @@ Deno.serve(async (req: Request) => {
       return json({ error: "QuickBooks is not connected" }, 409);
     }
 
-    // 1) Refresh the access token
-    const basicAuth = btoa(`${QB_CLIENT_ID}:${QB_CLIENT_SECRET}`);
-    const tokenRes = await fetch(
-      "https://oauth.platform.intuit.com/oauth2/v1/tokens/bearer",
-      {
-        method: "POST",
-        headers: {
-          Authorization: `Basic ${basicAuth}`,
-          "Content-Type": "application/x-www-form-urlencoded",
-          Accept: "application/json",
-        },
-        body: new URLSearchParams({
-          grant_type: "refresh_token",
-          refresh_token: creds.quickbooks_refresh_token,
-        }),
-      },
-    );
-    const tokenJson = await tokenRes.json();
-    if (!tokenRes.ok) {
-      console.error("QB token refresh failed:", tokenJson);
+    // 1) Obtain a fresh access token via n8n (Gate 1 / Q45 path a: n8n is the
+    // SOLE renewer; this function never refreshes or persists tokens itself).
+    // Failure keeps the original 400 { error, detail } shape.
+    const renewUrl = (Deno.env.get("N8N_BACKFILL_WEBHOOK_URL") ?? "")
+      .replace(/\/start-backfill\/?$/, "/renew-accounting-token");
+    const renewSecret = Deno.env.get("N8N_WEBHOOK_SECRET");
+    if (!renewUrl || !renewSecret) {
+      console.error("quickbooks-list-accounts: renew webhook URL/secret not configured");
       return json(
-        { error: "Failed to refresh QuickBooks access token", detail: tokenJson },
+        {
+          error: "Failed to refresh QuickBooks access token",
+          detail: { reason: "renew webhook not configured" },
+        },
         400,
       );
     }
-    const accessToken: string = tokenJson.access_token;
-    const newRefreshToken: string | undefined = tokenJson.refresh_token;
 
-    // Persist rotated refresh token (Intuit rotates ~every 100 days)
-    if (newRefreshToken && newRefreshToken !== creds.quickbooks_refresh_token) {
-      await adminClient
-        .from("user_credentials")
-        .update({ quickbooks_refresh_token: newRefreshToken })
-        .eq("user_id", userId);
+    let accessToken: string | null = null;
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 30_000);
+      const renewRes = await fetch(renewUrl, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-workflow-secret": renewSecret,
+        },
+        body: JSON.stringify({ userId, provider: "quickbooks" }),
+        signal: controller.signal,
+      });
+      clearTimeout(timer);
+      const renewJson = await renewRes.json().catch(() => null);
+      if (!renewRes.ok || !renewJson?.qb_access_token) {
+        console.error("QB renew webhook failed:", renewRes.status, renewJson);
+        return json(
+          { error: "Failed to refresh QuickBooks access token", detail: renewJson },
+          400,
+        );
+      }
+      accessToken = renewJson.qb_access_token as string;
+    } catch (err) {
+      console.error("QB renew webhook error:", err);
+      return json(
+        {
+          error: "Failed to refresh QuickBooks access token",
+          detail: { message: (err as Error).message },
+        },
+        400,
+      );
+    }
+    if (!accessToken) {
+      return json(
+        {
+          error: "Failed to refresh QuickBooks access token",
+          detail: { reason: "no access token returned" },
+        },
+        400,
+      );
     }
 
     // 2) Query Chart of Accounts

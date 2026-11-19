@@ -1,6 +1,7 @@
 // Lists recent Xero invoices for the authenticated user.
-// Uses the stored xero_refresh_token to mint a fresh access token,
-// then queries /api.xro/2.0/Invoices for the most recent records.
+// Gate 1 (Q45 path a): this function is READ-ONLY for tokens - n8n is the sole
+// renewer. A fresh access token is obtained from the n8n renew-accounting-token
+// webhook (which also persists any rotation), then queries /api.xro/2.0/Invoices.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 import { corsHeadersFor } from "../_shared/cors.ts";
@@ -25,8 +26,6 @@ if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders }
     const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
     const SUPABASE_ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
     const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-    const XERO_CLIENT_ID = Deno.env.get("XERO_CLIENT_ID")!;
-    const XERO_CLIENT_SECRET = Deno.env.get("XERO_CLIENT_SECRET")!;
 
     const userClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
       global: { headers: { Authorization: authHeader } },
@@ -46,33 +45,44 @@ if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders }
       return json({ connected: false, transactions: [] });
     }
 
-    // Refresh access token
-    const basic = btoa(`${XERO_CLIENT_ID}:${XERO_CLIENT_SECRET}`);
-    const tokenRes = await fetch("https://identity.xero.com/connect/token", {
-      method: "POST",
-      headers: {
-        Authorization: `Basic ${basic}`,
-        "Content-Type": "application/x-www-form-urlencoded",
-      },
-      body: new URLSearchParams({
-        grant_type: "refresh_token",
-        refresh_token: creds.xero_refresh_token,
-      }),
-    });
-    const tokenJson = await tokenRes.json();
-    if (!tokenRes.ok) {
-      console.error("Xero refresh failed:", tokenJson);
+    // Gate 1 (Q45 path a): n8n is the SOLE renewer of accounting tokens.
+    // Ask the n8n renew-accounting-token chain to refresh + persist, then reuse
+    // the returned access token. Fail-open with the exact previous shape on any
+    // error (never falls through to the 500 handler for refresh problems).
+    const renewUrl = (Deno.env.get("N8N_BACKFILL_WEBHOOK_URL") ?? "")
+      .replace(/\/start-backfill\/?$/, "/renew-accounting-token");
+    const renewSecret = Deno.env.get("N8N_WEBHOOK_SECRET");
+    if (!renewUrl || !renewSecret) {
+      console.error("xero-list-transactions: renew webhook URL/secret not configured");
       return json({ connected: false, error: "Token refresh failed", transactions: [] }, 200);
     }
 
-    const accessToken = tokenJson.access_token as string;
-    const newRefresh = tokenJson.refresh_token as string;
-    // Persist rotated refresh token
-    if (newRefresh && newRefresh !== creds.xero_refresh_token) {
-      await admin
-        .from("user_credentials")
-        .update({ xero_refresh_token: newRefresh })
-        .eq("user_id", userId);
+    let accessToken: string | null = null;
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 30_000);
+      const renewRes = await fetch(renewUrl, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-workflow-secret": renewSecret,
+        },
+        body: JSON.stringify({ userId, provider: "xero" }),
+        signal: controller.signal,
+      });
+      clearTimeout(timer);
+      const renewJson = await renewRes.json().catch(() => null);
+      if (!renewRes.ok || !renewJson?.xero_access_token) {
+        console.error("Xero renew webhook failed:", renewRes.status, renewJson);
+        return json({ connected: false, error: "Token refresh failed", transactions: [] }, 200);
+      }
+      accessToken = renewJson.xero_access_token as string;
+    } catch (err) {
+      console.error("Xero renew webhook error:", err);
+      return json({ connected: false, error: "Token refresh failed", transactions: [] }, 200);
+    }
+    if (!accessToken) {
+      return json({ connected: false, error: "Token refresh failed", transactions: [] }, 200);
     }
 
     // Fetch most recent invoices (page 1, sorted by date desc)
