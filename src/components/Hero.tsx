@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
-import { Zap, Shield, TrendingUp, FolderSync, Loader2, CheckCircle, ExternalLink, LayoutDashboard } from "lucide-react";
+import { FolderSync, Loader2, CheckCircle, ExternalLink, LayoutDashboard } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
@@ -226,20 +226,6 @@ const Hero = () => {
               )}
             </div>
 
-            <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-3 pt-6">
-              <div className="flex items-center gap-2.5 px-4 py-2 rounded-md border border-primary/25 bg-primary/5">
-                <Shield className="w-4 h-4 text-primary" />
-                <span className="font-mono text-xs uppercase tracking-[0.18em] text-foreground/80">99% Accuracy</span>
-              </div>
-              <div className="flex items-center gap-2.5 px-4 py-2 rounded-md border border-primary/25 bg-primary/5">
-                <TrendingUp className="w-4 h-4 text-primary" />
-                <span className="font-mono text-xs uppercase tracking-[0.18em] text-foreground/80">80% Time Saved</span>
-              </div>
-              <div className="flex items-center gap-2.5 px-4 py-2 rounded-md border border-primary/25 bg-primary/5">
-                <Zap className="w-4 h-4 text-primary" />
-                <span className="font-mono text-xs uppercase tracking-[0.18em] text-foreground/80">5min Setup</span>
-              </div>
-            </div>
           </div>
 
         </div>

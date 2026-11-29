@@ -718,29 +718,51 @@ const DetectInvoices = () => {
                 <div className="mx-auto w-16 h-16 bg-destructive/10 rounded-full flex items-center justify-center">
                   <AlertCircle className="w-8 h-8 text-destructive" />
                 </div>
-                <CardTitle className="text-2xl text-destructive">Scan Failed</CardTitle>
-                <CardDescription className="text-base">
-                  We couldn't start the {selectedScanType === 'forward' ? 'forward' : 'backlog'} scan. 
-                  Would you like to try again?
-                </CardDescription>
+                {selectedScanType === 'backfill' ? (
+                  <>
+                    <CardTitle className="text-2xl text-destructive">Still Processing</CardTitle>
+                    <CardDescription className="text-base">
+                      Looks like you have a lot of Backlog, please allow time for the scan to complete.
+                    </CardDescription>
+                  </>
+                ) : (
+                  <>
+                    <CardTitle className="text-2xl text-destructive">Scan Failed</CardTitle>
+                    <CardDescription className="text-base">
+                      We couldn't start the {selectedScanType === 'forward' ? 'forward' : 'backlog'} scan. 
+                      Would you like to try again?
+                    </CardDescription>
+                  </>
+                )}
               </CardHeader>
               <CardContent className="space-y-3">
-                <Button 
-                  onClick={() => {
-                    if (selectedScanType === 'backfill' && backlogDuration) {
-                      handleStartScan('backfill', backlogDuration);
-                    } else if (selectedScanType === 'forward') {
-                      handleStartScan('forward');
-                    } else {
-                      setStep('select-scan');
-                    }
-                  }} 
-                  className="w-full" 
-                  size="lg"
-                  variant="hero"
-                >
-                  Try Again
-                </Button>
+                {selectedScanType === 'backfill' ? (
+                  <Button 
+                    onClick={() => setStep('select-scan')}
+                    variant="outline" 
+                    className="w-full" 
+                    size="lg"
+                  >
+                    Check Back Later
+                  </Button>
+                ) : (
+                  <Button 
+                    onClick={() => {
+                      if (selectedScanType === 'backfill' && backlogDuration) {
+                        handleStartScan('backfill', backlogDuration);
+                      } else if (selectedScanType === 'forward') {
+                        handleStartScan('forward');
+                      } else {
+                        setStep('select-scan');
+                      }
+                    }} 
+                    className="w-full" 
+                    size="lg"
+                    variant="hero"
+                  >
+                    Try Again
+                  </Button>
+                )}
                 <Button 
                   onClick={() => setStep('select-scan')} 
                   variant="outline" 
