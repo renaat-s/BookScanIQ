@@ -263,6 +263,9 @@ Deno.serve(async (req) => {
 
       if (type !== "uncategorized" && amt === 0) continue;
 
+      // Ghost guard: never mirror failed-extraction junk (A0 defaults) into the ledger
+      if (vendor.toLowerCase() === "unknown vendor" && amt === 0) continue;
+
       const d = colIdx.date >= 0 ? parseDate(r[colIdx.date]) : null;
       const entryDate = d ? d.toISOString().slice(0, 10) : null;
       const month = d
