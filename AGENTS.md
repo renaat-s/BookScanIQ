@@ -740,3 +740,42 @@ Credits topped up, but "an additional issue persisted" - user deferred; revisit 
     ⚠ All 7 `Downloads\BookScanIQ-*.md` docs were batch-deleted 15:08 + restored from Recycle Bin
     same day (never git-tracked — consider committing or backing up).
 
+---
+
+## Outstanding Frontend Points (Saved to Memory — Not Blocking Phase E)
+
+### 1. "Website is not verified" Google OAuth bounce page
+- **Status:** Cannot be fixed from frontend code — served by Google's OAuth server, not BookScanIQ
+- **Root cause:** Google Cloud project `bookscaniq` uses sensitive scopes (`gmail.readonly`, `drive.file`) but is not formally verified
+- **Workaround:** Users click through once; Google remembers consent per-user after that
+- **Options to remove:** (a) Complete Google app verification, (b) Add users as test users in Google Cloud Console (free, but 100-user cap)
+- **Code location:** `src/contexts/AuthContext.tsx:180-196` — `signInWithGoogle` redirects to Google's OAuth server
+
+### 2. Video thumbnail/subtitles/audio still say "InvoiceIQ"
+- **Status:** Asset filenames renamed; `.asset.json` metadata updated; code references updated in `AboutBookScanIQ.tsx`
+- **What remains (requires video editing software — out of operational scope):**
+  - Replace video thumbnail image (remove "InvoiceIQ" branding)
+  - Edit embedded subtitle track (change "InvoiceIQ" to "BookScanIQ")
+  - Re-record/dub spoken audio (remove "InvoiceIQ" spoken name)
+  - Replace `app/src/assets/BookScanIQ_AD_Captioned.mp4` once edited
+
+### 3. `www.bookscaniq.com` as main Google search result
+- **Status:** DNS configured for both `bookscaniq.com` and `www.bookscaniq.com` → Render (216.24.57.1), TLS issued for both
+- **Canonical URL:** `index.html` line 33 sets `https://bookscaniq.com`
+- **What remains:** Google decides which URL to show as "main result" in search — not controllable from code
+
+---
+
+## Phase E — Remaining Retirement Gates
+
+| Gate | Item | Status |
+|------|------|--------|
+| Gate 1 | Q45 fixed (app read-only, n8n sole renewer) | ✅ Cleared 2026-11-17 |
+| Gate 2 | Q52 real-invoice E2E test passes | ⛔ Blocked — OpenAI credits needed for G15/H7 interpreters |
+| Gate 3 | Final old-DB export + row-count comparison | ⏸ Pending Lovable request |
+| Gate 4 | Fresh backup + test restore | ⏸ Owner: "do last" |
+| Gate 5 | Lovable preview callbacks removed (Google/Xero/Intuit) | ⏸ Browser work + owner 2FA |
+| Gate 6 | Old service-role key rotated | ⏸ Pending owner approval |
+
+**Additional Lovable open items:** fresh backup + test restore, n8n encryption key rotation, Q47/Q52 E2E, Q56/Q57 SMTP + auto-clear/exchange-rates, Q22/Q26 function list evidence, leftover secrets on disk (`n8n-inventory/`, `dump-full.sql`, VM backup JSONs).
+
