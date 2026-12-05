@@ -195,6 +195,26 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     return { error: error as Error | null };
   };
 
+  /** Refresh the session, returning the new session or null if invalid. */
+  const refreshSession = async (): Promise<Session | null> => {
+    const { data, error } = await supabase.auth.refreshSession();
+    if (error || !data.session) {
+      console.error('Session refresh failed:', error?.message);
+      return null;
+    }
+    setSession(data.session);
+    setUser(data.session.user);
+    if (data.session.provider_token) {
+      setProviderToken(data.session.provider_token);
+    }
+    if (data.session.provider_refresh_token && data.session.user) {
+      setTimeout(() => {
+        storeRefreshToken(data.session.user.id, data.session.provider_refresh_token!);
+      }, 0);
+    }
+    return data.session;
+  };
+
   const signOut = async () => {
     // Mark this sign-out as intentional so the SIGNED_OUT event handler clears
     // state instead of trying to recover the session.
@@ -221,7 +241,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ user, session, loading, providerToken, subscription, checkSubscription, signInWithGoogle, signOut, deleteAccount }}>
+    <AuthContext.Provider value={{ user, session, loading, providerToken, subscription, checkSubscription, signInWithGoogle, signOut, deleteAccount, refreshSession }}>
       {children}
     </AuthContext.Provider>
   );

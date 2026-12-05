@@ -15,7 +15,7 @@ const SUBHEAD = "Stop wasting hours on manual invoice processing. BookScanIQ's A
 
 
 const Hero = () => {
-  const { user, signInWithGoogle } = useAuth();
+  const { user, signInWithGoogle, refreshSession } = useAuth();
   const [directoryInstalled, setDirectoryInstalled] = useState(false);
   const [installing, setInstalling] = useState(false);
   const [checkingStatus, setCheckingStatus] = useState(false);
@@ -93,9 +93,21 @@ const Hero = () => {
 
     setInstalling(true);
     try {
+      // Refresh the session before invoking the edge function so that
+      // stale tokens (e.g. after account deletion/recreation) are replaced.
+      const refreshed = await refreshSession();
+      if (!refreshed) {
+        throw new Error("Session expired. Please sign in again.");
+      }
+
       const { data, error } = await supabase.functions.invoke("install-directory");
 
       if (error) {
+        // Surface 401/unauthorized as a clear re-auth prompt
+        const msg = (error as Error).message || "";
+        if (msg.includes("401") || msg.includes("Invalid token") || msg.includes("unauthorized")) {
+          throw new Error("Your session expired. Please sign in again, then try Sync My Workspace.");
+        }
         throw new Error(error.message);
       }
 
