@@ -722,6 +722,7 @@ const DetectInvoices = () => {
                     <AlertCircle className="w-8 h-8 text-destructive" />
                   )}
                 </div>
+                {selectedScanType === 'backfill' ? (
                   <div>
                     <CardTitle className="text-2xl text-warning">Still Processing</CardTitle>
                     <CardDescription className="text-base">
