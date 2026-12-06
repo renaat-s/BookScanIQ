@@ -76,12 +76,14 @@ export const ScanProgressCard = ({ jobId, onComplete, onBack }: ScanProgressCard
       } : null);
 
       // Also update the backend so the state is persisted
-      supabase.functions.invoke('update-scan-progress', {
+      await supabase.functions.invoke('update-scan-progress', {
         body: {
           jobId,
           status: 'failed',
           errorMessage: 'The scan timed out, no emails were scanned within 60 seconds. Please check your inbox connection and try again.',
         },
+      }).catch((err) => {
+        console.error('Failed to update scan job status:', err);
       });
     }
   }, [timedOut, job, jobId]);

@@ -1,11 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { getScanAllowance } from "../_shared/scan-allowance.ts";
-
-
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-};
+import { corsHeadersFor } from "../_shared/cors.ts";
 
 interface InvoiceData {
   'Invoice Vendor'?: string;
@@ -32,7 +27,7 @@ interface ProgressUpdate {
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') {
-    return new Response(null, { headers: corsHeaders });
+    return new Response(null, { headers: corsHeadersFor(req) });
   }
 
   try {
@@ -60,7 +55,7 @@ Deno.serve(async (req) => {
     if (!isWorkflowCaller && !callerUserId) {
       return new Response(
         JSON.stringify({ error: 'Unauthorized' }),
-        { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
+        { status: 401, headers: { ...corsHeadersFor(req), 'Content-Type': 'application/json' } },
       );
     }
 
@@ -73,7 +68,7 @@ Deno.serve(async (req) => {
     if (!body) {
       return new Response(
         JSON.stringify({ error: 'Invalid JSON body' }),
-        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
+        { status: 400, headers: { ...corsHeadersFor(req), 'Content-Type': 'application/json' } },
       );
     }
     const { jobId, status, totalEmails, processedEmails, invoicesFound, errorMessage, invoices } = body;
@@ -82,7 +77,7 @@ Deno.serve(async (req) => {
       console.error('Missing required jobId field');
       return new Response(
         JSON.stringify({ error: 'jobId is required' }),
-        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        { status: 400, headers: { ...corsHeadersFor(req), 'Content-Type': 'application/json' } }
       );
     }
 
@@ -99,6 +94,15 @@ Deno.serve(async (req) => {
       updateData.completed_at = new Date().toISOString();
     }
 
+    // A JWT caller may only touch their own job; the workflow secret may touch any.
+    // Authorization check happens BEFORE any database write.
+    if (!isWorkflowCaller && jobData && jobData.user_id !== callerUserId) {
+      return new Response(
+        JSON.stringify({ error: 'Not authorized for this job' }),
+        { status: 403, headers: { ...corsHeadersFor(req), 'Content-Type': 'application/json' } },
+      );
+    }
+
     const { data: jobData, error: jobError } = await supabaseClient
       .from('scan_jobs')
       .update(updateData)
@@ -110,15 +114,7 @@ Deno.serve(async (req) => {
       console.error('Failed to update scan job:', jobError);
       return new Response(
         JSON.stringify({ error: 'Failed to update scan job', details: jobError.message }),
-        { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      );
-    }
-
-    // A JWT caller may only touch their own job; the workflow secret may touch any.
-    if (!isWorkflowCaller && jobData.user_id !== callerUserId) {
-      return new Response(
-        JSON.stringify({ error: 'Not authorized for this job' }),
-        { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        { status: 500, headers: { ...corsHeadersFor(req), 'Content-Type': 'application/json' } }
       );
     }
 
@@ -222,7 +218,7 @@ Deno.serve(async (req) => {
         blocked: blockedCount,
         allowance: allowanceSnapshot,
       }),
-      { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      { status: 200, headers: { ...corsHeadersFor(req), 'Content-Type': 'application/json' } }
     );
 
 
@@ -230,7 +226,7 @@ Deno.serve(async (req) => {
     console.error('Error in update-scan-progress:', error);
     return new Response(
       JSON.stringify({ error: 'Internal server error' }),
-      { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      { status: 500, headers: { ...corsHeadersFor(req), 'Content-Type': 'application/json' } }
     );
   }
 });

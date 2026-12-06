@@ -31,23 +31,29 @@ const SavingsWidget = ({ documentsThisMonth }: Props) => {
 
   useEffect(() => {
     if (!user) return;
+    let mounted = true;
     (async () => {
       const { data } = await supabase
         .from("profiles")
         .select("minutes_per_doc")
         .eq("user_id", user.id)
         .maybeSingle();
-      const m = (data as { minutes_per_doc?: number } | null)?.minutes_per_doc ?? 5;
-      setMinutesPerDoc(m);
-      setDraftMinutes(String(m));
+      if (mounted) {
+        const m = (data as { minutes_per_doc?: number } | null)?.minutes_per_doc ?? 5;
+        setMinutesPerDoc(m);
+        setDraftMinutes(String(m));
+      }
     })();
     (async () => {
       try {
         const { data } = await supabase.functions.invoke("check-subscription");
-        if (data?.tier) setTier(data.tier);
-        if (data?.is_developer) setIsDev(true);
+        if (mounted) {
+          if (data?.tier) setTier(data.tier);
+          if (data?.is_developer) setIsDev(true);
+        }
       } catch {/* silent */}
     })();
+    return () => { mounted = false; };
   }, [user]);
 
   const saveMinutes = async () => {
