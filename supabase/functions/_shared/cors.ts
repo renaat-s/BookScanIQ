@@ -7,14 +7,9 @@ const ALLOWED_ORIGINS = new Set<string>([
   "https://bookscaniq.com",
   "https://www.bookscaniq.com",
   "https://bookscaniq.onrender.com",
-  "https://invoice-iq-ai.lovable.app",
-  "https://id-preview--1c4d0974-fa17-4e5e-b337-5e7a8473b860.lovable.app",
   "http://localhost:8080",
   "http://localhost:3000",
 ]);
-
-// Regex for Lovable preview subdomains (sandbox/preview builds).
-const LOVABLE_PREVIEW = /^https:\/\/[a-z0-9-]+\.lovable\.(app|dev)$/i;
 
 const BASE_HEADERS: Record<string, string> = {
   "Access-Control-Allow-Credentials": "true",
@@ -27,10 +22,7 @@ const BASE_HEADERS: Record<string, string> = {
 
 export function corsHeadersFor(req: Request): Record<string, string> {
   const origin = req.headers.get("origin") ?? "";
-  const allowed =
-    ALLOWED_ORIGINS.has(origin) || LOVABLE_PREVIEW.test(origin)
-      ? origin
-      : "https://bookscaniq.com";
+  const allowed = ALLOWED_ORIGINS.has(origin) ? origin : "https://bookscaniq.com";
   return { ...BASE_HEADERS, "Access-Control-Allow-Origin": allowed };
 }
 
