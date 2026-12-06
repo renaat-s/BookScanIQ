@@ -30,25 +30,11 @@ if (req.method === "OPTIONS") {
       });
     }
 
-    // Check if credentials are already fully populated — skip if so
-    const { data: creds } = await supabase
-      .from("user_credentials")
-      .select("folder_mapping, user_spreadsheet_id, root_folder_id")
-      .eq("user_id", user.id)
-      .single();
-
-    if (creds?.folder_mapping && creds?.user_spreadsheet_id && creds?.root_folder_id) {
-      // Also ensure profile flag is synced
-      await supabase
-        .from("profiles")
-        .update({ directory_installed: true })
-        .eq("user_id", user.id);
-
-      return new Response(JSON.stringify({ success: true, message: "Already installed" }), {
-        status: 200,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
+    // Always call n8n to create/refocus the Google Drive directory.
+    // We do NOT skip based on existing credentials — the directory may have
+    // been deleted from Google Drive even though DB rows still exist.
+    // n8n's J1 File Directory Creation Request handles both creation and
+    // re-focus of an existing directory.
 
     // Call n8n webhook (synchronous — waits for Respond to Webhook node)
     const webhookUrl = Deno.env.get("N8N_INSTALL_DIRECTORY_WEBHOOK_URL");
@@ -132,12 +118,15 @@ if (req.method === "OPTIONS") {
 
       const { error: updateError } = await supabase
         .from("user_credentials")
-        .update({
-          root_folder_id,
-          folder_mapping,
-          user_spreadsheet_id,
-        })
-        .eq("user_id", user.id);
+        .upsert(
+          {
+            user_id: user.id,
+            root_folder_id,
+            folder_mapping,
+            user_spreadsheet_id,
+          },
+          { onConflict: "user_id" },
+        );
 
       if (updateError) {
         console.error("Failed to update user_credentials:", updateError.message);
@@ -150,8 +139,13 @@ if (req.method === "OPTIONS") {
       // Mark profile as installed
       await supabase
         .from("profiles")
-        .update({ directory_installed: true })
-        .eq("user_id", user.id);
+        .upsert(
+          {
+            user_id: user.id,
+            directory_installed: true,
+          },
+          { onConflict: "user_id" },
+        );
 
       return new Response(JSON.stringify({
         success: true,
