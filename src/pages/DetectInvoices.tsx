@@ -722,20 +722,20 @@ const DetectInvoices = () => {
                     <AlertCircle className="w-8 h-8 text-destructive" />
                   )}
                 </div>
-                  <>
+                  <div>
                     <CardTitle className="text-2xl text-warning">Still Processing</CardTitle>
                     <CardDescription className="text-base">
                       Looks like you have a lot of Backlog, please allow time for the scan to complete.
                     </CardDescription>
-                  </>
+                  </div>
                 ) : (
-                  <>
+                  <div>
                     <CardTitle className="text-2xl text-destructive">Scan Failed</CardTitle>
                     <CardDescription className="text-base">
                       We couldn't start the {selectedScanType === 'forward' ? 'forward' : 'backlog'} scan. 
                       Would you like to try again?
                     </CardDescription>
-                  </>
+                  </div>
                 )}
               </CardHeader>
               <CardContent className="space-y-3">
