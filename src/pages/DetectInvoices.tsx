@@ -9,7 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
-import { Mail, CheckCircle, Loader2, AlertCircle, Play, History, Calendar as CalendarIcon } from 'lucide-react';
+import { Mail, CheckCircle, Loader2, Hourglass, Play, History, Calendar as CalendarIcon } from 'lucide-react';
 import { format } from 'date-fns';
 import { Calendar } from '@/components/ui/calendar';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
@@ -713,14 +713,17 @@ const DetectInvoices = () => {
           )}
 
           {step === 'failed' && (
-            <Card className="border-2 border-destructive/50">
+            <Card className="border-2 border-warning/50">
               <CardHeader className="text-center space-y-4">
-                <div className="mx-auto w-16 h-16 bg-destructive/10 rounded-full flex items-center justify-center">
-                  <AlertCircle className="w-8 h-8 text-destructive" />
+                <div className="mx-auto w-16 h-16 bg-warning/10 rounded-full flex items-center justify-center">
+                  {selectedScanType === 'backfill' ? (
+                    <Hourglass className="w-8 h-8 text-warning" />
+                  ) : (
+                    <AlertCircle className="w-8 h-8 text-destructive" />
+                  )}
                 </div>
-                {selectedScanType === 'backfill' ? (
                   <>
-                    <CardTitle className="text-2xl text-destructive">Still Processing</CardTitle>
+                    <CardTitle className="text-2xl text-warning">Still Processing</CardTitle>
                     <CardDescription className="text-base">
                       Looks like you have a lot of Backlog, please allow time for the scan to complete.
                     </CardDescription>
