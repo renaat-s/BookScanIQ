@@ -1,78 +1,53 @@
+import { ArrowUpRight } from "lucide-react";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
+import PageHeader from "@/components/PageHeader";
 import { Helmet } from "react-helmet-async";
-import TiltCard from "@/components/TiltCard";
-
 import nanocloneImage from "@/assets/nanoclone-systems.png";
-import nanocloneLogo from "@/assets/nanoclone-logo.png";
 
-const About = () => {
-  return (
-    <div className="min-h-screen">
-      <Helmet>
-        <title>About BookScanIQ - Our Story & Mission</title>
-        <meta name="description" content="Learn about BookScanIQ - built by an indie developer to solve real small business invoice management challenges. Discover our mission and values." />
-        <meta name="keywords" content="about BookScanIQ, invoice automation story, small business solutions, indie developer" />
-        <link rel="canonical" href="https://bookscaniq.com/about" />
-      </Helmet>
-      <Header />
-      <main className="bg-gradient-subtle relative overflow-hidden">
-        <section className="pt-16 pb-16 md:pt-24 md:pb-24 relative">
-          <div className="container mx-auto px-4 sm:px-6 relative z-10">
-            <div className="max-w-3xl mx-auto text-center">
-              <h1
-                className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-bold tracking-tight bg-gradient-to-r from-violet-600 via-purple-500 to-fuchsia-500 bg-clip-text text-transparent neon-cyber-text glitch-text"
-                data-text="About Us"
-              >
-                About Us
-              </h1>
-            </div>
-          </div>
-        </section>
-
-        <section className="pt-12 pb-20 md:pt-20 md:pb-28 relative">
-          <div className="container mx-auto px-4 sm:px-6 relative z-10">
-            <div className="max-w-4xl mx-auto">
-              <TiltCard className="rounded-3xl">
-                <div className="glass-card cyber-border rounded-3xl shadow-elegant p-8 md:p-12 space-y-10">
-                  <div className="flex justify-center">
-                    <img
-                      src={nanocloneLogo}
-                      alt="NANOCLONE Systems Logo"
-                      className="w-56 md:w-72 h-auto object-contain [filter:drop-shadow(0_0_18px_hsl(174_72%_56%/0.55))_drop-shadow(0_0_38px_hsl(174_72%_56%/0.35))]"
-                    />
-                  </div>
-                  <div className="w-16 h-px bg-gradient-to-r from-transparent via-border to-transparent mx-auto" />
-                  <p className="text-lg md:text-xl text-foreground/90 leading-[1.8] tracking-[-0.005em] font-light">
-                    Nanoclone Systems builds AI automation tools for real business workflows. Our flagship product, BookScanIQ, automates invoice and receipt processing from email through to Xero and QuickBooks — turning a manual weekly chore into an automated pipeline. We focus on practical, secure integrations that deliver measurable time savings, not abstract promises.
-                  </p>
-                  <a
-                    href="https://nanoclone.systems"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label="Visit NANOCLONE Systems Website"
-                    className="group relative block overflow-hidden rounded-2xl shadow-elegant"
-                  >
-                    <img
-                      src={nanocloneImage}
-                      alt="NANOCLONE Systems"
-                      className="w-full h-auto transition-transform duration-500 group-hover:scale-[1.02]"
-                    />
-                    <div className="absolute inset-0 flex items-center justify-center bg-background/60 backdrop-blur-sm opacity-0 group-hover:opacity-100 transition-opacity duration-300">
-                      <span className="px-6 py-3 rounded-full bg-card/80 backdrop-blur-md border border-border/50 shadow-elegant text-base md:text-lg font-light tracking-[-0.005em] text-foreground">
-                        Click Here to Visit Our Website
-                      </span>
-                    </div>
-                  </a>
-                </div>
-              </TiltCard>
-            </div>
-          </div>
-        </section>
-      </main>
-      <Footer />
-    </div>
-  );
-};
+const About = () => (
+  <div className="min-h-screen">
+    <Helmet>
+      <title>About BookScanIQ - Our Story & Mission</title>
+      <meta name="description" content="Learn about BookScanIQ - built by an indie developer to solve real small business invoice management challenges. Discover our mission and values." />
+      <meta name="keywords" content="about BookScanIQ, invoice automation story, small business solutions, indie developer" />
+      <link rel="canonical" href="https://bookscaniq.com/about" />
+    </Helmet>
+    <Header />
+    <main>
+      <PageHeader title="About us" />
+      <section className="container mx-auto grid max-w-6xl items-start gap-12 px-4 pb-20 sm:px-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:gap-16 lg:pb-28">
+        <div className="space-y-5 text-lg">
+          <p>
+            Nanoclone Systems builds AI automation tools for real business workflows. Our flagship product, BookScanIQ,
+            automates invoice and receipt processing from email through to Xero and QuickBooks, turning a manual weekly
+            chore into an automated pipeline.
+          </p>
+          <p className="text-muted-foreground">
+            We focus on practical, secure integrations that deliver measurable time savings, not abstract promises.
+          </p>
+        </div>
+        <a
+          href="https://nanoclone.systems"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="group block rounded-lg"
+        >
+          <img
+            src={nanocloneImage}
+            alt="The NANOCLONE Systems website"
+            width={1880}
+            height={906}
+            className="h-auto w-full rounded-lg border"
+          />
+          <span className="mt-4 inline-flex items-center gap-1.5 font-medium text-primary underline-offset-4 group-hover:underline">
+            Visit nanoclone.systems <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+          </span>
+        </a>
+      </section>
+    </main>
+    <Footer />
+  </div>
+);
 
 export default About;

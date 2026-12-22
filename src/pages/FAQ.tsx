@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
+import PageHeader from "@/components/PageHeader";
 import {
   Accordion,
   AccordionContent,
@@ -51,59 +52,30 @@ const FAQ = () => {
         <link rel="canonical" href="https://bookscaniq.com/faq" />
       </Helmet>
       <Header />
-      <main className="bg-background relative overflow-hidden">
-        <section className="pt-16 pb-8 md:pt-24 md:pb-12 relative">
-          <div className="container mx-auto px-4 sm:px-6 relative z-10">
-            <div className="max-w-4xl mx-auto text-center">
-              <h1
-                className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-bold tracking-tight bg-gradient-to-r from-violet-600 via-purple-500 to-fuchsia-500 bg-clip-text text-transparent neon-cyber-text glitch-text"
-                data-text="Frequently Asked Questions"
-              >
-                Frequently Asked Questions
-              </h1>
-              <p className="mt-6 text-lg text-muted-foreground font-light tracking-[-0.005em]">
-                Everything you need to know about BookScanIQ, answered with clarity.
-              </p>
-            </div>
-          </div>
-        </section>
-
-        <section className="pt-8 pb-20 md:pt-12 md:pb-28 relative">
-          <div className="container mx-auto px-4 sm:px-6 relative z-10">
-            <div className="max-w-4xl mx-auto">
-              <div className="glass-card cyber-border rounded-3xl shadow-elegant p-6 md:p-10">
-                <Accordion type="single" collapsible className="space-y-3">
-                  {faqs.map((faq, index) => (
-                    <AccordionItem
-                      key={index}
-                      value={`item-${index}`}
-                      className="border border-border/60 rounded-xl px-6 bg-card/60 backdrop-blur-sm shadow-sm hover:shadow-md hover:border-violet-500/30 transition-all duration-300"
-                    >
-                      <AccordionTrigger className="text-left hover:no-underline py-6 [&[data-state=open]]:text-violet-600">
-                        <span className="font-semibold text-base md:text-lg tracking-[-0.01em]">{faq.question}</span>
-                      </AccordionTrigger>
-                      <AccordionContent className="text-muted-foreground pb-6 text-base leading-[1.8] font-light tracking-[-0.005em]">
-                        {faq.answer}
-                      </AccordionContent>
-                    </AccordionItem>
-                  ))}
-                </Accordion>
-              </div>
-
-              <div className="mt-12 text-center space-y-5 p-10 rounded-3xl border border-border/50 bg-gradient-to-br from-violet-500/10 via-purple-500/5 to-fuchsia-500/10 backdrop-blur-sm shadow-elegant">
-                <h2 className="text-2xl md:text-3xl font-bold tracking-tight">Still have questions?</h2>
-                <p className="text-muted-foreground font-light">
-                  Can't find the answer you're looking for? Reach out to our support team.
-                </p>
-                <Link
-                  to="/support"
-                  className="inline-block font-semibold bg-gradient-to-r from-violet-600 to-fuchsia-500 bg-clip-text text-transparent hover:opacity-80 transition-opacity"
-                >
-                  Contact Support →
-                </Link>
-              </div>
-            </div>
-          </div>
+      <main>
+        <PageHeader title="Frequently asked questions" />
+        <section className="container mx-auto grid max-w-6xl gap-12 px-4 pb-20 sm:px-6 lg:grid-cols-[minmax(0,1fr)_17rem] lg:gap-20 lg:pb-28">
+          <Accordion type="single" collapsible className="border-t">
+            {faqs.map((faq, index) => (
+              <AccordionItem key={index} value={`item-${index}`}>
+                <AccordionTrigger className="gap-6 py-5 text-left text-lg font-semibold leading-snug hover:text-primary hover:no-underline">
+                  {faq.question}
+                </AccordionTrigger>
+                <AccordionContent className="max-w-[42em] pb-6 text-base text-muted-foreground">
+                  {faq.answer}
+                </AccordionContent>
+              </AccordionItem>
+            ))}
+          </Accordion>
+          <aside>
+            <h2 className="text-xl">Still have questions?</h2>
+            <p className="mt-2 text-muted-foreground">
+              Can't find the answer you're looking for? Reach out to our support team.
+            </p>
+            <Link to="/support" className="mt-4 inline-block font-medium text-primary underline-offset-4 hover:underline">
+              Contact support
+            </Link>
+          </aside>
         </section>
       </main>
       <Footer />

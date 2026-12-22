@@ -85,26 +85,26 @@ const OAuthCallback = ({ provider }: Props) => {
       <Helmet>
         <title>Connecting {titleMap[provider]} – BookScanIQ</title>
       </Helmet>
-      <Card className="max-w-md w-full border-2">
-        <CardContent className="pt-8 pb-6 text-center space-y-4">
+      <Card className="w-full max-w-md shadow-card">
+        <CardContent className="space-y-4 p-8">
           {status === 'processing' && (
-            <Loader2 className="w-12 h-12 mx-auto animate-spin text-primary" />
+            <Loader2 className="h-8 w-8 animate-spin text-primary" />
           )}
           {status === 'success' && (
-            <CheckCircle2 className="w-12 h-12 mx-auto text-success" />
+            <CheckCircle2 className="h-8 w-8 text-success" />
           )}
           {status === 'error' && (
-            <XCircle className="w-12 h-12 mx-auto text-destructive" />
+            <XCircle className="h-8 w-8 text-destructive" />
           )}
           <h1 className="text-xl font-semibold">
             {status === 'processing' && `Connecting ${titleMap[provider]}…`}
-            {status === 'success' && `${titleMap[provider]} Connected`}
-            {status === 'error' && 'Connection Failed'}
+            {status === 'success' && `${titleMap[provider]} connected`}
+            {status === 'error' && 'Connection failed'}
           </h1>
           <p className="text-muted-foreground">{message}</p>
           {status !== 'processing' && (
             <Button onClick={() => navigate('/settings')} variant="hero">
-              Back to Settings
+              Back to settings
             </Button>
           )}
         </CardContent>

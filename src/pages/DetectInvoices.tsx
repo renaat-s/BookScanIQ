@@ -9,7 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
-import { Mail, CheckCircle, Loader2, Hourglass, Play, History, Calendar as CalendarIcon } from 'lucide-react';
+import { AlertCircle, CheckCircle, ChevronRight, Loader2, Hourglass } from 'lucide-react';
 import { format } from 'date-fns';
 import { Calendar } from '@/components/ui/calendar';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
@@ -169,7 +169,7 @@ const DetectInvoices = () => {
           const doneTimer = setTimeout(() => {
             setStep('results');
             toast({
-              title: 'Processing Complete!',
+              title: 'Processing complete!',
               description: 'Your invoices have been processed and sent to your connected platforms.',
             });
           }, 120_000);
@@ -203,7 +203,7 @@ const DetectInvoices = () => {
 
           setStep('results');
           toast({
-            title: 'Processing Complete!',
+            title: 'Processing complete!',
             description: 'Your invoice and receipt data has finished processing.',
           });
         }).catch((err) => {
@@ -282,8 +282,9 @@ const DetectInvoices = () => {
       </Helmet>
       <Header />
       
-      <main className="container mx-auto px-4 sm:px-6 py-20">
-        <div className="max-w-lg mx-auto">
+      <main className="container mx-auto px-4 sm:px-6 py-12 sm:py-16">
+        <div className="mx-auto max-w-xl">
+          <h1 className="sr-only">Detect invoices</h1>
           {/* Directory setup guard, blocks all feature steps until ready */}
           {user && guard.status !== 'ready' && guard.status !== 'loading' && (
             <SetupGuardCard
@@ -294,12 +295,9 @@ const DetectInvoices = () => {
           )}
 
           {(!user || guard.status === 'ready') && step === 'auth' && (
-            <Card className="border-2">
-              <CardHeader className="text-center space-y-4">
-                <div className="mx-auto w-16 h-16 bg-primary/10 rounded-full flex items-center justify-center">
-                  <Mail className="w-8 h-8 text-primary" />
-                </div>
-                <CardTitle className="text-2xl">Create Your Account</CardTitle>
+            <Card className="shadow-card">
+              <CardHeader className="space-y-3">
+                <CardTitle className="text-2xl">Create your account</CardTitle>
                 <CardDescription className="text-base">
                   Sign in with Google to connect your email inbox to the Invoice Detector AI.
                 </CardDescription>
@@ -319,7 +317,7 @@ const DetectInvoices = () => {
                   </svg>
                   Continue with Google
                 </Button>
-                <p className="text-sm text-muted-foreground text-center">
+                <p className="text-sm text-muted-foreground">
                   We'll use your Google email to detect invoices in your inbox.
                 </p>
               </CardContent>
@@ -327,18 +325,15 @@ const DetectInvoices = () => {
           )}
 
           {guard.status === 'ready' && step === 'confirm' && user && (
-            <Card className="border-2">
-              <CardHeader className="text-center space-y-4">
-                <div className="mx-auto w-16 h-16 bg-primary/10 rounded-full flex items-center justify-center">
-                  <AlertCircle className="w-8 h-8 text-primary" />
-                </div>
-                <CardTitle className="text-2xl">Confirm Your Email</CardTitle>
+            <Card className="shadow-card">
+              <CardHeader className="space-y-3">
+                <CardTitle className="text-2xl">Confirm your email</CardTitle>
                 <CardDescription className="text-base">
                   Is this the email inbox you want to connect to the Invoice Detector AI?
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-6">
-                <div className="p-4 bg-muted rounded-lg text-center">
+                <div className="rounded-md bg-muted p-4 break-all">
                   <p className="text-lg font-medium">{user.email}</p>
                 </div>
                 <div className="space-y-3">
@@ -348,7 +343,7 @@ const DetectInvoices = () => {
                     size="lg"
                     variant="hero"
                   >
-                    Yes, Connect This Email
+                    Yes, connect this email
                   </Button>
                   <Button 
                     onClick={handleUseDifferentEmail} 
@@ -356,7 +351,7 @@ const DetectInvoices = () => {
                     className="w-full" 
                     size="lg"
                   >
-                    Use a Different Email
+                    Use a different email
                   </Button>
                 </div>
               </CardContent>
@@ -364,66 +359,58 @@ const DetectInvoices = () => {
           )}
 
           {guard.status === 'ready' && step === 'select-scan' && user && (
-            <Card className="border-2">
-              <CardHeader className="text-center space-y-4">
-                <div className="mx-auto w-16 h-16 bg-primary/10 rounded-full flex items-center justify-center">
-                  <Mail className="w-8 h-8 text-primary" />
-                </div>
-                <CardTitle className="text-2xl">Choose Scan Type</CardTitle>
+            <Card className="shadow-card">
+              <CardHeader className="space-y-3">
+                <CardTitle className="text-2xl">Choose a scan type</CardTitle>
                 <CardDescription className="text-base">
                   How would you like to detect invoices in <span className="font-medium">{user.email}</span>?
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
+                <Button 
+                  onClick={() => handleSelectScanType('backfill')} 
+                  className="w-full h-auto whitespace-normal py-4 flex flex-col items-start gap-1 text-left" 
+                  size="lg"
+                  variant="hero"
+                >
+                  <span className="text-lg font-semibold">Backlog scan</span>
+                  <span className="text-sm opacity-90 font-normal">Scan existing emails for past invoices</span>
+                </Button>
+
                 {/* Forward Scan, temporarily deactivated */}
                 <div className="relative">
                   <Button 
                     disabled
-                    className="w-full h-auto py-4 flex flex-col items-center gap-2 opacity-50 cursor-not-allowed" 
+                    className="w-full h-auto whitespace-normal py-4 flex flex-col items-start gap-1 text-left" 
                     size="lg"
-                    variant="hero"
+                    variant="outline"
                   >
-                    <Play className="w-6 h-6" />
-                    <span className="text-lg font-semibold">Forward Scan</span>
+                    <span className="text-lg font-semibold">Forward scan</span>
                     <span className="text-sm opacity-80 font-normal">Detect new invoices as they arrive</span>
                   </Button>
                   <Badge 
                     variant="secondary" 
-                    className="absolute -top-2 -right-2 text-xs"
+                    className="absolute right-4 top-4"
                   >
-                    Coming Soon
+                    Coming soon
                   </Badge>
                 </div>
-
-                <Button 
-                  onClick={() => handleSelectScanType('backfill')} 
-                  className="w-full h-auto py-4 flex flex-col items-center gap-2" 
-                  size="lg"
-                  variant="outline"
-                >
-                  <History className="w-6 h-6" />
-                  <span className="text-lg font-semibold">Backlog Scan</span>
-                  <span className="text-sm text-muted-foreground font-normal">Scan existing emails for past invoices</span>
-                </Button>
                 <Button 
                   onClick={handleUseDifferentEmail} 
                   variant="ghost" 
                   className="w-full" 
                   size="sm"
                 >
-                  Use a Different Email
+                  Use a different email
                 </Button>
               </CardContent>
             </Card>
           )}
 
           {guard.status === 'ready' && step === 'select-backlog-duration' && user && (
-            <Card className="border-2">
-              <CardHeader className="text-center space-y-4">
-                <div className="mx-auto w-16 h-16 bg-primary/10 rounded-full flex items-center justify-center">
-                  <CalendarIcon className="w-8 h-8 text-primary" />
-                </div>
-                <CardTitle className="text-2xl">How Far Back?</CardTitle>
+            <Card className="shadow-card">
+              <CardHeader className="space-y-3">
+                <CardTitle className="text-2xl">How far back?</CardTitle>
                 <CardDescription className="text-base">
                   Choose how many weeks of past emails to scan for invoices.
                 </CardDescription>
@@ -433,11 +420,11 @@ const DetectInvoices = () => {
                   <Button 
                     key={weeks}
                     onClick={() => { setBacklogDuration(weeks); setStep('select-scan-date'); }} 
-                    className="w-full h-auto py-4 flex flex-col items-center gap-1" 
+                    className="w-full h-auto whitespace-normal py-4 flex flex-col items-start gap-1 text-left" 
                     size="lg"
                     variant="outline"
                   >
-                    <span className="text-lg font-semibold">{weeks} Weeks</span>
+                    <span className="text-lg font-semibold">{weeks} weeks</span>
                     <span className="text-sm text-muted-foreground font-normal">
                       Scan emails from the past {weeks} weeks
                     </span>
@@ -449,19 +436,16 @@ const DetectInvoices = () => {
                   className="w-full" 
                   size="sm"
                 >
-                  Go Back
+                  Go back
                 </Button>
               </CardContent>
             </Card>
           )}
 
           {guard.status === 'ready' && step === 'select-scan-date' && user && backlogDuration && (
-            <Card className="border-2">
-              <CardHeader className="text-center space-y-4">
-                <div className="mx-auto w-16 h-16 bg-primary/10 rounded-full flex items-center justify-center">
-                  <CalendarIcon className="w-8 h-8 text-primary" />
-                </div>
-                <CardTitle className="text-2xl">Scan From Which Date?</CardTitle>
+            <Card className="shadow-card">
+              <CardHeader className="space-y-3">
+                <CardTitle className="text-2xl">Scan from which date?</CardTitle>
                 <CardDescription className="text-base">
                   Your {backlogDuration}-week backlog scan will go back from the date you choose.
                   Pick any date between March 26, 2025 and today.
@@ -470,11 +454,11 @@ const DetectInvoices = () => {
               <CardContent className="space-y-3">
                 <Button
                   onClick={() => handleStartScan('backfill', backlogDuration, new Date())}
-                  className="w-full h-auto py-4 flex flex-col items-center gap-1"
+                  className="w-full h-auto whitespace-normal py-4 flex flex-col items-start gap-1 text-left"
                   size="lg"
                   variant="hero"
                 >
-                  <span className="text-lg font-semibold">From Today</span>
+                  <span className="text-lg font-semibold">From today</span>
                   <span className="text-sm opacity-80 font-normal">
                     Scan the past {backlogDuration} weeks ending today
                   </span>
@@ -483,7 +467,7 @@ const DetectInvoices = () => {
                 <Button
                   variant="outline"
                   className={cn(
-                    'w-full h-auto py-4 flex flex-col items-center gap-1',
+                    'w-full h-auto whitespace-normal py-4 flex flex-col items-start gap-1 text-left',
                     !customScanDate && 'text-muted-foreground'
                   )}
                   size="lg"
@@ -493,7 +477,7 @@ const DetectInvoices = () => {
                   }}
                 >
                   <span className="text-lg font-semibold">
-                    {customScanDate ? `From ${formatDDMMYYYY(customScanDate)}` : 'Choose a Date'}
+                    {customScanDate ? `From ${formatDDMMYYYY(customScanDate)}` : 'Choose a date'}
                   </span>
                   <span className="text-sm text-muted-foreground font-normal">
                     Pick a custom end date for the {backlogDuration}-week window
@@ -503,7 +487,7 @@ const DetectInvoices = () => {
                 <Dialog open={dateDialogOpen} onOpenChange={setDateDialogOpen}>
                   <DialogContent className="sm:max-w-md">
                     <DialogHeader>
-                      <DialogTitle>Select Scan Date</DialogTitle>
+                      <DialogTitle>Select a scan date</DialogTitle>
                       <DialogDescription>
                         Pick any date between March 26, 2025 and today.
                       </DialogDescription>
@@ -533,7 +517,7 @@ const DetectInvoices = () => {
                           }
                         }}
                       >
-                        Confirm Date
+                        Confirm date
                       </Button>
                     </DialogFooter>
                   </DialogContent>
@@ -546,7 +530,7 @@ const DetectInvoices = () => {
                     size="lg"
                     variant="hero"
                   >
-                    Start Scan From {formatDDMMYYYY(customScanDate)}
+                    Start scan from {formatDDMMYYYY(customScanDate)}
                   </Button>
                 )}
 
@@ -556,19 +540,19 @@ const DetectInvoices = () => {
                   className="w-full"
                   size="sm"
                 >
-                  Go Back
+                  Go back
                 </Button>
               </CardContent>
             </Card>
           )}
           {step === 'connecting' && (
-            <Card className="border-2">
-              <CardHeader className="text-center space-y-4">
-                <div className="mx-auto w-16 h-16 bg-primary/10 rounded-full flex items-center justify-center">
+            <Card className="shadow-card">
+              <CardHeader className="space-y-3">
+                <div>
                   <Loader2 className="w-8 h-8 text-primary animate-spin" />
                 </div>
                 <CardTitle className="text-2xl">
-                  {selectedScanType === 'forward' ? 'Starting Forward Scan...' : 'Starting Backlog Scan...'}
+                  {selectedScanType === 'forward' ? 'Starting forward scan…' : 'Starting backlog scan…'}
                 </CardTitle>
                 <CardDescription className="text-base">
                   Please wait while we set up the Invoice Detector AI for your email.
@@ -578,9 +562,9 @@ const DetectInvoices = () => {
           )}
 
           {(step === 'scanning' || (step === 'results' && selectedScanType === 'backfill')) && (
-            <Card className="border-2 border-primary/20 shadow-lg">
-              <CardHeader className="text-center space-y-5 pb-2">
-                <div className="mx-auto w-16 h-16 bg-primary/10 rounded-full flex items-center justify-center">
+            <Card className="shadow-card">
+              <CardHeader className="space-y-3">
+                <div>
                   {step === 'results' ? (
                     <CheckCircle className="w-8 h-8 text-primary" />
                   ) : (
@@ -588,73 +572,36 @@ const DetectInvoices = () => {
                   )}
                 </div>
                 <CardTitle className="text-2xl">
-                  {step === 'results' ? 'Processing Complete' : 'Processing Your Data'}
+                  {step === 'results' ? 'Processing complete' : 'Processing your data'}
                 </CardTitle>
                 <CardDescription className="text-base leading-relaxed">
                   {step === 'results'
                     ? 'Your invoice and receipt email data has been processed and sent through your connected workflow.'
-                    : 'Your invoice & receipt email data is being extracted, organized, and sent to your connected platforms. This may take a few minutes, sit back and relax!'}
+                    : 'Your invoice & receipt email data is being extracted, organized, and sent to your connected platforms. This may take a few minutes.'}
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-6 pt-2">
-                {/* Platform pipeline */}
-                <div className="flex items-center justify-center gap-3">
-                  {/* Google Drive */}
-                  <div className="flex flex-col items-center gap-1.5 p-3 rounded-xl bg-muted/50 w-[72px]">
-                    <svg viewBox="0 0 87.3 78" className="w-8 h-8">
-                      <path d="M6.6 66.85l3.85 6.65c.8 1.4 1.95 2.5 3.3 3.3l13.75-23.8H0c0 1.55.4 3.1 1.2 4.5l5.4 9.35z" fill="#0066DA"/>
-                      <path d="M43.65 25.15L29.9 1.35c-1.35.8-2.5 1.9-3.3 3.3l-25.4 44a9.06 9.06 0 0 0-1.2 4.5h27.5l16.15-27.99z" fill="#00AC47"/>
-                      <path d="M73.55 76.8c1.35-.8 2.5-1.9 3.3-3.3l1.6-2.75L86.1 57.7c.8-1.4 1.2-2.95 1.2-4.5H59.85L53.5 64.5l-3.6 6.3 13.75 23.8c1.35-.8 2.5-1.9 3.3-3.3l6.6-14.5z" fill="#EA4335"/>
-                      <path d="M43.65 25.15L57.4 1.35C56.05.55 54.5 0 52.85 0H34.45c-1.65 0-3.2.55-4.55 1.35l13.75 23.8z" fill="#00832D"/>
-                      <path d="M59.85 53.2h27.5c0-1.55-.4-3.1-1.2-4.5L73.6 27.45c-.8-1.4-1.95-2.5-3.3-3.3L56.55 48l3.3 5.2z" fill="#2684FC"/>
-                      <path d="M27.5 53.2L13.75 76.8c1.35.8 2.9 1.35 4.55 1.35h50.7c1.65 0 3.2-.55 4.55-1.35L59.85 53.2H27.5z" fill="#FFBA00"/>
-                    </svg>
-                    <span className="text-[10px] font-medium text-muted-foreground">Drive</span>
-                  </div>
-
-                  <svg viewBox="0 0 24 24" className="w-4 h-4 text-muted-foreground/50 shrink-0"><path fill="currentColor" d="M8.59 16.59L13.17 12 8.59 7.41 10 6l6 6-6 6z"/></svg>
-
-                  {/* Google Sheets */}
-                  <div className="flex flex-col items-center gap-1.5 p-3 rounded-xl bg-muted/50 w-[72px]">
-                    <svg viewBox="0 0 48 48" className="w-8 h-8">
-                      <path fill="#43A047" d="M37 45H11c-1.657 0-3-1.343-3-3V6c0-1.657 1.343-3 3-3h19l10 10v29c0 1.657-1.343 3-3 3z"/>
-                      <path fill="#C8E6C9" d="M40 13H30V3z"/>
-                      <path fill="#2E7D32" d="M30 13l10 10V13z"/>
-                      <path fill="#E8F5E9" d="M31 23H17v16h14V23z"/>
-                      <path fill="#43A047" d="M17 23h14v2H17zm0 4h14v2H17zm0 4h14v2H17zm0 4h14v2H17z"/>
-                    </svg>
-                    <span className="text-[10px] font-medium text-muted-foreground">Sheets</span>
-                  </div>
-
-                  <svg viewBox="0 0 24 24" className="w-4 h-4 text-muted-foreground/50 shrink-0"><path fill="currentColor" d="M8.59 16.59L13.17 12 8.59 7.41 10 6l6 6-6 6z"/></svg>
-
-                  {/* Xero */}
-                  <div className="flex flex-col items-center gap-1.5 p-3 rounded-xl bg-muted/50 w-[72px]">
-                    <svg viewBox="0 0 48 48" className="w-8 h-8">
-                      <circle cx="24" cy="24" r="22" fill="#13B5EA"/>
-                      <path d="M14 16l10 8-10 8M26 16l-3.5 8L26 32M30 16v16M34 24h-4" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" fill="none"/>
-                    </svg>
-                    <span className="text-[10px] font-medium text-muted-foreground">Xero</span>
-                  </div>
-
-                  <svg viewBox="0 0 24 24" className="w-4 h-4 text-muted-foreground/50 shrink-0"><path fill="currentColor" d="M8.59 16.59L13.17 12 8.59 7.41 10 6l6 6-6 6z"/></svg>
-
-                  {/* QuickBooks */}
-                  <div className="flex flex-col items-center gap-1.5 p-3 rounded-xl bg-muted/50 w-[72px]">
-                    <svg viewBox="0 0 48 48" className="w-8 h-8">
-                      <circle cx="24" cy="24" r="22" fill="#2CA01C"/>
-                      <path d="M16 14v20M16 24h8c2.2 0 4-1.8 4-4s-1.8-4-4-4h-4M32 34V14M32 24h-8c-2.2 0-4 1.8-4 4s1.8 4 4 4h4" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" fill="none"/>
-                    </svg>
-                    <span className="text-[10px] font-medium text-muted-foreground">QuickBooks</span>
-                  </div>
-                </div>
+                {/* Where each document goes */}
+                <ol className="flex flex-wrap items-center gap-2 text-sm font-medium">
+                  {[
+                    ['Drive', ''],
+                    ['Sheets', 'paper-canary'],
+                    ['Xero', 'paper-pink'],
+                    ['QuickBooks', 'paper-pink'],
+                  ].map(([name, tint], i) => (
+                    <li key={name} className="flex items-center gap-2">
+                      {i > 0 && <ChevronRight className="h-4 w-4 text-muted-foreground" aria-hidden="true" />}
+                      <span className={`paper ${tint} rounded-sm border border-[hsl(var(--paper-ink)/0.15)] px-3 py-1.5`}>{name}</span>
+                    </li>
+                  ))}
+                </ol>
 
                 {/* Pulsing status bar */}
                 <div className="w-full h-1.5 rounded-full bg-muted overflow-hidden">
-                  <div className={`h-full rounded-full bg-primary/60 ${step === 'results' ? 'w-full' : 'w-2/3 animate-pulse'}`} />
+                  <div className={`h-full rounded-full bg-primary ${step === 'results' ? 'w-full' : 'w-2/3 animate-pulse'}`} />
                 </div>
 
-                <p className="text-xs text-center text-muted-foreground">
+                <p className="text-sm text-muted-foreground">
                   {step === 'results'
                     ? 'Everything has finished successfully.'
                     : "Please don't close this page while processing is in progress."}
@@ -662,13 +609,13 @@ const DetectInvoices = () => {
 
                 {step === 'results' && (
                   <>
-                    <p className="text-[11px] text-center text-muted-foreground -mt-1">Taking you to your dashboard…</p>
+                    <p className="text-sm text-muted-foreground">Taking you to your dashboard…</p>
                     <Button
                       onClick={() => navigate('/dashboard')}
                       className="w-full"
                       size="lg"
                     >
-                      Go to Dashboard
+                      Go to dashboard
                     </Button>
                   </>
                 )}
@@ -685,13 +632,13 @@ const DetectInvoices = () => {
           )}
 
           {step === 'connected' && (
-            <Card className="border-2 border-primary/30">
-              <CardHeader className="text-center space-y-4">
-                <div className="mx-auto w-16 h-16 bg-primary/10 rounded-full flex items-center justify-center">
+            <Card className="shadow-card">
+              <CardHeader className="space-y-3">
+                <div>
                   <CheckCircle className="w-8 h-8 text-primary" />
                 </div>
                 <CardTitle className="text-2xl">
-                  {selectedScanType === 'forward' ? 'Forward Scan Active!' : 'Backlog Scan Complete!'}
+                  {selectedScanType === 'forward' ? 'Forward scan is active' : 'Backlog scan complete'}
                 </CardTitle>
                 <CardDescription className="text-base">
                 {selectedScanType === 'forward' 
@@ -700,22 +647,22 @@ const DetectInvoices = () => {
               </CardDescription>
               </CardHeader>
               <CardContent className="space-y-3">
-                <p className="text-xs text-center text-muted-foreground">Taking you to your dashboard…</p>
+                <p className="text-sm text-muted-foreground">Taking you to your dashboard…</p>
                 <Button
                   onClick={() => navigate('/dashboard')}
                   className="w-full"
                   size="lg"
                 >
-                  Go to Dashboard
+                  Go to dashboard
                 </Button>
               </CardContent>
             </Card>
           )}
 
           {step === 'failed' && (
-            <Card className="border-2 border-warning/50">
-              <CardHeader className="text-center space-y-4">
-                <div className="mx-auto w-16 h-16 bg-warning/10 rounded-full flex items-center justify-center">
+            <Card className="shadow-card">
+              <CardHeader className="space-y-3">
+                <div>
                   {selectedScanType === 'backfill' ? (
                     <Hourglass className="w-8 h-8 text-warning" />
                   ) : (
@@ -724,14 +671,14 @@ const DetectInvoices = () => {
                 </div>
                 {selectedScanType === 'backfill' ? (
                   <div>
-                    <CardTitle className="text-2xl text-warning">Still Processing</CardTitle>
+                    <CardTitle className="text-2xl text-warning">Still processing</CardTitle>
                     <CardDescription className="text-base">
                       Looks like you have a lot of Backlog, please allow time for the scan to complete.
                     </CardDescription>
                   </div>
                 ) : (
                   <div>
-                    <CardTitle className="text-2xl text-destructive">Scan Failed</CardTitle>
+                    <CardTitle className="text-2xl text-destructive">Scan failed</CardTitle>
                     <CardDescription className="text-base">
                       We couldn't start the {selectedScanType === 'forward' ? 'forward' : 'backlog'} scan. 
                       Would you like to try again?
@@ -747,7 +694,7 @@ const DetectInvoices = () => {
                     className="w-full" 
                     size="lg"
                   >
-                    Check Back Later
+                    Check back later
                   </Button>
                 ) : (
                   <Button 
@@ -764,7 +711,7 @@ const DetectInvoices = () => {
                     size="lg"
                     variant="hero"
                   >
-                    Try Again
+                    Try again
                   </Button>
                 )}
                 <Button 
@@ -773,7 +720,7 @@ const DetectInvoices = () => {
                   className="w-full" 
                   size="lg"
                 >
-                  Choose Different Scan Type
+                  Choose a different scan type
                 </Button>
                 <Button 
                   onClick={() => navigate('/')} 
@@ -781,7 +728,7 @@ const DetectInvoices = () => {
                   className="w-full" 
                   size="sm"
                 >
-                  Return to Home
+                  Return to home
                 </Button>
               </CardContent>
             </Card>

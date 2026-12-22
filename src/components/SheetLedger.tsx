@@ -3,10 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-import {
-  Loader2, RefreshCw, ExternalLink, AlertCircle, Search,
-  FileSpreadsheet, ChevronLeft, ChevronRight,
-} from "lucide-react";
+import { Loader2, RefreshCw, ExternalLink, AlertCircle, Search, FileSpreadsheet, ChevronLeft, ChevronRight, TriangleAlert } from "lucide-react";
 import DriveLinkPreview, { isUrl, extractDriveId } from "./DriveLinkPreview";
 import { Tooltip, TooltipContent, TooltipTrigger, TooltipProvider } from "@/components/ui/tooltip";
 
@@ -200,15 +197,15 @@ const SheetLedger = () => {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className="bg-muted/60 backdrop-blur sticky top-0 z-10">
+              <thead className="bg-muted sticky top-0 z-10">
                 <tr className="border-b border-border/60">
-                  <th className="px-3 py-2 text-center text-[11px] uppercase tracking-wider text-muted-foreground font-semibold w-10">
+                  <th className="px-3 py-2 text-center text-sm font-medium text-muted-foreground w-10">
                     #
                   </th>
                   {header.map((h, i) => (
                     <th
                       key={i}
-                      className="px-3 py-2 text-center text-[11px] uppercase tracking-wider text-muted-foreground font-semibold whitespace-nowrap"
+                      className="px-3 py-2 text-center text-sm font-medium text-muted-foreground whitespace-nowrap"
                     >
                       {h || `Col ${i + 1}`}
                     </th>
@@ -223,7 +220,7 @@ const SheetLedger = () => {
                     key={ri}
                     className={
                       uncat
-                        ? "bg-gradient-to-r from-orange-500/20 via-orange-400/10 to-amber-500/20 hover:from-orange-500/30 hover:via-orange-400/20 hover:to-amber-500/30 transition-colors"
+                        ? "bg-warning/10 transition-colors hover:bg-warning/20"
                         : "hover:bg-muted/40 transition-colors"
                     }
                   >
@@ -232,7 +229,7 @@ const SheetLedger = () => {
                         <TooltipProvider delayDuration={100}>
                           <Tooltip>
                             <TooltipTrigger asChild>
-                              <span className="cursor-help text-base" aria-label="Uncategorized entry warning">⚠️</span>
+                              <span tabIndex={0} className="inline-flex cursor-help text-warning" role="img" aria-label="Uncategorized entry warning"><TriangleAlert className="h-4 w-4" aria-hidden="true" /></span>
                             </TooltipTrigger>
                             <TooltipContent side="right" className="max-w-xs text-xs">
                               This entry either had no purchase date or came from an email with a low DPI threshold. The data may be unreliable and was routed to the Uncategorized Folder for review.
@@ -259,17 +256,17 @@ const SheetLedger = () => {
                         >
                           {txnType ? (
                             <span
-                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[11px] font-semibold ${
+                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-xs font-semibold ${
                                 txnType === "income"
                                   ? "bg-success/15 text-success border-success/30"
                                   : "bg-destructive/15 text-destructive border-destructive/30"
                               }`}
                             >
-                              {txnType === "income" ? "↗ Income" : "↘ Expense"}
+                              {txnType === "income" ? "Income" : "Expense"}
                             </span>
                           ) : looksStatus && val ? (
                             <span
-                              className={`inline-flex items-center px-2 py-0.5 rounded-full border text-[11px] font-medium ${
+                              className={`inline-flex items-center px-2 py-0.5 rounded-full border text-xs font-medium ${
                                 chipCls || "bg-muted text-muted-foreground border-border"
                               }`}
                             >

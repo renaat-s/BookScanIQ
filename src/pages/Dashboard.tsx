@@ -9,7 +9,6 @@ import Footer from "@/components/Footer";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
@@ -20,20 +19,9 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { Progress } from "@/components/ui/progress";
-import {
-  ChartContainer, ChartTooltip, ChartTooltipContent,
-} from "@/components/ui/chart";
-import {
-  AreaChart, Area, XAxis, YAxis, CartesianGrid,
-  PieChart, Pie, Cell, ResponsiveContainer, Tooltip as RTooltip,
-} from "recharts";
-import {
-  ArrowUpDown, ExternalLink, Loader2, Search,
-  TrendingUp, TrendingDown, Receipt, Wallet, Sparkles,
-  Download, ScanLine, Upload, RefreshCw, Activity,
-  ArrowUpRight, ArrowDownRight, Clock, Building2, Filter, Plug,
-} from "lucide-react";
+import { ChartContainer } from "@/components/ui/chart";
+import { AreaChart, Area, XAxis, YAxis, CartesianGrid, ResponsiveContainer, Tooltip as RTooltip } from "recharts";
+import { ArrowUpDown, ExternalLink, Loader2, Receipt, Wallet, Download, ScanLine, Upload, RefreshCw, ArrowUpRight, ArrowDownRight, Plug } from "lucide-react";
 import WorkspacesTab from "@/components/WorkspacesTab";
 import AuditLogTab from "@/components/AuditLogTab";
 // Charts (recharts) are heavy, so the Analytics tab loads on demand.
@@ -42,7 +30,7 @@ import SavingsWidget from "@/components/SavingsWidget";
 import TipsCard from "@/components/TipsCard";
 import { useDirectoryGuard } from "@/hooks/useDirectoryGuard";
 import { useLowCogMode } from "@/contexts/LowCogModeContext";
-import { ShieldCheck, CheckCircle2, AlertCircle, XCircle, Bell, ClipboardCheck } from "lucide-react";
+import { CheckCircle2, AlertCircle, XCircle } from "lucide-react";
 import { useAlerts } from "@/hooks/useAlerts";
 import { canUseAdvancedAnalytics } from "@/lib/stripe-plans";
 const AlertsTab = lazy(() => import("@/components/alerts/AlertsTab"));
@@ -101,6 +89,9 @@ const relativeTime = (iso: string | null) => {
   const months = Math.floor(days / 30);
   return `${months}mo ago`;
 };
+
+const tabClass =
+  "rounded-none border-b-2 border-transparent px-3 py-2.5 text-[15px] data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none focus-visible:ring-inset focus-visible:ring-offset-0";
 
 const Dashboard = () => {
   const { user, loading: authLoading, subscription } = useAuth();
@@ -338,17 +329,6 @@ const Dashboard = () => {
     return Array.from(map.values());
   }, [latestRun]);
 
-  const pieColors = [
-    "hsl(var(--primary))",
-    "hsl(var(--accent))",
-    "hsl(var(--brand-accent))",
-    "hsl(var(--dark-indigo))",
-    "hsl(var(--success))",
-    "hsl(var(--destructive))",
-    "hsl(var(--primary) / 0.55)",
-    "hsl(var(--accent) / 0.55)",
-  ];
-
   const toggleSort = (k: SortKey) => {
     if (sortKey === k) setSortDir(sortDir === "asc" ? "desc" : "asc");
     else { setSortKey(k); setSortDir("desc"); }
@@ -452,88 +432,75 @@ const Dashboard = () => {
       <Header />
 
       <main className="flex-1">
-        {/* HERO STRIP, futuristic command bar */}
-        <section className="relative overflow-hidden border-b border-primary/30 bg-gradient-header">
-          <div className="absolute inset-0 opacity-20 pointer-events-none"
-               style={{ backgroundImage: "radial-gradient(circle at 20% 10%, hsl(var(--accent) / 0.5), transparent 40%), radial-gradient(circle at 80% 80%, hsl(var(--brand-accent) / 0.4), transparent 45%)" }} />
-          <div className="absolute inset-0 pointer-events-none bg-hex opacity-30" />
-          <div className="absolute inset-0 pointer-events-none hero-grid-overlay opacity-40" />
-          <div className="container mx-auto px-4 sm:px-6 py-6 sm:py-10 relative">
-            <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5 sm:gap-6 animate-fade-in">
-              <div className="space-y-2 sm:space-y-3 min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/10 border border-white/20 text-white/85 text-[10px] sm:text-xs">
-                    <Clock className="w-3 h-3" />
-                    Sync · {relativeTime(lastSyncAt)}
-                  </div>
-                </div>
-
-                <h1 className="heading-cyber text-2xl sm:text-3xl md:text-4xl font-bold text-white tracking-tight break-words">
-                  <span className="holo-text">Welcome back, {firstName}.</span>
-                </h1>
-              </div>
-              <div className="flex w-full lg:w-auto">
-                <Button onClick={handleRefresh} variant="outline" size="sm" className="bg-white/10 text-white border-white/30 hover:bg-white/20 hover:text-white w-full sm:w-auto">
-                  <RefreshCw className={`w-4 h-4 ${refreshing ? "animate-spin" : ""}`} />
-                  Refresh
-                </Button>
-              </div>
-            </div>
+        <header className="container mx-auto flex max-w-6xl flex-col gap-4 px-4 pt-8 sm:flex-row sm:items-end sm:justify-between sm:px-6 sm:pt-12">
+          <div className="min-w-0">
+            <h1 className="break-words text-3xl font-semibold sm:text-4xl">Welcome back, {firstName}</h1>
+            <p className="mt-1.5 text-muted-foreground">Last synced: {relativeTime(lastSyncAt)}</p>
           </div>
-        </section>
+          <Button onClick={handleRefresh} variant="outline" className="gap-2 self-start sm:self-auto">
+            <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
+            Refresh
+          </Button>
+        </header>
 
-
-        <div className="container mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6 sm:space-y-8">
-          {/* PREMIUM STAT CARDS */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-            <PremiumStat
-              icon={<Receipt className="w-5 h-5" />}
-              label="Total Documents"
+        <div className="container mx-auto max-w-6xl px-4 sm:px-6 py-6 sm:py-8 space-y-6 sm:space-y-8">
+          <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border shadow-card lg:grid-cols-4">
+            <Stat
+              label="Documents"
               value={liveStats ? String(liveStats.totalDocuments) : String(stats.total)}
               delta={stats.docsDelta}
-              accent="primary"
               loading={liveLoading && !liveStats}
             />
-            <PremiumStat
-              icon={<TrendingUp className="w-5 h-5" />}
+            <Stat
               label="Income"
               value={formatMoney(liveStats ? liveStats.income : stats.income)}
               delta={stats.incomeDelta}
-              accent="success"
               loading={liveLoading && !liveStats}
             />
-            <PremiumStat
-              icon={<TrendingDown className="w-5 h-5" />}
+            <Stat
               label="Expenses"
               value={formatMoney(liveStats ? liveStats.expense : stats.expense)}
               delta={stats.expenseDelta}
-              accent="destructive"
               invertDelta
               loading={liveLoading && !liveStats}
             />
-            <PremiumStat
-              icon={<Wallet className="w-5 h-5" />}
-              label="Net Position"
+            <Stat
+              label="Net position"
               value={formatMoney(liveStats ? liveStats.net : stats.net)}
               delta={stats.netDelta}
-              accent="indigo"
               loading={liveLoading && !liveStats}
             />
-          </div>
-
+          </dl>
 
           <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4 sm:space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-              <TabsList className="bg-muted/60 backdrop-blur w-full sm:w-auto overflow-x-auto">
-                <TabsTrigger value="overview" className="gap-1.5 flex-1 sm:flex-none"><Activity className="w-4 h-4" /><span className="hidden xs:inline sm:inline">Overview</span></TabsTrigger>
-                <TabsTrigger value="analytics" className="gap-1.5 flex-1 sm:flex-none"><Sparkles className="w-4 h-4" /><span className="hidden xs:inline sm:inline">Analytics</span></TabsTrigger>
-                <TabsTrigger value="workspaces" className="gap-1.5 flex-1 sm:flex-none"><Plug className="w-4 h-4" /><span className="hidden xs:inline sm:inline">Workspaces</span></TabsTrigger>
-                <TabsTrigger value="alerts" className="gap-1.5 flex-1 sm:flex-none relative"><Bell className="w-4 h-4" /><span className="hidden xs:inline sm:inline">Alerts</span>{alertCount > 0 && (<span className="ml-1 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-destructive text-destructive-foreground text-[10px] font-semibold">{alertCount}</span>)}</TabsTrigger>
-                <TabsTrigger value="review" className="gap-1.5 flex-1 sm:flex-none"><ClipboardCheck className="w-4 h-4" /><span className="hidden xs:inline sm:inline">Review</span></TabsTrigger>
-                <TabsTrigger value="audit" className="gap-1.5 flex-1 sm:flex-none"><ShieldCheck className="w-4 h-4" /><span className="hidden xs:inline sm:inline">Audit Log</span></TabsTrigger>
+            <div className="flex flex-col-reverse gap-3 border-b lg:flex-row lg:items-end lg:justify-between">
+              <TabsList className="-mb-px h-auto max-w-full justify-start gap-1 overflow-x-auto no-scrollbar rounded-none bg-transparent p-0">
+                <TabsTrigger value="overview" className={tabClass}>
+                  Overview
+                </TabsTrigger>
+                <TabsTrigger value="analytics" className={tabClass}>
+                  Analytics
+                </TabsTrigger>
+                <TabsTrigger value="workspaces" className={tabClass}>
+                  Workspaces
+                </TabsTrigger>
+                <TabsTrigger value="alerts" className={tabClass}>
+                  Alerts
+                  {alertCount > 0 && (
+                    <span className="ml-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-destructive px-1.5 text-xs font-semibold text-destructive-foreground">
+                      {alertCount}
+                    </span>
+                  )}
+                </TabsTrigger>
+                <TabsTrigger value="review" className={tabClass}>
+                  Review
+                </TabsTrigger>
+                <TabsTrigger value="audit" className={tabClass}>
+                  Audit log
+                </TabsTrigger>
               </TabsList>
-              <div className="flex gap-2">
-                <Button variant="outline" size="sm" onClick={exportCsv} className="gap-1.5 w-full sm:w-auto">
+              <div className="flex shrink-0 gap-2 lg:pb-2">
+                <Button variant="outline" size="sm" onClick={exportCsv} className="gap-1.5">
                   <Download className="w-4 h-4" /> Export XLSX
                 </Button>
               </div>
@@ -554,24 +521,24 @@ const Dashboard = () => {
                       lastSyncAt={lastSyncAt}
                     />
                   )}
-                  <div className="grid lg:grid-cols-3 gap-4">
+                  <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
                     <div className="lg:col-span-2">
                       <SavingsWidget documentsThisMonth={stats.countThis} />
                     </div>
                     <TipsCard />
                   </div>
-                  <div className="grid lg:grid-cols-3 gap-4">
+                  <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
                     {/* Cashflow */}
-                    <Card className="lg:col-span-2 overflow-hidden border-border/60 shadow-card">
+                    <Card className="lg:col-span-2 shadow-card">
                       <CardHeader className="pb-2">
                         <div className="flex items-center justify-between">
                           <div>
-                            <CardTitle className="text-base font-semibold">Cashflow</CardTitle>
-                            <CardDescription className="text-xs">Income vs expenses · last 6 months</CardDescription>
+                            <CardTitle className="text-lg font-semibold">Cashflow</CardTitle>
+                            <CardDescription>Income and expenses over the last 6 months</CardDescription>
                           </div>
                           <div className="flex gap-3 text-xs">
-                            <LegendDot color="hsl(var(--success))" label="Income" />
-                            <LegendDot color="hsl(var(--destructive))" label="Expense" />
+                            <LegendDot color="hsl(var(--chart-income))" label="Income" />
+                            <LegendDot color="hsl(var(--chart-expense))" label="Expense" />
                           </div>
                         </div>
                       </CardHeader>
@@ -579,19 +546,9 @@ const Dashboard = () => {
                         <ChartContainer config={{}} className="h-[280px] w-full">
                           <ResponsiveContainer>
                             <AreaChart data={cashflow} margin={{ top: 10, right: 8, bottom: 0, left: -10 }}>
-                              <defs>
-                                <linearGradient id="gradIncome" x1="0" y1="0" x2="0" y2="1">
-                                  <stop offset="0%" stopColor="hsl(var(--success))" stopOpacity={0.55} />
-                                  <stop offset="100%" stopColor="hsl(var(--success))" stopOpacity={0} />
-                                </linearGradient>
-                                <linearGradient id="gradExpense" x1="0" y1="0" x2="0" y2="1">
-                                  <stop offset="0%" stopColor="hsl(var(--destructive))" stopOpacity={0.5} />
-                                  <stop offset="100%" stopColor="hsl(var(--destructive))" stopOpacity={0} />
-                                </linearGradient>
-                              </defs>
                               <CartesianGrid strokeDasharray="3 3" className="stroke-border/60" vertical={false} />
                               <XAxis dataKey="label" tickLine={false} axisLine={false} className="text-xs" />
-                              <YAxis tickLine={false} axisLine={false} className="text-xs" tickFormatter={(v) => `$${Math.round(v / 1000)}k`} />
+                              <YAxis tickLine={false} axisLine={false} className="text-xs" tickFormatter={(v) => `$${Number((v / 1000).toFixed(1))}k`} />
                               <RTooltip
                                 contentStyle={{
                                   background: "hsl(var(--popover))",
@@ -601,8 +558,8 @@ const Dashboard = () => {
                                 }}
                                 formatter={(v: number | string) => formatMoneyFull(Number(v))}
                               />
-                              <Area type="monotone" dataKey="income" stroke="hsl(var(--success))" strokeWidth={2} fill="url(#gradIncome)" />
-                              <Area type="monotone" dataKey="expense" stroke="hsl(var(--destructive))" strokeWidth={2} fill="url(#gradExpense)" />
+                              <Area type="monotone" dataKey="income" name="Income" stroke="hsl(var(--chart-income))" strokeWidth={2} fill="hsl(var(--chart-income))" fillOpacity={0.1} />
+                              <Area type="monotone" dataKey="expense" name="Expense" stroke="hsl(var(--chart-expense))" strokeWidth={2} fill="hsl(var(--chart-expense))" fillOpacity={0.1} />
                             </AreaChart>
                           </ResponsiveContainer>
                         </ChartContainer>
@@ -610,115 +567,90 @@ const Dashboard = () => {
                     </Card>
 
                     {/* Category breakdown */}
-                    <Card className="overflow-hidden border-border/60 shadow-card">
-                      <CardHeader className="pb-2">
-                        <CardTitle className="text-base font-semibold">Spend by Category</CardTitle>
-                        <CardDescription className="text-xs">Top {byCategory.length} categories</CardDescription>
+                    <Card className="shadow-card">
+                      <CardHeader>
+                        <CardTitle className="text-lg font-semibold">Spend by category</CardTitle>
+                        <CardDescription>
+                          {formatMoney(categoryTotal)} across the top {byCategory.length} categories
+                        </CardDescription>
                       </CardHeader>
                       <CardContent>
-                        <div className="relative">
-                          <ChartContainer config={{}} className="h-[200px] w-full">
-                            <ResponsiveContainer>
-                              <PieChart>
-                                <Pie data={byCategory} dataKey="value" nameKey="name" innerRadius={55} outerRadius={85} paddingAngle={2} stroke="hsl(var(--background))" strokeWidth={2}>
-                                  {byCategory.map((_, idx) => (
-                                    <Cell key={idx} fill={pieColors[idx % pieColors.length]} />
-                                  ))}
-                                </Pie>
-                                <ChartTooltip content={<ChartTooltipContent />} />
-                              </PieChart>
-                            </ResponsiveContainer>
-                          </ChartContainer>
-                          <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                            <div className="text-xs text-muted-foreground">Total</div>
-                            <div className="text-lg font-bold">{formatMoney(categoryTotal)}</div>
-                          </div>
-                        </div>
-                        <div className="space-y-1.5 mt-3">
-                          {byCategory.slice(0, 5).map((c, i) => {
-                            const pct = categoryTotal ? (c.value / categoryTotal) * 100 : 0;
-                            return (
-                              <div key={c.name} className="flex items-center gap-2 text-xs">
-                                <span className="w-2 h-2 rounded-full shrink-0" style={{ background: pieColors[i % pieColors.length] }} />
-                                <span className="truncate flex-1">{c.name}</span>
-                                <span className="text-muted-foreground tabular-nums">{pct.toFixed(0)}%</span>
-                              </div>
-                            );
-                          })}
-                        </div>
+                        <ul className="space-y-3.5 text-sm">
+                          {byCategory.map((c) => (
+                            <RankedBar
+                              key={c.name}
+                              name={c.name}
+                              value={formatMoney(c.value)}
+                              note={`${(categoryTotal ? (c.value / categoryTotal) * 100 : 0).toFixed(0)}%`}
+                              percent={(c.value / (byCategory[0].value || 1)) * 100}
+                            />
+                          ))}
+                        </ul>
                       </CardContent>
                     </Card>
                   </div>
 
-                  <div className="grid lg:grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                     {/* Top vendors */}
-                    <Card className="border-border/60 shadow-card">
+                    <Card className="shadow-card">
                       <CardHeader>
-                        <CardTitle className="text-base font-semibold flex items-center gap-2">
-                          <Building2 className="w-4 h-4 text-primary" /> Top Vendors
-                        </CardTitle>
-                        <CardDescription className="text-xs">Ranked by total volume</CardDescription>
+                        <CardTitle className="text-lg font-semibold">Top vendors</CardTitle>
+                        <CardDescription>Ranked by total volume</CardDescription>
                       </CardHeader>
-                      <CardContent className="space-y-3">
+                      <CardContent>
                         {topVendors.length === 0 ? (
                           <p className="text-sm text-muted-foreground">No vendor data yet.</p>
-                        ) : topVendors.map((v, i) => {
-                          const max = topVendors[0].total || 1;
-                          const pct = (v.total / max) * 100;
-                          return (
-                            <div key={v.name} className="space-y-1.5">
-                              <div className="flex items-center justify-between text-sm">
-                                <div className="flex items-center gap-2 min-w-0">
-                                  <span className="w-6 h-6 rounded-md bg-gradient-primary text-white text-xs flex items-center justify-center font-semibold shrink-0">
-                                    {i + 1}
-                                  </span>
-                                  <span className="font-medium truncate">{v.name}</span>
-                                  <Badge variant="outline" className="text-[10px] h-5 px-1.5">{v.count}</Badge>
-                                </div>
-                                <span className="font-semibold tabular-nums">{formatMoney(v.total)}</span>
-                              </div>
-                              <Progress value={pct} className="h-1.5" />
-                            </div>
-                          );
-                        })}
+                        ) : (
+                          <ul className="space-y-3.5 text-sm">
+                            {topVendors.map((v) => (
+                              <RankedBar
+                                key={v.name}
+                                name={v.name}
+                                value={formatMoney(v.total)}
+                                note={`${v.count} doc${v.count === 1 ? "" : "s"}`}
+                                percent={(v.total / (topVendors[0].total || 1)) * 100}
+                              />
+                            ))}
+                          </ul>
+                        )}
                       </CardContent>
                     </Card>
 
                     {/* Recent activity */}
-                    <Card className="border-border/60 shadow-card">
+                    <Card className="shadow-card">
                       <CardHeader>
-                        <CardTitle className="text-base font-semibold flex items-center gap-2">
-                          <Activity className="w-4 h-4 text-primary" /> Recent Activity
-                        </CardTitle>
-                        <CardDescription className="text-xs">Latest synced documents</CardDescription>
+                        <CardTitle className="text-lg font-semibold">Recent activity</CardTitle>
+                        <CardDescription>Latest synced documents</CardDescription>
                       </CardHeader>
                       <CardContent>
-                        <ol className="relative border-l border-border/60 ml-2 space-y-4">
-                          {recent.length === 0 && (
-                            <p className="text-sm text-muted-foreground ml-3">Nothing yet.</p>
-                          )}
-                          {recent.map((inv) => {
-                            const isIncome = (inv.invoice_type || "").toLowerCase() === "income";
-                            return (
-                              <li key={inv.id} className="ml-4 group cursor-pointer" onClick={() => setSelected(inv)}>
-                                <span className={`absolute -left-1.5 w-3 h-3 rounded-full ring-2 ring-background ${isIncome ? "bg-success" : "bg-destructive"}`} />
-                                <div className="flex items-start justify-between gap-3 group-hover:bg-muted/40 -mx-2 px-2 py-1 rounded-md transition-colors">
-                                  <div className="min-w-0">
-                                    <p className="text-sm font-medium truncate">{inv.invoice_vendor || "Unknown vendor"}</p>
-                                    <p className="text-xs text-muted-foreground">
-                                      {inv.invoice_category || "Uncategorized"} · {relativeTime(inv.created_at)}
-                                    </p>
-                                  </div>
-                                  <div className="text-right shrink-0">
-                                    <p className={`text-sm font-semibold ${isIncome ? "text-success" : "text-foreground"}`}>
+                        {recent.length === 0 ? (
+                          <p className="text-sm text-muted-foreground">Nothing yet.</p>
+                        ) : (
+                          <ul className="divide-y">
+                            {recent.map((inv) => {
+                              const isIncome = (inv.invoice_type || "").toLowerCase() === "income";
+                              return (
+                                <li key={inv.id}>
+                                  <button
+                                    type="button"
+                                    onClick={() => setSelected(inv)}
+                                    className="-mx-2 flex w-[calc(100%+1rem)] items-center justify-between gap-3 rounded-md px-2 py-2.5 text-left transition-colors hover:bg-accent"
+                                  >
+                                    <span className="min-w-0">
+                                      <span className="block truncate text-sm font-medium">{inv.invoice_vendor || "Unknown vendor"}</span>
+                                      <span className="block text-sm text-muted-foreground">
+                                        {inv.invoice_category || "Uncategorized"}, {relativeTime(inv.created_at)}
+                                      </span>
+                                    </span>
+                                    <span className={`shrink-0 text-sm font-semibold tabular-nums ${isIncome ? "text-success" : ""}`}>
                                       {isIncome ? "+" : "−"}{formatMoney(parseAmount(inv.invoice_total))}
-                                    </p>
-                                  </div>
-                                </div>
-                              </li>
-                            );
-                          })}
-                        </ol>
+                                    </span>
+                                  </button>
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        )}
                       </CardContent>
                     </Card>
                   </div>
@@ -797,9 +729,9 @@ const Dashboard = () => {
                 </SheetDescription>
               </SheetHeader>
               <div className="mt-6 space-y-6">
-                <div className="p-4 rounded-xl bg-gradient-subtle border border-border/60">
-                  <div className="text-xs uppercase tracking-wide text-muted-foreground">Total</div>
-                  <div className="text-3xl font-bold text-foreground mt-1">
+                <div className="p-4 rounded-lg border bg-muted/50">
+                  <div className="text-sm text-muted-foreground">Total</div>
+                  <div className="text-3xl font-semibold tabular-nums text-foreground mt-1">
                     {selected.invoice_total ? formatMoneyFull(parseAmount(selected.invoice_total)) : "-"}
                   </div>
                 </div>
@@ -813,7 +745,7 @@ const Dashboard = () => {
                 </div>
 
                 {embedUrl ? (
-                  <div className="border border-border/60 rounded-xl overflow-hidden bg-muted aspect-[3/4] shadow-card">
+                  <div className="border border-border/60 rounded-lg overflow-hidden bg-muted aspect-[3/4] shadow-card">
                     <iframe
                       src={embedUrl}
                       className="w-full h-full"
@@ -822,7 +754,7 @@ const Dashboard = () => {
                     />
                   </div>
                 ) : (
-                  <div className="text-sm text-muted-foreground text-center py-6 border border-border/60 rounded-xl">
+                  <div className="text-sm text-muted-foreground text-center py-6 border border-border/60 rounded-lg">
                     No preview available
                   </div>
                 )}
@@ -844,59 +776,49 @@ const Dashboard = () => {
   );
 };
 
-const PremiumStat = ({
-  icon, label, value, delta, accent, invertDelta = false, loading = false,
+const Stat = ({
+  label, value, delta, invertDelta = false, loading = false,
 }: {
-  icon: React.ReactNode;
   label: string;
   value: string;
   delta: number;
-  accent: "primary" | "success" | "destructive" | "indigo";
   invertDelta?: boolean;
   loading?: boolean;
 }) => {
-  const accentMap: Record<string, string> = {
-    primary: "from-primary/15 to-primary/0 text-primary",
-    success: "from-success/15 to-success/0 text-success",
-    destructive: "from-destructive/15 to-destructive/0 text-destructive",
-    indigo: "from-[hsl(var(--dark-indigo))]/15 to-transparent text-[hsl(var(--dark-indigo))]",
-  };
   const up = delta >= 0;
-  const goodDirection = invertDelta ? !up : up;
-  const accentText = accentMap[accent].split(" ").pop()!;
+  const good = invertDelta ? !up : up;
+  const Arrow = up ? ArrowUpRight : ArrowDownRight;
   return (
-    <Card className="relative overflow-hidden border-border/60 shadow-card hover:shadow-elegant transition-all hover-scale hud-brackets">
-      <div className={`absolute inset-0 bg-gradient-to-br ${accentMap[accent]} opacity-60 pointer-events-none`} />
-      <CardContent className="pt-5 sm:pt-6 relative">
-        <div className="flex items-center justify-between mb-2 sm:mb-3">
-          <div className={`w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-background/80 backdrop-blur flex items-center justify-center ${accentText}`}>
-            {icon}
-          </div>
-          {!loading && isFinite(delta) && (
-            <div className={`flex items-center gap-1 text-[10px] sm:text-xs font-medium px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-full ${
-              goodDirection ? "text-success bg-success/10" : "text-destructive bg-destructive/10"
-            }`}>
-              {up ? <ArrowUpRight className="w-3 h-3" /> : <ArrowDownRight className="w-3 h-3" />}
-              {Math.abs(delta).toFixed(0)}%
-            </div>
-          )}
-        </div>
-        <div className="data-line !text-[9px] sm:!text-[10px] mb-1 truncate">{label}</div>
-        <div className="text-xl sm:text-2xl font-bold text-foreground tabular-nums break-all min-h-[1.75rem] sm:min-h-[2rem] flex items-center">
-          {loading ? (
-            <span className={`inline-flex items-end gap-1 ${accentText}`} aria-label="Loading">
-              <span className="w-1.5 h-1.5 rounded-full bg-current animate-bounce [animation-delay:-0.3s]" />
-              <span className="w-1.5 h-1.5 rounded-full bg-current animate-bounce [animation-delay:-0.15s]" />
-              <span className="w-1.5 h-1.5 rounded-full bg-current animate-bounce" />
-            </span>
-          ) : value}
-        </div>
-        <div className="text-[9px] sm:text-[10px] text-muted-foreground mt-1">vs. previous month</div>
-      </CardContent>
-    </Card>
+    <div className="bg-card p-4 sm:p-6">
+      <dt className="text-sm text-muted-foreground">{label}</dt>
+      <dd className="mt-1 flex min-h-9 items-center text-xl font-semibold tabular-nums sm:text-[1.75rem]">
+        {loading ? <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-label="Loading" /> : value}
+      </dd>
+      {!loading && isFinite(delta) && (
+        <dd className="mt-1 text-sm text-muted-foreground">
+          <span className={`inline-flex items-center gap-0.5 font-medium ${good ? "text-success" : "text-destructive"}`}>
+            <Arrow className="h-3.5 w-3.5" aria-hidden="true" />
+            <span className="sr-only">{up ? "Up" : "Down"}</span>
+            {Math.abs(delta).toFixed(0)}%
+          </span>{" "}
+          vs last month
+        </dd>
+      )}
+    </div>
   );
 };
 
+const RankedBar = ({ name, value, note, percent }: { name: string; value: string; note: string; percent: number }) => (
+  <li>
+    <div className="flex items-baseline justify-between gap-3">
+      <span className="min-w-0 truncate font-medium">{name}</span>
+      <span className="shrink-0 tabular-nums">
+        {value} <span className="ml-1 text-muted-foreground">{note}</span>
+      </span>
+    </div>
+    <div className="mt-1.5 h-1.5 rounded-r bg-primary" style={{ width: `${Math.min(100, Math.max(percent, 1))}%` }} aria-hidden="true" />
+  </li>
+);
 
 const LegendDot = ({ color, label }: { color: string; label: string }) => (
   <div className="flex items-center gap-1.5 text-muted-foreground">
@@ -906,18 +828,15 @@ const LegendDot = ({ color, label }: { color: string; label: string }) => (
 );
 
 const EmptyState = ({ onDetect, onCapture }: { onDetect: () => void; onCapture: () => void }) => (
-  <Card className="border-dashed border-2 border-border/60">
-    <CardContent className="py-16 text-center space-y-4">
-      <div className="w-16 h-16 rounded-2xl bg-gradient-primary mx-auto flex items-center justify-center shadow-elegant">
-        <Sparkles className="w-8 h-8 text-white" />
-      </div>
+  <Card className="shadow-card">
+    <CardContent className="space-y-5 px-6 py-12 sm:px-10">
       <div>
         <h3 className="text-xl font-semibold">Your workspace is ready</h3>
-        <p className="text-sm text-muted-foreground mt-1 max-w-md mx-auto">
+        <p className="text-sm text-muted-foreground mt-1 max-w-md">
           Sync your inbox to detect invoices automatically, or capture a single document right now.
         </p>
       </div>
-      <div className="flex flex-col sm:flex-row gap-2 justify-center">
+      <div className="flex flex-col gap-2 sm:flex-row">
         <Button onClick={onDetect} className="gap-2">
           <ScanLine className="w-4 h-4" />
           Detect invoices in my inbox
@@ -933,7 +852,7 @@ const EmptyState = ({ onDetect, onCapture }: { onDetect: () => void; onCapture: 
 
 const Field = ({ label, value }: { label: string; value: string | null }) => (
   <div>
-    <div className="text-xs uppercase tracking-wide text-muted-foreground">{label}</div>
+    <div className="text-sm text-muted-foreground">{label}</div>
     <div className="font-medium text-foreground mt-0.5">{value || "-"}</div>
   </div>
 );
@@ -1004,7 +923,7 @@ const TrafficLightStatus = ({
       : <XCircle className="w-7 h-7" />;
 
   return (
-    <Card className="border-border/60 shadow-card">
+    <Card className="shadow-card">
       <CardHeader>
         <CardTitle className="text-lg">Status at a glance</CardTitle>
         <CardDescription>Green = Done · Yellow = Action Needed · Red = Blocked</CardDescription>
@@ -1014,7 +933,7 @@ const TrafficLightStatus = ({
           {tiles.map((tile, i) => (
             <div
               key={i}
-              className={`flex items-start gap-4 p-5 rounded-2xl border-2 ${toneClass(tile.tone)}`}
+              className={`flex items-start gap-4 p-5 rounded-lg border ${toneClass(tile.tone)}`}
             >
               <div className="shrink-0"><ToneIcon t={tile.tone} /></div>
               <div className="min-w-0">

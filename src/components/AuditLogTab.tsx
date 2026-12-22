@@ -233,17 +233,17 @@ const AuditLogTab = () => {
                 </span>
                 <div className="flex flex-wrap items-center gap-2 mb-1">
                   <p className="font-medium text-sm">{it.title}</p>
-                  <Badge variant="outline" className="text-[10px] uppercase tracking-wide">
+                  <Badge variant="outline" className="text-xs">
                     {labelFor(it.type)}
                   </Badge>
                 </div>
                 {it.detail && <p className="text-sm text-muted-foreground">{it.detail}</p>}
                 {it.reasoning && (
-                  <p className="text-xs mt-1 italic text-muted-foreground/90">
+                  <p className="text-xs mt-1 italic text-muted-foreground">
                     <span className="font-semibold not-italic">Why: </span>{it.reasoning}
                   </p>
                 )}
-                <time className="text-xs text-muted-foreground/70">
+                <time className="text-xs text-muted-foreground">
                   {new Date(it.at).toLocaleString()}
                 </time>
               </li>
@@ -337,7 +337,7 @@ const LedgerLogCard = () => {
                     <td className="p-2 text-xs">{e.entry_date ?? "-"}</td>
                     <td className="p-2 truncate max-w-[180px]">{e.vendor || "-"}</td>
                     <td className="p-2">
-                      <Badge variant="outline" className={`text-[10px] ${fileTypeBadgeClass(e.document_type)}`}>
+                      <Badge variant="outline" className={`text-xs ${fileTypeBadgeClass(e.document_type)}`}>
                         {fileTypeLabel(e.document_type) ?? "Unknown file"}
                       </Badge>
                     </td>
@@ -349,7 +349,7 @@ const LedgerLogCard = () => {
                             ? "bg-success/15 text-success border-0"
                             : e.type === "expense"
                             ? "bg-destructive/15 text-destructive border-0"
-                            : "bg-yellow-500/15 text-yellow-700 dark:text-yellow-400 border-0"
+                            : "bg-warning/10 text-warning border-0"
                         }
                       >
                         {e.type}
@@ -360,7 +360,7 @@ const LedgerLogCard = () => {
                       {e.verified_present ? (
                         <span className="text-xs text-muted-foreground">In sheet</span>
                       ) : (
-                        <Badge variant="outline" className="bg-muted text-muted-foreground border-0 text-[10px]">
+                        <Badge variant="outline" className="bg-muted text-muted-foreground border-0 text-xs">
                           Removed
                         </Badge>
                       )}

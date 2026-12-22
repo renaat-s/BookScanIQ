@@ -18,9 +18,9 @@ const SetupGuardCard = ({ status, spreadsheetId, onTriggerSetup }: SetupGuardCar
 
   if (status === 'loading') {
     return (
-      <Card className="border-2 max-w-md mx-auto">
-        <CardHeader className="text-center space-y-4">
-          <div className="mx-auto w-16 h-16 bg-primary/10 rounded-full flex items-center justify-center">
+      <Card className="shadow-card max-w-md mx-auto">
+        <CardHeader className="space-y-3">
+          <div>
             <Loader2 className="w-8 h-8 text-primary animate-spin" />
           </div>
           <CardTitle className="text-2xl">Loading...</CardTitle>
@@ -31,9 +31,9 @@ const SetupGuardCard = ({ status, spreadsheetId, onTriggerSetup }: SetupGuardCar
 
   if (status === 'initializing' || status === 'polling') {
     return (
-      <Card className="border-2 max-w-md mx-auto">
-        <CardHeader className="text-center space-y-4">
-          <div className="mx-auto w-16 h-16 bg-primary/10 rounded-full flex items-center justify-center">
+      <Card className="shadow-card max-w-md mx-auto">
+        <CardHeader className="space-y-3">
+          <div>
             <Loader2 className="w-8 h-8 text-primary animate-spin" />
           </div>
           <CardTitle className="text-2xl">
@@ -51,12 +51,12 @@ const SetupGuardCard = ({ status, spreadsheetId, onTriggerSetup }: SetupGuardCar
 
   // needs_setup
   return (
-    <Card className="border-2 border-primary/30 max-w-md mx-auto">
-      <CardHeader className="text-center space-y-4">
-        <div className="mx-auto w-16 h-16 bg-destructive/10 rounded-full flex items-center justify-center">
+    <Card className="shadow-card max-w-md mx-auto">
+      <CardHeader className="space-y-3">
+        <div>
           <AlertCircle className="w-8 h-8 text-destructive" />
         </div>
-        <CardTitle className="text-2xl">Connect Your Workspace</CardTitle>
+        <CardTitle className="text-2xl">Connect your workspace</CardTitle>
         <CardDescription className="text-base">
           Before using this feature, we need to sync BookScanIQ with your Google workspace so we can save your invoices and bookkeeping data securely.
         </CardDescription>
@@ -69,9 +69,9 @@ const SetupGuardCard = ({ status, spreadsheetId, onTriggerSetup }: SetupGuardCar
           onClick={onTriggerSetup}
         >
           <FolderSync className="w-5 h-5 mr-2" />
-          Sync My Workspace
+          Sync my workspace
         </Button>
-        <p className="text-sm text-muted-foreground text-center">
+        <p className="text-sm text-muted-foreground">
           We'll create a private bookkeeping workspace in your own Google account. You stay in control, BookScanIQ only accesses what it creates.
         </p>
       </CardContent>

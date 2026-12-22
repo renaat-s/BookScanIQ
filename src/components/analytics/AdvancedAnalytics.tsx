@@ -201,7 +201,7 @@ const AdvancedAnalytics = ({ entries }: Props) => {
 
   return (
     <div className="space-y-4">
-      <div className="grid lg:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {/* 6-month trend */}
         <Card className="border-border/60">
           <CardHeader>
@@ -220,8 +220,8 @@ const AdvancedAnalytics = ({ entries }: Props) => {
                   contentStyle={{ background: "hsl(var(--popover))", border: "1px solid hsl(var(--border))", borderRadius: 8, fontSize: 12 }}
                   formatter={(v: number | string) => formatMoney(Number(v), currency)}
                 />
-                <Line type="monotone" dataKey="income" stroke="hsl(var(--success))" strokeWidth={2} dot={{ r: 3 }} />
-                <Line type="monotone" dataKey="expense" stroke="hsl(var(--destructive))" strokeWidth={2} dot={{ r: 3 }} />
+                <Line type="monotone" dataKey="income" stroke="hsl(var(--chart-income))" strokeWidth={2} dot={{ r: 3 }} />
+                <Line type="monotone" dataKey="expense" stroke="hsl(var(--chart-expense))" strokeWidth={2} dot={{ r: 3 }} />
               </LineChart>
             </ResponsiveContainer>
           </CardContent>
@@ -243,7 +243,7 @@ const AdvancedAnalytics = ({ entries }: Props) => {
                 <BarChart data={topVendors} layout="vertical" margin={{ left: 8, right: 12, top: 6, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" className="stroke-border/60" horizontal={false} />
                   <XAxis type="number" tickLine={false} axisLine={false} className="text-xs" tickFormatter={formatAxisMoney} />
-                  <YAxis dataKey="name" type="category" tickLine={false} axisLine={false} width={110} className="text-xs" />
+                  <YAxis dataKey="name" type="category" tickLine={false} axisLine={false} width={130} className="text-xs" tickFormatter={(v: string) => (v.length > 18 ? `${v.slice(0, 17)}…` : v)} />
                   <RTooltip
                     contentStyle={{ background: "hsl(var(--popover))", border: "1px solid hsl(var(--border))", borderRadius: 8, fontSize: 12 }}
                     formatter={(v: number | string) => formatMoney(Number(v), currency)}
@@ -262,7 +262,7 @@ const AdvancedAnalytics = ({ entries }: Props) => {
           <div className="flex items-center justify-between">
             <div>
               <CardTitle className="text-base flex items-center gap-2">
-                <AlertTriangle className="w-4 h-4 text-yellow-500" /> Uncategorized rate
+                <AlertTriangle className="w-4 h-4 text-warning" /> Uncategorized rate
               </CardTitle>
               <CardDescription>Share of documents flagged as unreliable</CardDescription>
             </div>
@@ -282,13 +282,13 @@ const AdvancedAnalytics = ({ entries }: Props) => {
                 contentStyle={{ background: "hsl(var(--popover))", border: "1px solid hsl(var(--border))", borderRadius: 8, fontSize: 12 }}
                 formatter={(v: number | string) => `${v}%`}
               />
-              <Line type="monotone" dataKey="uncatRate" stroke="hsl(var(--brand-accent))" strokeWidth={2} dot={{ r: 3 }} />
+              <Line type="monotone" dataKey="uncatRate" stroke="hsl(var(--primary))" strokeWidth={2} dot={{ r: 3 }} />
             </LineChart>
           </ResponsiveContainer>
         </CardContent>
       </Card>
 
-      <div className="grid lg:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {/* Scan history */}
         <Card className="border-border/60">
           <CardHeader>

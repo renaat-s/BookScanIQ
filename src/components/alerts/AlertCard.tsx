@@ -27,32 +27,26 @@ export function AlertCard({ alert, onDismiss }: AlertCardProps) {
 
   return (
     <Card
-      className={`relative overflow-hidden border ${
-        isDuplicate ? "border-amber-500/40" : "border-destructive/40"
-      } bg-card/80 backdrop-blur ${lowCog ? "p-6" : "p-4 sm:p-5"}`}
+      className={`border ${
+        isDuplicate ? "border-warning/50" : "border-destructive/40"
+      } bg-card ${lowCog ? "p-6" : "p-4 sm:p-5"}`}
     >
-      <div
-        className={`absolute inset-y-0 left-0 w-1 ${
-          isDuplicate ? "bg-amber-500" : "bg-destructive"
-        }`}
-        aria-hidden="true"
-      />
 
-      <div className="flex flex-wrap items-start justify-between gap-3 pl-2">
+      <div className="flex flex-wrap items-start justify-between gap-3 ">
         <div className="min-w-0 space-y-2">
           <div className="flex flex-wrap items-center gap-2">
             <Badge
               variant="outline"
               className={
                 isDuplicate
-                  ? "border-amber-500/50 text-amber-600 dark:text-amber-400 gap-1"
+                  ? "border-warning/50 text-warning gap-1"
                   : "border-destructive/50 text-destructive gap-1"
               }
             >
               {isDuplicate ? <Copy className="w-3 h-3" /> : <AlertTriangle className="w-3 h-3" />}
               {isDuplicate ? "Possible duplicate" : "Spend anomaly"}
             </Badge>
-            <Badge variant="secondary" className="text-[10px] uppercase tracking-wide">
+            <Badge variant="secondary" className="">
               {alert.confidence} confidence
             </Badge>
           </div>
@@ -75,11 +69,11 @@ export function AlertCard({ alert, onDismiss }: AlertCardProps) {
       </div>
 
       {alert.entries.length > 0 && (
-        <div className="mt-4 pl-2 space-y-2">
+        <div className="mt-4  space-y-2">
           {alert.entries.slice(0, 6).map((entry) => (
             <div
               key={entry.id}
-              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/60 bg-muted/40 px-3 py-2 text-sm"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-muted px-3 py-2 text-sm"
             >
               <div className="min-w-0">
                 <span className="font-medium">{entry.vendor || "Unknown vendor"}</span>
@@ -90,7 +84,7 @@ export function AlertCard({ alert, onDismiss }: AlertCardProps) {
                 </span>
               </div>
               <div className="flex items-center gap-3">
-                <span className="font-mono font-semibold">{formatMoney(Number(entry.amount), entry.currency)}</span>
+                <span className="font-semibold tabular-nums">{formatMoney(Number(entry.amount), entry.currency)}</span>
                 {entry.drive_file_id && (
                   <DriveLinkPreview
                     url={`https://drive.google.com/file/d/${entry.drive_file_id}/view`}

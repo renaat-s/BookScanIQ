@@ -54,14 +54,12 @@ const AnalyticsTab = () => {
       {advanced ? (
         <AdvancedAnalytics entries={entries} />
       ) : (
-        <Card className="border-primary/30 bg-gradient-to-br from-primary/5 via-transparent to-accent/5">
+        <Card className="shadow-card">
           <CardContent className="p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div className="flex items-start gap-3">
-              <div className="rounded-lg bg-primary/10 p-2.5">
-                <Lock className="w-5 h-5 text-primary" />
-              </div>
+              <Lock className="mt-0.5 h-5 w-5 shrink-0 text-muted-foreground" />
               <div>
-                <h3 className="font-semibold">Unlock Advanced Analytics</h3>
+                <h3 className="font-semibold">Advanced analytics</h3>
                 <p className="text-sm text-muted-foreground max-w-lg">
                   Get 6-month trends, vendor spend breakdowns, uncategorized rate over time,
                   full scan history, and sync status per accounting platform.

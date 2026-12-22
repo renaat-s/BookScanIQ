@@ -25,14 +25,6 @@ const DOC_LABELS: Record<string, string> = {
   html: "HTML",
   unknown: "Unknown file",
 };
-const DOC_COLORS: Record<string, string> = {
-  pdf: "hsl(258 90% 66%)",
-  jpeg: "hsl(258 90% 66%)",
-  png: "hsl(199 89% 48%)",
-  heic: "hsl(199 89% 48%)",
-  html: "hsl(199 89% 48%)",
-  unknown: "hsl(var(--muted-foreground))",
-};
 
 const BasicAnalytics = ({ entries, monthKey, usage }: Props) => {
   const monthEntries = useMemo(
@@ -70,12 +62,12 @@ const BasicAnalytics = ({ entries, monthKey, usage }: Props) => {
   const usageColor = usage.atCap
     ? "bg-destructive"
     : usage.nearCap
-    ? "bg-yellow-500"
+    ? "bg-warning"
     : "bg-primary";
 
   return (
     <div className="space-y-4">
-      <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         <Card className="border-border/60">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm text-muted-foreground flex items-center gap-2">
@@ -84,7 +76,7 @@ const BasicAnalytics = ({ entries, monthKey, usage }: Props) => {
           </CardHeader>
           <CardContent className="space-y-2">
             <div className="flex items-baseline gap-2">
-              <span className="text-2xl font-bold tabular-nums">{usage.used}</span>
+              <span className="text-2xl font-semibold tabular-nums">{usage.used}</span>
               <span className="text-sm text-muted-foreground">
                 / {usage.cap === null ? "∞" : usage.cap}
               </span>
@@ -100,7 +92,7 @@ const BasicAnalytics = ({ entries, monthKey, usage }: Props) => {
                 {usage.atCap ? (
                   <p className="text-xs text-destructive font-medium">Cap reached, upgrade to continue.</p>
                 ) : usage.nearCap ? (
-                  <p className="text-xs text-yellow-600 dark:text-yellow-400 font-medium">Nearing your monthly cap.</p>
+                  <p className="text-xs text-warning font-medium">Nearing your monthly cap.</p>
                 ) : (
                   <p className="text-xs text-muted-foreground">{usagePct}% of monthly cap used</p>
                 )}
@@ -116,7 +108,7 @@ const BasicAnalytics = ({ entries, monthKey, usage }: Props) => {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-success tabular-nums">{formatMoney(totals.income, monthCurrency)}</div>
+            <div className="text-2xl font-semibold text-success tabular-nums">{formatMoney(totals.income, monthCurrency)}</div>
             <p className="text-xs text-muted-foreground">This month</p>
           </CardContent>
         </Card>
@@ -128,7 +120,7 @@ const BasicAnalytics = ({ entries, monthKey, usage }: Props) => {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-destructive tabular-nums">{formatMoney(totals.expense, monthCurrency)}</div>
+            <div className="text-2xl font-semibold text-destructive tabular-nums">{formatMoney(totals.expense, monthCurrency)}</div>
             <p className="text-xs text-muted-foreground">This month</p>
           </CardContent>
         </Card>
@@ -140,7 +132,7 @@ const BasicAnalytics = ({ entries, monthKey, usage }: Props) => {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className={`text-2xl font-bold tabular-nums ${totals.net >= 0 ? "text-success" : "text-destructive"}`}>
+            <div className={`text-2xl font-semibold tabular-nums ${totals.net >= 0 ? "text-success" : "text-destructive"}`}>
               {formatMoney(totals.net, monthCurrency)}
             </div>
             <p className="text-xs text-muted-foreground">This month</p>
@@ -148,7 +140,7 @@ const BasicAnalytics = ({ entries, monthKey, usage }: Props) => {
         </Card>
       </div>
 
-      <div className="grid lg:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <Card className="border-border/60">
           <CardHeader>
             <CardTitle className="text-base flex items-center gap-2">
@@ -162,32 +154,23 @@ const BasicAnalytics = ({ entries, monthKey, usage }: Props) => {
             {totals.count === 0 ? (
               <p className="text-sm text-muted-foreground py-6 text-center">No documents yet this month.</p>
             ) : (
-              <div className="space-y-3">
-                <div className="flex h-3 rounded-full overflow-hidden bg-muted">
-                  {DOC_TYPES.map((t) => {
-                    const pct = totals.count ? (byType[t] / totals.count) * 100 : 0;
-                    if (pct === 0) return null;
-                    return (
-                      <div
-                        key={t}
-                        className="h-full transition-all"
-                        style={{ width: `${pct}%`, background: DOC_COLORS[t] }}
-                      />
-                    );
-                  })}
-                </div>
-                <div className="grid grid-cols-2 gap-2 text-sm">
-                  {DOC_TYPES.map((t) => (
-                    <div key={t} className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <span className="w-2.5 h-2.5 rounded-full" style={{ background: DOC_COLORS[t] }} />
-                        <span className="text-muted-foreground">{DOC_LABELS[t]}</span>
+              <ul className="space-y-3.5 text-sm">
+                {DOC_TYPES.filter((t) => byType[t] > 0)
+                  .sort((x, y) => byType[y] - byType[x])
+                  .map((t) => (
+                    <li key={t}>
+                      <div className="flex items-baseline justify-between gap-3">
+                        <span className="font-medium">{DOC_LABELS[t]}</span>
+                        <span className="tabular-nums">{byType[t]}</span>
                       </div>
-                      <span className="font-semibold tabular-nums">{byType[t]}</span>
-                    </div>
+                      <div
+                        className="mt-1.5 h-1.5 rounded-r bg-primary"
+                        style={{ width: `${(byType[t] / totals.count) * 100}%` }}
+                        aria-hidden="true"
+                      />
+                    </li>
                   ))}
-                </div>
-              </div>
+              </ul>
             )}
           </CardContent>
         </Card>
@@ -207,7 +190,7 @@ const BasicAnalytics = ({ entries, monthKey, usage }: Props) => {
                 {recent.map((e) => {
                   const status =
                     e.type === "uncategorized"
-                      ? { label: "Uncategorized", color: "bg-yellow-500/15 text-yellow-700 dark:text-yellow-400", icon: <AlertTriangle className="w-3 h-3" /> }
+                      ? { label: "Uncategorized", color: "bg-warning/10 text-warning", icon: <AlertTriangle className="w-3 h-3" /> }
                       : !e.verified_present
                       ? { label: "Removed", color: "bg-muted text-muted-foreground", icon: <AlertTriangle className="w-3 h-3" /> }
                       : { label: "Processed", color: "bg-success/15 text-success", icon: <CheckCircle2 className="w-3 h-3" /> };
@@ -224,7 +207,7 @@ const BasicAnalytics = ({ entries, monthKey, usage }: Props) => {
                           {e.type === "income" ? "+" : e.type === "expense" ? "−" : ""}
                           {formatMoney(e.amount, e.currency)}
                         </p>
-                        <Badge variant="outline" className={`text-[10px] gap-1 border-0 ${status.color}`}>
+                        <Badge variant="outline" className={`text-xs gap-1 border-0 ${status.color}`}>
                           {status.icon}
                           {status.label}
                         </Badge>

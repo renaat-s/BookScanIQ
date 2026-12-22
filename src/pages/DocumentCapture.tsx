@@ -174,35 +174,52 @@ const DocumentCapture = () => {
       <div className="min-h-screen flex flex-col">
         <Header />
         
-        <main className="flex-1 container mx-auto px-4 py-8">
-          <div className="max-w-2xl mx-auto">
+        <main className="flex-1 container mx-auto px-4 py-12 sm:py-16">
+          <div className="mx-auto max-w-2xl">
+            <h1 className="text-3xl font-semibold sm:text-4xl">Capture an invoice or receipt</h1>
+            <p className="mb-8 mt-2 text-muted-foreground">Upload an image or PDF from your device.</p>
             <Card>
-              <CardHeader>
-                <CardTitle className="text-2xl">Capture Invoice or Receipt</CardTitle>
-                <CardDescription>
-                  Take a photo or upload an image of your invoice or receipt
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-6">
+              <CardContent className="space-y-6 pt-6">
                 {!selectedImage ? (
                   <div className="space-y-4">
+                    {/* File Upload - Desktop Optimized */}
+                    <Button
+                      variant="outline"
+                      size="lg"
+                      className="h-44 w-full border-2 border-dashed border-input"
+                      onClick={() => fileInputRef.current?.click()}
+                    >
+                      <div className="flex flex-col items-center gap-2">
+                        <Upload size={32} />
+                        <span className="text-lg">Choose a file</span>
+                      </div>
+                    </Button>
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="image/*,application/pdf,.pdf,.heic,.heif"
+                      onChange={handleFileSelect}
+                      className="hidden"
+                    />
+
+                    <p className="text-sm text-muted-foreground">
+                      Supported formats: PDF, JPG, PNG, HEIC (max 10MB)
+                    </p>
+
                     {/* Camera Capture - Coming Soon */}
                     <div className="relative">
-                      <span className="absolute -top-2 -right-2 z-10 bg-primary text-primary-foreground text-[10px] font-semibold px-2 py-1 rounded-full shadow-md uppercase tracking-wide">
-                        Coming Soon
-                      </span>
-                      <Button
-                        variant="hero-secondary"
+                                            <Button
+                        variant="ghost"
                         size="lg"
-                        className="w-full h-32 opacity-60 cursor-not-allowed"
+                        className="w-full"
                         disabled
                         aria-disabled="true"
                         title="Take Photo is coming soon"
                       >
-                        <div className="flex flex-col items-center gap-2">
-                          <Camera size={32} />
-                          <span className="text-lg">Take Photo</span>
-                        </div>
+                        <span className="flex items-center gap-2">
+                          <Camera size={20} />
+                          Take a photo (coming soon)
+                        </span>
                       </Button>
                     </div>
                     <input
@@ -214,38 +231,6 @@ const DocumentCapture = () => {
                       className="hidden"
                     />
 
-                    <div className="relative">
-                      <div className="absolute inset-0 flex items-center">
-                        <span className="w-full border-t" />
-                      </div>
-                      <div className="relative flex justify-center text-xs uppercase">
-                        <span className="bg-background px-2 text-muted-foreground">Or</span>
-                      </div>
-                    </div>
-
-                    {/* File Upload - Desktop Optimized */}
-                    <Button
-                      variant="hero-secondary"
-                      size="lg"
-                      className="w-full h-32"
-                      onClick={() => fileInputRef.current?.click()}
-                    >
-                      <div className="flex flex-col items-center gap-2">
-                        <Upload size={32} />
-                        <span className="text-lg">Upload from Device</span>
-                      </div>
-                    </Button>
-                    <input
-                      ref={fileInputRef}
-                      type="file"
-                      accept="image/*,application/pdf,.pdf,.heic,.heif"
-                      onChange={handleFileSelect}
-                      className="hidden"
-                    />
-
-                    <p className="text-sm text-muted-foreground text-center">
-                      Supported formats: PDF, JPG, PNG, HEIC (max 10MB)
-                    </p>
                   </div>
                 ) : (
                   <div className="space-y-4">
@@ -274,6 +259,7 @@ const DocumentCapture = () => {
                       <Button
                         variant="destructive"
                         size="icon"
+                        aria-label="Remove file"
                         className="absolute top-2 right-2"
                         onClick={handleClearImage}
                       >
@@ -303,7 +289,7 @@ const DocumentCapture = () => {
                       </Button>
                     </div>
 
-                    <p className="text-sm text-muted-foreground text-center">
+                    <p className="text-sm text-muted-foreground">
                       File: {file?.name}
                     </p>
                   </div>
@@ -314,14 +300,14 @@ const DocumentCapture = () => {
             {/* Tips Card */}
             <Card className="mt-6">
               <CardHeader>
-                <CardTitle className="text-lg">Tips for Best Results</CardTitle>
+                <CardTitle className="text-lg">Tips for best results</CardTitle>
               </CardHeader>
               <CardContent>
-                <ul className="space-y-2 text-sm text-muted-foreground">
-                  <li>• Ensure the entire invoice is visible and in focus</li>
-                  <li>• Use good lighting to avoid shadows</li>
-                  <li>• Keep the camera parallel to the document</li>
-                  <li>• Make sure all text is readable</li>
+                <ul className="list-disc space-y-2 pl-5 text-sm text-muted-foreground">
+                  <li>Ensure the entire invoice is visible and in focus</li>
+                  <li>Use good lighting to avoid shadows</li>
+                  <li>Keep the camera parallel to the document</li>
+                  <li>Make sure all text is readable</li>
                 </ul>
               </CardContent>
             </Card>

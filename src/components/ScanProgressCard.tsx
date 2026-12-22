@@ -90,7 +90,7 @@ export const ScanProgressCard = ({ jobId, onComplete, onBack }: ScanProgressCard
 
   if (loading) {
     return (
-      <Card className="border-2">
+      <Card className="shadow-card">
         <CardContent className="flex items-center justify-center py-12">
           <Loader2 className="w-8 h-8 animate-spin text-primary" />
         </CardContent>
@@ -100,9 +100,9 @@ export const ScanProgressCard = ({ jobId, onComplete, onBack }: ScanProgressCard
 
   if (!job) {
     return (
-      <Card className="border-2 border-destructive/50">
-        <CardHeader className="text-center space-y-4">
-          <div className="mx-auto w-16 h-16 bg-destructive/10 rounded-full flex items-center justify-center">
+      <Card className="shadow-card">
+        <CardHeader className="space-y-3">
+          <div>
             <AlertCircle className="w-8 h-8 text-destructive" />
           </div>
           <CardTitle className="text-2xl text-destructive">Job Not Found</CardTitle>
@@ -179,13 +179,9 @@ export const ScanProgressCard = ({ jobId, onComplete, onBack }: ScanProgressCard
     : '';
 
   return (
-    <Card className={`border-2 ${borderClass}`}>
-      <CardHeader className="text-center space-y-4">
-        <div className={`mx-auto w-16 h-16 rounded-full flex items-center justify-center ${
-          job.status === 'completed' ? 'bg-success/10' : 
-          job.status === 'failed' ? 'bg-destructive/10' : 
-          'bg-primary/10'
-        }`}>
+    <Card className={`shadow-card ${borderClass}`}>
+      <CardHeader className="space-y-3">
+        <div>
           {getStatusIcon()}
         </div>
         <CardTitle className={`text-2xl ${
@@ -213,18 +209,18 @@ export const ScanProgressCard = ({ jobId, onComplete, onBack }: ScanProgressCard
 
         {/* Stats */}
         <div className="grid grid-cols-3 gap-4">
-          <div className="text-center p-3 bg-muted rounded-lg">
-            <Mail className="w-5 h-5 mx-auto mb-1 text-muted-foreground" />
+          <div className="rounded-md bg-muted p-3">
+            <Mail className="mb-1 h-5 w-5 text-muted-foreground" />
             <div className="text-xl font-semibold">{job.processed_emails}</div>
             <div className="text-xs text-muted-foreground">Emails Scanned</div>
           </div>
-          <div className="text-center p-3 bg-muted rounded-lg">
-            <FileText className="w-5 h-5 mx-auto mb-1 text-muted-foreground" />
+          <div className="rounded-md bg-muted p-3">
+            <FileText className="mb-1 h-5 w-5 text-muted-foreground" />
             <div className="text-xl font-semibold">{job.invoices_found}</div>
             <div className="text-xs text-muted-foreground">Invoices Found</div>
           </div>
-          <div className="text-center p-3 bg-muted rounded-lg">
-            <Loader2 className={`w-5 h-5 mx-auto mb-1 text-muted-foreground ${isInProgress ? '' : 'animate-none'}`} />
+          <div className="rounded-md bg-muted p-3">
+            <Loader2 className={`mb-1 h-5 w-5 text-muted-foreground ${isInProgress ? '' : 'animate-none'}`} />
             <div className="text-xl font-semibold">{getElapsedTime()}</div>
             <div className="text-xs text-muted-foreground">Elapsed Time</div>
           </div>
@@ -244,7 +240,7 @@ export const ScanProgressCard = ({ jobId, onComplete, onBack }: ScanProgressCard
         )}
 
         {isInProgress && (
-          <p className="text-center text-sm text-muted-foreground">
+          <p className="text-sm text-muted-foreground">
             Please keep this page open. The scan will continue in the background.
           </p>
         )}

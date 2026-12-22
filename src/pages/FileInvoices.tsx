@@ -1,7 +1,7 @@
 import { useState, useRef } from "react";
 import { Helmet } from "react-helmet-async";
 
-import { FileText, Upload, X, Check, Loader2, FileUp, AlertCircle } from "lucide-react";
+import { FileText, Upload, X, Check, Loader2, FileUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import Header from "@/components/Header";
@@ -163,14 +163,13 @@ const FileInvoices = () => {
           <Header />
           <main className="flex-1 flex items-center justify-center px-4 py-16">
             <Card className="w-full max-w-md">
-              <CardHeader className="text-center">
-                <FileText className="h-12 w-12 mx-auto text-primary mb-4" />
-                <CardTitle>Sign In Required</CardTitle>
+              <CardHeader>
+                <CardTitle>Sign in to continue</CardTitle>
                 <CardDescription>
                   Please sign in to file your invoices and log transactions.
                 </CardDescription>
               </CardHeader>
-              <CardContent className="flex justify-center">
+              <CardContent>
                 <Button onClick={handleSignIn} variant="hero" size="lg">
                   Sign in with Google
                 </Button>
@@ -205,9 +204,9 @@ const FileInvoices = () => {
           ) : (
           <div className="max-w-2xl mx-auto space-y-8">
             {/* Page Header */}
-            <div className="text-center">
-              <h1 className="text-3xl font-bold text-foreground mb-2">
-                File Invoices & Log Transactions
+            <div>
+              <h1 className="mb-2 text-3xl font-semibold sm:text-4xl">
+                File invoices and log transactions
               </h1>
               <p className="text-muted-foreground">
                 Upload your invoices to archive them in Google Drive and log transaction data to Google Sheets.
@@ -215,13 +214,11 @@ const FileInvoices = () => {
             </div>
 
             {/* Upload Card */}
-            <Card className="border-2 border-dashed border-muted-foreground/25 hover:border-primary/50 transition-colors">
+            <Card className="border-2 border-dashed border-input transition-colors focus-within:border-primary hover:border-primary">
               <CardContent className="p-8">
                 {!selectedFile ? (
                   <label className="flex flex-col items-center justify-center cursor-pointer py-8">
-                    <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center mb-4">
-                      <FileUp className="h-8 w-8 text-primary" />
-                    </div>
+                    <FileUp className="mb-4 h-8 w-8 text-primary" />
                     <span className="text-lg font-medium text-foreground mb-1">
                       Click to upload invoice
                     </span>
@@ -233,20 +230,18 @@ const FileInvoices = () => {
                       type="file"
                       accept=".pdf,.heic,.heif,.jpg,.jpeg,.png,.webp,application/pdf,image/heic,image/heif,image/jpeg,image/png,image/webp"
                       onChange={handleFileSelect}
-                      className="hidden"
+                      className="sr-only"
                     />
-                    <Button variant="hero-secondary" size="lg" className="pointer-events-none">
+                    <Button variant="outline" size="lg" className="pointer-events-none" tabIndex={-1}>
                       <Upload className="h-4 w-4 mr-2" />
-                      Select File
+                      Select file
                     </Button>
                   </label>
                 ) : (
                   <div className="space-y-6">
                     {/* File Preview */}
                     <div className="flex items-center gap-4 p-4 bg-muted rounded-lg">
-                      <div className="w-12 h-12 rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0">
-                        <FileText className="h-6 w-6 text-primary" />
-                      </div>
+                      <FileText className="h-6 w-6 shrink-0 text-primary" />
                       <div className="flex-1 min-w-0">
                         <p className="font-medium text-foreground truncate">
                           {selectedFile.name}
@@ -259,6 +254,7 @@ const FileInvoices = () => {
                         <Button
                           variant="ghost"
                           size="icon"
+                          aria-label="Remove file"
                           onClick={handleClearFile}
                           className="flex-shrink-0"
                         >
@@ -269,10 +265,10 @@ const FileInvoices = () => {
 
                     {/* Upload Status */}
                     {uploadSuccess ? (
-                      <div className="flex items-center justify-center gap-2 p-4 bg-primary/10 rounded-lg">
-                        <Check className="h-5 w-5 text-primary" />
-                        <span className="text-primary font-medium">
-                          Invoice filed successfully!
+                      <div className="flex items-center gap-2 rounded-md bg-success/10 p-4">
+                        <Check className="h-5 w-5 text-success" />
+                        <span className="font-medium text-success">
+                          Invoice filed
                         </span>
                       </div>
                     ) : (
@@ -292,12 +288,12 @@ const FileInvoices = () => {
                           {isUploading ? (
                             <>
                               <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                              Filing Invoice...
+                              Filing invoice…
                             </>
                           ) : (
                             <>
                               <Upload className="h-4 w-4 mr-2" />
-                              File Invoice
+                              File invoice
                             </>
                           )}
                         </Button>
@@ -311,9 +307,8 @@ const FileInvoices = () => {
             {/* Info Card */}
             <Card>
               <CardHeader>
-                <CardTitle className="text-lg flex items-center gap-2">
-                  <AlertCircle className="h-5 w-5 text-primary" />
-                  How It Works
+                <CardTitle className="text-lg">
+                  How it works
                 </CardTitle>
               </CardHeader>
               <CardContent>

@@ -1,7 +1,7 @@
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import { Helmet } from "react-helmet-async";
-import { ScrollText } from "lucide-react";
+import PageHeader from "@/components/PageHeader";
 
 const Terms = () => {
   return (
@@ -13,36 +13,12 @@ const Terms = () => {
         <link rel="canonical" href="https://bookscaniq.com/terms" />
       </Helmet>
       <Header />
-      <main className="bg-gradient-subtle">
-        <section className="py-20 md:py-28">
-          <div className="container mx-auto px-4 sm:px-6">
-            <div className="max-w-4xl mx-auto text-center space-y-5">
-              <div className="mx-auto w-20 h-20 rounded-2xl bg-card/80 backdrop-blur-sm border border-border/50 shadow-elegant flex items-center justify-center">
-                <ScrollText className="w-9 h-9 text-violet-500" />
-              </div>
-              <h1 className="text-3xl sm:text-4xl md:text-4xl lg:text-5xl font-light tracking-tight text-foreground leading-tight py-1">
-                Terms of Service
-              </h1>
-              <div className="w-16 h-px bg-gradient-to-r from-transparent via-border to-transparent mx-auto" />
-              <p className="text-base text-muted-foreground font-light tracking-[-0.005em]">
-                Last updated: January 2025
-              </p>
-            </div>
-          </div>
-        </section>
-
-        <section className="pb-20 md:pb-28">
-          <div className="container mx-auto px-4 sm:px-6">
-            <div className="max-w-4xl mx-auto">
-              <article className="bg-card/80 backdrop-blur-sm border border-border/50 rounded-3xl shadow-elegant p-8 md:p-12 prose prose-lg max-w-none
-                prose-headings:font-light prose-headings:tracking-tight prose-headings:text-foreground
-                prose-h2:text-2xl prose-h2:mt-10 prose-h2:mb-4
-                prose-h3:text-xl prose-h3:mt-6 prose-h3:mb-3 prose-h3:text-foreground/90
-                prose-p:text-muted-foreground prose-p:font-light prose-p:leading-relaxed
-                prose-li:text-muted-foreground prose-li:font-light prose-li:leading-relaxed
-                prose-strong:text-foreground prose-strong:font-normal
-                prose-a:text-violet-500 hover:prose-a:text-violet-400 prose-a:no-underline hover:prose-a:underline
-                prose-ul:my-4">
+      <main>
+        <PageHeader title="Terms of Service">
+          <p>Last updated: January 2025</p>
+        </PageHeader>
+        <div className="container mx-auto max-w-6xl px-4 pb-20 sm:px-6 lg:pb-28">
+              <article className="legal border-t pt-2">
                 <h2>1. Agreement to Terms</h2>
                 <p>
                   By accessing or using BookScanIQ ("Service"), you agree to be bound by these Terms of Service ("Terms"). If you do not agree to these Terms, please do not use the Service.
@@ -237,15 +213,10 @@ const Terms = () => {
                   <li><strong>Support:</strong> info@bookscaniq.com</li>
                 </ul>
               </article>
-
-              <div className="mt-8 p-8 bg-gradient-to-br from-violet-500/10 via-card/60 to-fuchsia-500/10 backdrop-blur-sm border border-violet-500/20 rounded-3xl shadow-elegant text-center">
-                <p className="text-foreground font-light leading-relaxed max-w-2xl mx-auto">
-                  By using BookScanIQ, you acknowledge that you have read, understood, and agree to be bound by these Terms of Service.
-                </p>
-              </div>
-            </div>
-          </div>
-        </section>
+              <p className="mt-12 max-w-[44rem] rounded-lg border bg-card p-6 font-medium">
+                By using BookScanIQ, you acknowledge that you have read, understood, and agree to be bound by these Terms of Service.
+              </p>
+        </div>
       </main>
       <Footer />
     </div>

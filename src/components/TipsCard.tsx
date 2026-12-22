@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Lightbulb, ChevronRight } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 
 const TIPS: { title: string; body: string }[] = [
   {
@@ -45,15 +45,12 @@ const TipsCard = () => {
   const tip = TIPS[idx];
 
   return (
-    <Card className="border-border/60 shadow-card bg-gradient-to-br from-accent/5 to-primary/5">
+    <Card className="h-full shadow-card">
       <CardContent className="p-4 sm:p-5">
         <div className="flex items-start gap-3">
-          <div className="w-9 h-9 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
-            <Lightbulb className="w-5 h-5" />
-          </div>
           <div className="flex-1 min-w-0">
             <div className="flex items-center justify-between gap-2 mb-1">
-              <p className="text-xs font-semibold uppercase tracking-wider text-primary">Tip</p>
+              <p className="text-sm text-muted-foreground">Tip</p>
               <Button
                 size="sm"
                 variant="ghost"
@@ -64,7 +61,7 @@ const TipsCard = () => {
               </Button>
             </div>
             <p className="text-sm font-semibold mb-1">{tip.title}</p>
-            <p className="text-xs text-muted-foreground leading-relaxed">{tip.body}</p>
+            <p className="text-sm text-muted-foreground">{tip.body}</p>
           </div>
         </div>
       </CardContent>

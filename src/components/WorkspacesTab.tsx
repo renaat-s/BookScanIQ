@@ -149,7 +149,7 @@ const WorkspacesTab = () => {
       <CardHeader>
         <CardTitle className="text-base font-semibold flex items-center gap-2">
           <Plug className="w-4 h-4 text-primary" />
-          Live Workspaces
+          Live workspaces
         </CardTitle>
         <CardDescription className="text-xs">
           View your Drive directory, Sheet ledger, and accounting transactions live, all without leaving BookScanIQ.
@@ -157,7 +157,7 @@ const WorkspacesTab = () => {
       </CardHeader>
       <CardContent>
         <Tabs defaultValue="drive" className="space-y-4">
-          <TabsList className="w-full sm:w-auto overflow-x-auto bg-muted/60 backdrop-blur">
+          <TabsList className="w-full sm:w-auto overflow-x-auto max-w-full justify-start">
             <TabsTrigger value="drive" className="gap-1.5">
               <FolderOpen className="w-4 h-4" /> Drive
             </TabsTrigger>
@@ -236,8 +236,8 @@ const WorkspacesTab = () => {
 const NotConnected = ({
   icon, title, desc, cta, onClick,
 }: { icon: React.ReactNode; title: string; desc: string; cta: string; onClick: () => void }) => (
-  <div className="py-12 text-center space-y-3 border border-dashed border-border/60 rounded-xl">
-    <div className="w-14 h-14 mx-auto rounded-2xl bg-gradient-primary text-white flex items-center justify-center shadow-elegant">
+  <div className="py-12 text-center space-y-3 border border-dashed border-input rounded-lg px-4">
+    <div className="flex justify-center text-primary">
       {icon}
     </div>
     <div>

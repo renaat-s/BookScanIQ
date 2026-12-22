@@ -14,14 +14,14 @@ import {
 import { Helmet } from "react-helmet-async";
 import { useState } from "react";
 import { toast } from "sonner";
-import { MessageSquare, Mail, HelpCircle, Bug, LifeBuoy } from "lucide-react";
+import PageHeader from "@/components/PageHeader";
 
 const supportTopics = [
-  { value: "general", label: "General Inquiry", icon: HelpCircle },
-  { value: "technical", label: "Technical Support", icon: Bug },
-  { value: "billing", label: "Billing & Subscription", icon: MessageSquare },
-  { value: "integration", label: "Integration Help (Xero/QuickBooks)", icon: MessageSquare },
-  { value: "feature", label: "Feature Request", icon: MessageSquare },
+  { value: "general", label: "General Inquiry" },
+  { value: "technical", label: "Technical Support" },
+  { value: "billing", label: "Billing & Subscription" },
+  { value: "integration", label: "Integration Help (Xero/QuickBooks)" },
+  { value: "feature", label: "Feature Request" },
 ];
 
 const Support = () => {
@@ -64,114 +64,49 @@ const Support = () => {
         <link rel="canonical" href="https://bookscaniq.com/support" />
       </Helmet>
       <Header />
-      <main className="bg-gradient-subtle">
-        <section className="py-20 md:py-28">
-          <div className="container mx-auto px-4 sm:px-6">
-            <div className="max-w-5xl mx-auto">
-              {/* Header */}
-              <div className="text-center space-y-5 mb-16">
-                <div className="mx-auto w-20 h-20 rounded-2xl bg-card/80 backdrop-blur-sm border border-border/50 shadow-elegant flex items-center justify-center">
-                  <LifeBuoy className="w-9 h-9 text-violet-500" />
-                </div>
-                <h1 className="text-3xl sm:text-4xl md:text-4xl lg:text-5xl font-light tracking-tight text-foreground leading-tight py-1">
-                  How Can We Help?
-                </h1>
-                <div className="w-16 h-px bg-gradient-to-r from-transparent via-border to-transparent mx-auto" />
-                <p className="text-lg text-muted-foreground font-light tracking-[-0.005em] max-w-xl mx-auto leading-relaxed">
-                  Our support team is here to assist you. Fill out the form below and we'll get back to you within 24 hours.
-                </p>
-              </div>
-
-              <div className="grid md:grid-cols-3 gap-6">
-                {/* Quick Contact Options */}
-                <div className="md:col-span-1 space-y-6">
-                  <div className="bg-card/80 backdrop-blur-sm border border-border/50 rounded-3xl shadow-elegant hover:shadow-lg hover:border-violet-500/30 transition-all duration-300 p-6">
-                    <div className="w-11 h-11 rounded-xl bg-violet-500/10 flex items-center justify-center mb-4">
-                      <Mail className="w-5 h-5 text-violet-500" />
-                    </div>
-                    <h3 className="font-light text-lg tracking-tight mb-2">Email Us</h3>
-                    <p className="text-sm text-muted-foreground font-light mb-3">
-                      For general inquiries and support
-                    </p>
-                    <a
-                      href="mailto:info@bookscaniq.com"
-                      className="text-violet-500 hover:text-violet-400 transition-colors font-light text-sm"
-                    >
-                      info@bookscaniq.com
-                    </a>
-                  </div>
-
-                  <div className="bg-card/80 backdrop-blur-sm border border-border/50 rounded-3xl shadow-elegant hover:shadow-lg hover:border-violet-500/30 transition-all duration-300 p-6">
-                    <div className="w-11 h-11 rounded-xl bg-violet-500/10 flex items-center justify-center mb-4">
-                      <HelpCircle className="w-5 h-5 text-violet-500" />
-                    </div>
-                    <h3 className="font-light text-lg tracking-tight mb-2">FAQ</h3>
-                    <p className="text-sm text-muted-foreground font-light mb-3">
-                      Find answers to common questions
-                    </p>
-                    <a
-                      href="/faq"
-                      className="text-violet-500 hover:text-violet-400 transition-colors font-light text-sm"
-                    >
-                      Visit FAQ →
-                    </a>
-                  </div>
-
-                  <div className="bg-gradient-to-br from-violet-500/10 via-card/60 to-fuchsia-500/10 backdrop-blur-sm border border-violet-500/20 rounded-3xl shadow-elegant p-6">
-                    <h3 className="font-light text-lg tracking-tight mb-2">Priority Support</h3>
-                    <p className="text-sm text-muted-foreground font-light mb-3">
-                      Enterprise customers receive priority response within 4 hours.
-                    </p>
-                    <p className="text-sm font-light text-violet-500">
-                      Included in Enterprise plan
-                    </p>
-                  </div>
-                </div>
-
-                {/* Contact Form */}
-                <div className="md:col-span-2">
-                  <div className="bg-card/80 backdrop-blur-sm border border-border/50 rounded-3xl shadow-elegant p-8 md:p-10">
+      <main>
+        <PageHeader title="How can we help?">
+          <p>Fill out the form below and we'll get back to you within 24 hours.</p>
+        </PageHeader>
+        <section className="container mx-auto grid max-w-6xl gap-12 px-4 pb-20 sm:px-6 lg:grid-cols-[minmax(0,1fr)_18rem] lg:gap-20 lg:pb-28">
+          <div className="rounded-lg border bg-card p-6 shadow-card sm:p-8">
                     <form onSubmit={handleSubmit} className="space-y-6">
                       <div className="grid md:grid-cols-2 gap-6">
                         <div className="space-y-2">
-                          <Label htmlFor="name" className="font-light">Full Name *</Label>
+                          <Label htmlFor="name">Full Name *</Label>
                           <Input
                             id="name"
                             value={formData.name}
                             onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                            placeholder="John Doe"
-                            required
+                                                        required
                           />
                         </div>
                         <div className="space-y-2">
-                          <Label htmlFor="email" className="font-light">Email Address *</Label>
+                          <Label htmlFor="email">Email Address *</Label>
                           <Input
                             id="email"
                             type="email"
                             value={formData.email}
                             onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                            placeholder="john@example.com"
+                            placeholder="you@company.com"
                             required
                           />
                         </div>
                       </div>
 
                       <div className="space-y-2">
-                        <Label htmlFor="topic" className="font-light">Topic *</Label>
+                        <Label htmlFor="topic">Topic *</Label>
                         <Select
                           value={formData.topic}
                           onValueChange={(value) => setFormData({ ...formData, topic: value })}
                         >
-                          <SelectTrigger>
+                          <SelectTrigger id="topic">
                             <SelectValue placeholder="Select a topic" />
                           </SelectTrigger>
                           <SelectContent>
                             {supportTopics.map((topic) => (
                               <SelectItem key={topic.value} value={topic.value}>
-                                <div className="flex items-center gap-2">
-                                  <topic.icon className="w-4 h-4" />
-                                  {topic.label}
-                                </div>
+                                {topic.label}
                               </SelectItem>
                             ))}
                           </SelectContent>
@@ -179,7 +114,7 @@ const Support = () => {
                       </div>
 
                       <div className="space-y-2">
-                        <Label htmlFor="subject" className="font-light">Subject</Label>
+                        <Label htmlFor="subject">Subject</Label>
                         <Input
                           id="subject"
                           value={formData.subject}
@@ -189,7 +124,7 @@ const Support = () => {
                       </div>
 
                       <div className="space-y-2">
-                        <Label htmlFor="message" className="font-light">Message *</Label>
+                        <Label htmlFor="message">Message *</Label>
                         <Textarea
                           id="message"
                           value={formData.message}
@@ -202,24 +137,43 @@ const Support = () => {
 
                       <Button
                         type="submit"
-                        className="w-full font-light"
+                        className="w-full sm:w-auto"
+                        size="lg"
                         disabled={isSubmitting}
                       >
-                        {isSubmitting ? "Sending..." : "Send Message"}
+                        {isSubmitting ? "Sending..." : "Send message"}
                       </Button>
 
-                      <p className="text-xs text-muted-foreground text-center font-light">
+                      <p className="text-sm text-muted-foreground">
                         By submitting this form, you agree to our{" "}
-                        <a href="/privacy" className="underline hover:text-violet-500">Privacy Policy</a>
+                        <a href="/privacy" className="underline hover:text-primary">Privacy Policy</a>
                         {" "}and{" "}
-                        <a href="/terms" className="underline hover:text-violet-500">Terms of Service</a>.
+                        <a href="/terms" className="underline hover:text-primary">Terms of Service</a>.
                       </p>
                     </form>
-                  </div>
-                </div>
-              </div>
-            </div>
           </div>
+          <aside className="divide-y border-y lg:self-start">
+            <div className="py-6">
+              <h2 className="text-lg">Email us</h2>
+              <p className="mt-1 text-muted-foreground">For general inquiries and support</p>
+              <a href="mailto:info@bookscaniq.com" className="mt-2 inline-block font-medium text-primary underline-offset-4 hover:underline">
+                info@bookscaniq.com
+              </a>
+            </div>
+            <div className="py-6">
+              <h2 className="text-lg">FAQ</h2>
+              <p className="mt-1 text-muted-foreground">Find answers to common questions</p>
+              <a href="/faq" className="mt-2 inline-block font-medium text-primary underline-offset-4 hover:underline">
+                Read the FAQ
+              </a>
+            </div>
+            <div className="py-6">
+              <h2 className="text-lg">Priority support</h2>
+              <p className="mt-1 text-muted-foreground">
+                Enterprise customers receive priority response within 4 hours. Included in the Enterprise plan.
+              </p>
+            </div>
+          </aside>
         </section>
       </main>
       <Footer />

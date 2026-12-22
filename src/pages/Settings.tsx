@@ -38,15 +38,12 @@ import { useToast } from '@/hooks/use-toast';
 import {
   Loader2,
   Save,
-  Settings as SettingsIcon,
   CheckCircle2,
   Link2,
   Unlink,
   RefreshCw,
   Trash2,
-  ShieldOff,
   Brain,
-  Lock,
   Info,
 } from 'lucide-react';
 import { useTheme } from 'next-themes';
@@ -465,24 +462,18 @@ const Settings = () => {
       </Helmet>
       <Header />
 
-      <main className="bg-gradient-subtle">
-        <div className="container mx-auto px-4 sm:px-6 py-20">
-          <div className="max-w-2xl mx-auto space-y-10">
-            <div className="text-center space-y-5">
-              <div className="mx-auto w-20 h-20 rounded-2xl bg-card/80 backdrop-blur-sm border border-border/50 shadow-elegant flex items-center justify-center">
-                <SettingsIcon className="w-9 h-9 text-violet-500" />
-              </div>
-              <h1 className="text-3xl sm:text-4xl md:text-4xl lg:text-5xl font-light tracking-tight text-foreground leading-tight py-1">
-                Accounting Settings
-              </h1>
-              <div className="w-16 h-px bg-gradient-to-r from-transparent via-border to-transparent mx-auto" />
-              <p className="text-lg text-muted-foreground font-light tracking-[-0.005em] max-w-md mx-auto leading-relaxed">
-                Connect your accounting software and map your Chart of Accounts
+      <main>
+        <div className="container mx-auto px-4 sm:px-6 py-12 sm:py-16">
+          <div className="mx-auto max-w-2xl space-y-6">
+            <div>
+              <h1 className="text-3xl font-semibold sm:text-4xl">Settings</h1>
+              <p className="mt-2 text-muted-foreground">
+                Connect your accounting software and map your Chart of Accounts.
               </p>
             </div>
 
             {/* Appearance */}
-            <Card className="bg-card/80 backdrop-blur-sm border border-border/50 rounded-3xl shadow-elegant">
+            <Card className="shadow-card">
               <CardHeader>
                 <CardTitle className="text-lg">Appearance</CardTitle>
                 <CardDescription>Switch between light and night mode.</CardDescription>
@@ -493,10 +484,10 @@ const Settings = () => {
             </Card>
 
             {/* Neurodivergent Mode */}
-            <Card className="bg-card/80 backdrop-blur-sm border border-border/50 rounded-3xl shadow-elegant">
+            <Card className="shadow-card">
               <CardHeader>
-                <CardTitle className="text-lg flex items-center gap-2">
-                  <Brain className="h-5 w-5 text-primary" /> Neurodivergent Mode
+                <CardTitle className="text-lg">
+                  Neurodivergent Mode
                 </CardTitle>
                 <CardDescription>
                   A low cognitive load interface for ADHD, Autism, and Dyslexia. Independent of light/night mode.
@@ -512,10 +503,9 @@ const Settings = () => {
             <RecurringScansCard />
 
             {!integrationsUnlocked && (
-              <Card className="bg-card/80 backdrop-blur-sm border border-border/50 rounded-3xl shadow-elegant">
+              <Card className="shadow-card">
                 <CardHeader>
                   <CardTitle className="text-lg flex items-center gap-2">
-                    <Lock className="w-5 h-5 text-violet-500" />
                     Accounting Integrations
                   </CardTitle>
                   <CardDescription>
@@ -535,12 +525,12 @@ const Settings = () => {
             {integrationsUnlocked && (
               <>
             {/* Xero Settings */}
-            <Card className="bg-card/80 backdrop-blur-sm border border-border/50 rounded-3xl shadow-elegant hover:shadow-lg hover:border-violet-500/30 transition-all duration-300">
+            <Card className="shadow-card">
             <CardHeader>
               <div className="flex items-center justify-between">
                 <div>
                   <CardTitle className="text-lg flex items-center gap-2">
-                    Xero Integration
+                    Xero
                     {xeroConnected && (
                       <Badge variant="secondary" className="gap-1">
                         <CheckCircle2 className="w-3 h-3 text-success" />
@@ -586,7 +576,7 @@ const Settings = () => {
               )}
 
               <div className="space-y-2">
-                <Label htmlFor="xero-expense">Expense Account Code</Label>
+                <Label htmlFor="xero-expense">Expense account code</Label>
                 <Input
                   id="xero-expense"
                   value={xeroExpense}
@@ -596,7 +586,7 @@ const Settings = () => {
                 <p className="text-xs text-muted-foreground">Default: 970</p>
               </div>
               <div className="space-y-2">
-                <Label htmlFor="xero-income">Income Account Code</Label>
+                <Label htmlFor="xero-income">Income account code</Label>
                 <Input
                   id="xero-income"
                   value={xeroIncome}
@@ -609,12 +599,12 @@ const Settings = () => {
           </Card>
 
           {/* QuickBooks Settings */}
-          <Card className="bg-card/80 backdrop-blur-sm border border-border/50 rounded-3xl shadow-elegant hover:shadow-lg hover:border-violet-500/30 transition-all duration-300">
+          <Card className="shadow-card">
             <CardHeader>
               <div className="flex items-center justify-between">
                 <div>
                   <CardTitle className="text-lg flex items-center gap-2">
-                    QuickBooks Integration
+                    QuickBooks
                     {qbConnected && (
                       <Badge variant="secondary" className="gap-1">
                         <CheckCircle2 className="w-3 h-3 text-success" />
@@ -660,9 +650,9 @@ const Settings = () => {
                 </Button>
               )}
 
-              <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-4 space-y-2">
+              <div className="rounded-lg border border-warning/40 bg-warning/10 p-4 space-y-2">
                 <div className="flex items-start gap-3">
-                  <Info className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                  <Info className="w-5 h-5 text-warning shrink-0 mt-0.5" />
                   <div className="space-y-1">
                     <p className="text-sm font-semibold text-foreground">
                       QuickBooks doesn't support HTML documents
@@ -682,7 +672,7 @@ const Settings = () => {
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       <h4 className="text-sm font-semibold">
-                        Transaction Routing
+                        Transaction routing
                       </h4>
                       <p className="text-xs text-muted-foreground">
                         Choose which QuickBooks accounts new invoices should
@@ -693,6 +683,7 @@ const Settings = () => {
                       type="button"
                       variant="ghost"
                       size="sm"
+                      aria-label="Reload QuickBooks accounts"
                       onClick={() => loadQbAccounts(false)}
                       disabled={qbAccountsLoading}
                     >
@@ -705,7 +696,7 @@ const Settings = () => {
                   </div>
 
                   <div className="space-y-2">
-                    <Label htmlFor="qb-expense">Default Expense Account</Label>
+                    <Label htmlFor="qb-expense">Default expense account</Label>
                     <Select
                       value={qbExpense || undefined}
                       onValueChange={setQbExpense}
@@ -749,7 +740,7 @@ const Settings = () => {
                   </div>
 
                   <div className="space-y-2">
-                    <Label htmlFor="qb-income">Default Income Account</Label>
+                    <Label htmlFor="qb-income">Default income account</Label>
                     <Select
                       value={qbIncome || undefined}
                       onValueChange={setQbIncome}
@@ -805,7 +796,7 @@ const Settings = () => {
                     ) : (
                       <Save className="w-4 h-4 mr-2" />
                     )}
-                    Save Routing
+                    Save routing
                   </Button>
                 </div>
               )}
@@ -814,17 +805,16 @@ const Settings = () => {
               </>
             )}
 
-          {/* Privacy & Account Controls */}
-          <Card className="bg-card/80 backdrop-blur-sm border border-border/50 rounded-3xl shadow-elegant">
+          {/* Privacy and account */}
+          <Card className="shadow-card">
             <CardHeader>
               <CardTitle className="text-lg flex items-center gap-2">
-                <ShieldOff className="w-5 h-5 text-violet-500" />
-                Privacy & Account Controls
+                Privacy and account
               </CardTitle>
               <CardDescription>
                 Revoke Google access or permanently delete your BookScanIQ
                 account and data. Read more in our{' '}
-                <a href="/privacy" className="text-violet-500 hover:underline">
+                <a href="/privacy" className="text-primary hover:underline">
                   Privacy Policy
                 </a>
                 .
@@ -840,7 +830,7 @@ const Settings = () => {
                       href="https://myaccount.google.com/permissions"
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-violet-500 hover:underline"
+                      className="text-primary hover:underline"
                     >
                       Google Account permissions page
                     </a>
@@ -875,7 +865,7 @@ const Settings = () => {
 
               <div className="rounded-lg border border-destructive/30 p-4 space-y-3">
                 <div>
-                  <h3 className="font-medium text-destructive">Delete My Account & Data</h3>
+                  <h3 className="font-medium text-destructive">Delete my account and data</h3>
                   <p className="text-sm text-muted-foreground mt-1">
                     Permanently deletes your BookScanIQ profile, stored Google/Xero/QuickBooks tokens, scan history, and invoice metadata from our servers. This action is irreversible.
                   </p>
@@ -891,7 +881,7 @@ const Settings = () => {
                       ) : (
                         <Trash2 className="w-4 h-4 mr-2" />
                       )}
-                      Delete My Account & Data
+                      Delete my account and data
                     </Button>
                   </AlertDialogTrigger>
                   <AlertDialogContent>
@@ -916,7 +906,7 @@ const Settings = () => {
 
               <p className="text-xs text-muted-foreground">
                 For privacy inquiries, contact{' '}
-                <a href="mailto:info@bookscaniq.com" className="text-violet-500 hover:underline">
+                <a href="mailto:info@bookscaniq.com" className="text-primary hover:underline">
                   info@bookscaniq.com
                 </a>
                 .
@@ -935,7 +925,7 @@ const Settings = () => {
             ) : (
               <Save className="w-4 h-4 mr-2" />
             )}
-            Save Settings
+            Save settings
           </Button>
           </div>
         </div>

@@ -76,7 +76,7 @@ const FeedbackWidget = () => {
 
           <div className="space-y-4 mt-5">
             <div>
-              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">
+              <p className="text-sm font-medium mb-2">
                 How are you feeling?
               </p>
               <div className="grid grid-cols-3 gap-2">
@@ -95,7 +95,7 @@ const FeedbackWidget = () => {
                 maxLength={4000}
                 className="resize-none"
               />
-              <p className="text-[10px] text-muted-foreground text-right mt-1">{message.length}/4000</p>
+              <p className="text-xs text-muted-foreground text-right mt-1">{message.length}/4000</p>
             </div>
 
             <Button onClick={submit} disabled={submitting} className="w-full">

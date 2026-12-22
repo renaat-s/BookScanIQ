@@ -131,9 +131,9 @@ const DriveLinkPreview = ({ url, label }: Props) => {
             pointerEvents: "none",
             zIndex: 9999,
           }}
-          className="rounded-xl border border-border/80 bg-popover shadow-2xl overflow-hidden animate-fade-in"
+          className="rounded-lg border bg-popover shadow-elegant overflow-hidden animate-fade-in"
         >
-          <div className="flex items-center gap-1.5 px-3 py-1.5 border-b border-border/60 bg-muted/60 text-[11px] text-muted-foreground">
+          <div className="flex items-center gap-1.5 px-3 py-1.5 border-b border-border/60 bg-muted/60 text-xs text-muted-foreground">
             <FileText className="w-3 h-3" />
             <span className="truncate">Drive preview · click to open</span>
           </div>
@@ -189,7 +189,7 @@ const DriveLinkPreview = ({ url, label }: Props) => {
                 <span className="text-sm font-medium truncate">
                   {label || "Document preview"}
                 </span>
-                <span className="text-[11px] text-muted-foreground hidden sm:inline">
+                <span className="text-xs text-muted-foreground hidden sm:inline">
                   · Rendered inside BookScanIQ
                 </span>
               </div>

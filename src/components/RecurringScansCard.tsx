@@ -27,7 +27,7 @@ import {
   TIMEZONES,
   type ScanFrequency,
 } from '@/lib/scan-schedule';
-import { CalendarClock, Loader2, Lock, AlertTriangle, CheckCircle2 } from 'lucide-react';
+import { Loader2, AlertTriangle, CheckCircle2 } from 'lucide-react';
 
 interface ScheduleState {
   enabled: boolean;
@@ -168,10 +168,10 @@ const RecurringScansCard = () => {
 
   if (!isPaid) {
     return (
-      <Card className="bg-card/80 backdrop-blur-sm border border-border/50 rounded-3xl shadow-elegant">
+      <Card className="shadow-card">
         <CardHeader>
           <CardTitle className="text-lg flex items-center gap-2">
-            <Lock className="w-5 h-5 text-violet-500" /> Recurring Auto-Scans
+            Recurring scans
           </CardTitle>
           <CardDescription>
             Let BookScanIQ scan your inbox on a schedule so invoices file themselves. Available on
@@ -188,10 +188,10 @@ const RecurringScansCard = () => {
   }
 
   return (
-    <Card className="bg-card/80 backdrop-blur-sm border border-border/50 rounded-3xl shadow-elegant hover:shadow-lg hover:border-violet-500/30 transition-all duration-300">
+    <Card className="shadow-card">
       <CardHeader>
         <CardTitle className="text-lg flex items-center gap-2">
-          <CalendarClock className="w-5 h-5 text-violet-500" /> Recurring Auto-Scans
+          Recurring scans
           {state.enabled && (
             <Badge variant="secondary" className="gap-1">
               <CheckCircle2 className="w-3 h-3" /> Active
@@ -212,11 +212,11 @@ const RecurringScansCard = () => {
           <>
             {usage.cap !== null && !usage.loading && (
               <div
-                className={`rounded-2xl border p-4 text-sm space-y-1 ${
+                className={`rounded-lg border p-4 text-sm space-y-1 ${
                   usage.atCap
                     ? 'border-destructive/40 bg-destructive/10 text-destructive'
                     : usage.cap - usage.used <= 1 || usage.nearCap
-                    ? 'border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-400'
+                    ? 'border-warning/40 bg-warning/10 text-warning'
                     : 'border-border/50 bg-muted/30 text-muted-foreground'
                 }`}
               >
@@ -350,7 +350,7 @@ const RecurringScansCard = () => {
               </div>
             </div>
 
-            <div className="rounded-2xl border border-border/50 bg-muted/30 p-4 space-y-1 text-sm">
+            <div className="rounded-lg border border-border/50 bg-muted/30 p-4 space-y-1 text-sm">
               <p className="text-muted-foreground">
                 Next run:{' '}
                 <span className="text-foreground font-medium">
@@ -369,7 +369,7 @@ const RecurringScansCard = () => {
               {(state.lastStatus === 'failed' || state.lastStatus === 'blocked') && state.lastError && (
                 <p
                   className={`flex items-start gap-2 ${
-                    state.lastStatus === 'blocked' ? 'text-amber-500' : 'text-destructive'
+                    state.lastStatus === 'blocked' ? 'text-warning' : 'text-destructive'
                   }`}
                 >
                   <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
@@ -377,7 +377,7 @@ const RecurringScansCard = () => {
                 </p>
               )}
               {state.lastStatus === 'success_last_scan' && state.lastError && (
-                <p className="flex items-start gap-2 text-amber-500">
+                <p className="flex items-start gap-2 text-warning">
                   <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
                   <span>{state.lastError}</span>
                 </p>

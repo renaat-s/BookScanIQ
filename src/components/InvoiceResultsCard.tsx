@@ -45,7 +45,7 @@ export const InvoiceResultsCard = ({ jobId, onBack, onHome }: InvoiceResultsCard
 
   if (loading) {
     return (
-      <Card className="border-2">
+      <Card className="shadow-card">
         <CardContent className="flex items-center justify-center py-12">
           <Loader2 className="w-8 h-8 animate-spin text-primary" />
         </CardContent>
@@ -55,9 +55,9 @@ export const InvoiceResultsCard = ({ jobId, onBack, onHome }: InvoiceResultsCard
 
   if (invoices.length === 0) {
     return (
-      <Card className="border-2 border-primary/20">
-        <CardHeader className="text-center space-y-4">
-          <div className="mx-auto w-16 h-16 bg-primary/10 rounded-full flex items-center justify-center">
+      <Card className="shadow-card">
+        <CardHeader className="space-y-3">
+          <div>
             <CheckCircle className="w-8 h-8 text-primary" />
           </div>
           <CardTitle className="text-2xl">Processing Complete</CardTitle>
@@ -79,7 +79,7 @@ export const InvoiceResultsCard = ({ jobId, onBack, onHome }: InvoiceResultsCard
 
   return (
     <div className="space-y-4">
-      <Card className="border-2 border-primary/30">
+      <Card className="shadow-card">
         <CardHeader className="text-center space-y-2">
           <CardTitle className="text-2xl text-primary">
             {invoices.length} Invoice{invoices.length !== 1 ? 's' : ''} Found

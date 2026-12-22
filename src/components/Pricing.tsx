@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Check, Star, Loader2 } from "lucide-react";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { Check, Loader2 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { PLANS } from "@/lib/stripe-plans";
@@ -64,138 +65,73 @@ const Pricing = () => {
   };
 
   return (
-    <section id="pricing" className="py-20 bg-transparent relative overflow-hidden">
-      <div className="container mx-auto px-4 sm:px-6 relative z-10">
-        <div className="text-center space-y-4 mb-16">
-          <h2 className="text-3xl md:text-4xl lg:text-5xl font-bold neon-cyber-text">
-            Simple, <span className="text-gradient">Transparent Pricing</span>
-          </h2>
-          <p className="text-lg md:text-xl text-foreground/80 max-w-3xl mx-auto leading-[1.8] tracking-[-0.005em] font-light">
-            Choose the plan that fits your business. All plans include our core AI features
-            with no setup fees.
+    <section id="pricing" className="container mx-auto max-w-7xl px-4 pb-20 pt-12 sm:px-6 sm:pt-20 lg:pb-28">
+      <div className="flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
+        <div>
+          <h1 className="text-4xl font-semibold leading-[1.05] sm:text-[3.25rem]">Simple, transparent pricing</h1>
+          <p className="mt-5 max-w-[38em] text-lg text-muted-foreground">
+            Choose the plan that fits your business. No setup fees, and you can cancel anytime.
           </p>
-
-          {/* Billing toggle */}
-          <div className="flex items-center justify-center gap-3 pt-4">
-            <span className={`text-sm font-medium ${!isAnnual ? "text-foreground" : "text-muted-foreground"}`}>
-              Monthly
-            </span>
-            <button
-              onClick={() => setIsAnnual(!isAnnual)}
-              className={`relative inline-flex h-7 w-14 items-center rounded-full transition-colors ${
-                isAnnual ? "bg-brand-primary" : "bg-muted"
-              }`}
-              aria-label="Toggle annual billing"
-            >
-              <span
-                className={`inline-block h-5 w-5 transform rounded-full bg-white shadow-md transition-transform ${
-                  isAnnual ? "translate-x-8" : "translate-x-1"
-                }`}
-              />
-            </button>
-            <span className={`text-sm font-medium ${isAnnual ? "text-foreground" : "text-muted-foreground"}`}>
-              Annual
-            </span>
-            {isAnnual && (
-              <span className="text-xs font-semibold text-brand-accent bg-brand-accent/10 px-2 py-0.5 rounded-full">
-                Save up to 17%
-              </span>
-            )}
-          </div>
         </div>
+        <div className="flex items-center gap-3">
+          <Switch id="annual-billing" checked={isAnnual} onCheckedChange={setIsAnnual} />
+          <Label htmlFor="annual-billing" className="cursor-pointer text-base">
+            Annual billing
+            {isAnnual && <span className="ml-2 font-normal text-muted-foreground">Save up to 17%</span>}
+          </Label>
+        </div>
+      </div>
 
-        <div className="grid md:grid-cols-2 xl:grid-cols-4 gap-6 max-w-7xl mx-auto">
-          {PLANS.map((plan, index) => {
-            const current = isCurrentPlan(index);
-            const showCurrentMarker = current && !(plan.name === "Enterprise" && subscription.isDeveloper);
-            return (
-              <Card
-                key={index}
-                className={`relative glass-card ${
-                  current
-                    ? "cyber-border shadow-glow"
-                    : plan.popular
-                    ? "cyber-border shadow-glow"
-                    : "shadow-elegant"
-                } hover:shadow-glow transition-smooth`}
-              >
-                {showCurrentMarker && (
-                  <div className="absolute -top-3 left-1/2 transform -translate-x-1/2">
-                    <div className="bg-brand-accent text-white px-4 py-1 rounded-full text-sm font-medium">
-                      Your Plan
-                    </div>
-                  </div>
+      <div className="mt-12 grid gap-px overflow-hidden rounded-lg border bg-border md:grid-cols-2 xl:grid-cols-4">
+        {PLANS.map((plan, index) => {
+          const current = isCurrentPlan(index);
+          const showCurrentMarker = current && !(plan.name === "Enterprise" && subscription.isDeveloper);
+          const marker = showCurrentMarker ? "Your plan" : !current && plan.popular ? "Most popular" : null;
+          const loading = loadingPlan === plan.name.toLowerCase();
+          return (
+            <div key={plan.name} className="flex flex-col bg-card p-6 sm:p-7">
+              <div className="flex min-h-7 flex-wrap items-center justify-between gap-2">
+                <h2 className="text-xl">{plan.name}</h2>
+                {marker && (
+                  <span className="paper paper-canary rounded-sm px-2 py-0.5 text-sm font-medium">{marker}</span>
                 )}
-                {!current && plan.popular && (
-                  <div className="absolute -top-3 left-1/2 transform -translate-x-1/2">
-                    <div className="bg-gradient-primary text-white px-4 py-1 rounded-full text-sm font-medium flex items-center">
-                      <Star className="w-4 h-4 mr-1" />
-                      Most Popular
-                    </div>
-                  </div>
-                )}
+              </div>
+              <p className="mt-4 flex items-baseline gap-1">
+                <span className="text-4xl font-semibold tabular-nums tracking-tight">
+                  {isAnnual ? plan.annualPrice : plan.monthlyPrice}
+                </span>
+                <span className="text-muted-foreground">{isAnnual ? "/year" : "/month"}</span>
+              </p>
+              <p className="mt-3 text-muted-foreground xl:min-h-[4.75rem]">{plan.description}</p>
 
-                <CardHeader className="text-center space-y-4">
-                  <CardTitle className="text-2xl">{plan.name}</CardTitle>
-                  <div className="space-y-2">
-                    <div className="flex items-baseline justify-center">
-                      <span className="text-4xl font-bold">
-                        {isAnnual ? plan.annualPrice : plan.monthlyPrice}
-                      </span>
-                      <span className="text-muted-foreground ml-1">
-                        {isAnnual ? "/year" : "/month"}
-                      </span>
-                    </div>
-                    <p className="text-sm text-muted-foreground">{plan.description}</p>
-                  </div>
-                </CardHeader>
+              {current ? (
+                <Button variant="outline" className="mt-6 w-full" size="lg" onClick={handleManageSubscription}>
+                  Manage subscription
+                </Button>
+              ) : (
+                <Button
+                  variant={plan.popular ? "default" : "outline"}
+                  className="mt-6 w-full"
+                  size="lg"
+                  disabled={loading}
+                  onClick={() => handleSubscribe(index)}
+                >
+                  {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                  {subscription.subscribed ? "Switch plan" : "Subscribe"}
+                </Button>
+              )}
 
-                <CardContent className="space-y-6">
-                  <ul className="space-y-3">
-                    {plan.features.map((feature, featureIndex) => (
-                      <li key={featureIndex} className="flex items-center">
-                        <Check className="w-5 h-5 text-brand-accent mr-3 flex-shrink-0" />
-                        <span className="text-sm">{feature}</span>
-                      </li>
-                    ))}
-                  </ul>
-
-                  {current ? (
-                    <Button
-                      variant="outline"
-                      className="w-full"
-                      size="lg"
-                      onClick={handleManageSubscription}
-                    >
-                      Manage Subscription
-                    </Button>
-                  ) : (
-                    <Button
-                      variant={plan.popular ? "hero" : "outline"}
-                      className="w-full"
-                      size="lg"
-                      disabled={loadingPlan === plan.name.toLowerCase()}
-                      onClick={() => handleSubscribe(index)}
-                    >
-                      {loadingPlan === plan.name.toLowerCase() ? (
-                        <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                      ) : null}
-                      {subscription.subscribed ? "Switch Plan" : "Subscribe"}
-                    </Button>
-                  )}
-                </CardContent>
-              </Card>
-            );
-          })}
-        </div>
-
-        <div className="flex justify-center mt-16">
-          <div className="bg-card/80 backdrop-blur-sm border border-border/50 rounded-2xl shadow-elegant px-8 py-4">
-            <p className="text-muted-foreground text-center">
-              No setup fees • Cancel anytime
-            </p>
-          </div>
-        </div>
+              <ul className="mt-7 space-y-3 border-t pt-6 text-[15px]">
+                {plan.features.map((feature) => (
+                  <li key={feature} className="flex items-start gap-3">
+                    <Check className="mt-0.5 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
+                    <span>{feature}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          );
+        })}
       </div>
     </section>
   );

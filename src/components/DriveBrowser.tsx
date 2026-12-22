@@ -35,8 +35,8 @@ const isFolder = (m: string) => m === "application/vnd.google-apps.folder";
 const iconFor = (m: string) => {
   if (isFolder(m)) return <Folder className="w-5 h-5 text-primary" />;
   if (m.includes("spreadsheet")) return <FileSpreadsheet className="w-5 h-5 text-success" />;
-  if (m.includes("document") || m.includes("pdf")) return <FileText className="w-5 h-5 text-accent" />;
-  if (m.startsWith("image/")) return <FileImage className="w-5 h-5 text-accent" />;
+  if (m.includes("document") || m.includes("pdf")) return <FileText className="w-5 h-5 text-primary" />;
+  if (m.startsWith("image/")) return <FileImage className="w-5 h-5 text-primary" />;
   return <FileIcon className="w-5 h-5 text-muted-foreground" />;
 };
 
@@ -163,7 +163,7 @@ const DriveBrowser = ({ rootFolderId }: { rootFolderId: string }) => {
         </div>
       )}
 
-      <div className="rounded-xl border border-border/60 overflow-hidden bg-background/40">
+      <div className="rounded-lg border border-border/60 overflow-hidden bg-background/40">
         {loading && !data ? (
           <div className="py-16 flex items-center justify-center">
             <Loader2 className="w-5 h-5 animate-spin text-primary" />
@@ -219,11 +219,11 @@ const DriveBrowser = ({ rootFolderId }: { rootFolderId: string }) => {
       {/* In-app file preview overlay */}
       {preview && (
         <div
-          className="fixed inset-0 z-50 bg-background/80 backdrop-blur flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-[hsl(236_38%_8%/0.6)] flex items-center justify-center p-4"
           onClick={() => setPreview(null)}
         >
           <div
-            className="bg-card border border-border/60 rounded-xl shadow-elegant w-full max-w-5xl h-[85vh] flex flex-col overflow-hidden"
+            className="bg-card border border-border/60 rounded-lg shadow-elegant w-full max-w-5xl h-[85vh] flex flex-col overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between gap-3 px-4 py-3 border-b border-border/60">

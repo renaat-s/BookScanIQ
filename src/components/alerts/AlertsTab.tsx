@@ -54,7 +54,7 @@ export function AlertsTab() {
 
       {duplicates.length === 0 && (!anomaliesUnlocked || anomalies.length === 0) && (
         <Card className="p-10 text-center space-y-2">
-          <ShieldCheck className="w-10 h-10 mx-auto text-emerald-500" />
+          <ShieldCheck className="w-10 h-10 mx-auto text-success" />
           <p className="font-semibold">No issues found</p>
           <p className="text-sm text-muted-foreground">Your ledger looks clean.</p>
         </Card>
@@ -62,7 +62,7 @@ export function AlertsTab() {
 
       {duplicates.length > 0 && (
         <section className="space-y-3">
-          <h4 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+          <h4 className="text-base font-semibold">
             Possible duplicates
           </h4>
           {duplicates.map((a) => (
@@ -72,7 +72,7 @@ export function AlertsTab() {
       )}
 
       <section className="space-y-3">
-        <h4 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+        <h4 className="text-base font-semibold">
           Spend anomalies
         </h4>
         {anomaliesUnlocked ? (

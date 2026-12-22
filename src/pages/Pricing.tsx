@@ -13,10 +13,8 @@ const Pricing = () => {
         <link rel="canonical" href="https://bookscaniq.com/pricing" />
       </Helmet>
       <Header />
-      <main className="relative overflow-hidden">
-        <div className="relative z-10">
-          <PricingSection />
-        </div>
+      <main>
+        <PricingSection />
       </main>
       <Footer />
     </div>

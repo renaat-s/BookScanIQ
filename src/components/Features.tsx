@@ -1,87 +1,49 @@
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Mail, ScanText, Camera, MessageSquare, Send } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { motion } from "framer-motion";
 
 const features = [
   {
-    icon: Mail,
-    title: "Automated Email Collection",
-    description: "BookScanIQ automatically collects receipts from your email inbox, extracts the data, and sends them into the main workflow.",
-    comingSoon: false
+    title: "Automated email collection",
+    description:
+      "BookScanIQ collects receipts from your email inbox, extracts the data and sends it into the main workflow.",
   },
   {
-    icon: ScanText,
-    title: "Automatic Parsing & Categorization",
-    description: "AI automatically extracts and categorizes all invoice data - vendor details, amounts, dates, and line items.",
-    comingSoon: false
+    title: "Automatic parsing and categorization",
+    description:
+      "AI extracts and categorizes the invoice data: vendor details, amounts, dates and line items.",
   },
   {
-    icon: Camera,
-    title: "Photo Upload & Conversion",
-    description: "Upload a photo of a receipt through the BookScanIQ app, which then converts it to structured invoice data.",
-    comingSoon: false
+    title: "Photo upload and conversion",
+    description: "Upload a photo of a receipt and BookScanIQ converts it to structured invoice data.",
   },
   {
-    icon: MessageSquare,
-    title: "Smart Weekly Clarification",
-    description: "At the end of the week, BookScanIQ asks you to clarify expense categories for receipts where the category couldn't be determined, then automatically resolves them.",
-    comingSoon: true
+    title: "Xero and QuickBooks integration",
+    description: "Verified receipt data is sent to Xero and QuickBooks for final verification.",
   },
   {
-    icon: Send,
-    title: "Xero & QuickBooks Integration",
-    description: "All verified receipt data is automatically sent to Xero and QuickBooks for final verification and seamless accounting integration.",
-    comingSoon: false
-  }
+    title: "Weekly clarification",
+    description:
+      "At the end of the week, BookScanIQ asks you about receipts whose category couldn't be determined, then resolves them.",
+    comingSoon: true,
+  },
 ];
 
-const Features = () => {
-  return (
-    <section id="features" className="py-20 bg-background">
-      <div className="container mx-auto px-4 sm:px-6">
-        <div className="text-center space-y-4 mb-16">
-          <h2 className="text-3xl md:text-4xl lg:text-5xl font-bold neon-cyber-text glitch-text" data-text="Powerful Features for Modern Businesses" data-aos="zoom-in">
-            Powerful Features for{" "}
-            <span className="text-gradient">Modern Businesses</span>
-          </h2>
-          <p className="text-lg md:text-xl text-foreground/80 max-w-3xl mx-auto leading-[1.8] tracking-[-0.005em] font-light">
-            Everything you need to automate your invoice processing workflow, 
-            from extraction to approval, all powered by cutting-edge AI.
-          </p>
-        </div>
-        
-        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
-          {features.map((feature, index) => (
-            <motion.div
-              key={index}
-              initial={{ opacity: 0, y: 30, scale: 0.96 }}
-              whileInView={{ opacity: 1, y: 0, scale: 1 }}
-              viewport={{ once: true, amount: 0.25 }}
-              transition={{ duration: 0.5, delay: index * 0.06, ease: "easeOut" }}
-            >
-              <Card className={`h-full border-0 shadow-card hover:shadow-elegant transition-smooth glass-card relative ${feature.comingSoon ? 'opacity-50 grayscale' : ''}`}>
-                {feature.comingSoon && (
-                  <Badge className="absolute top-4 right-4 bg-muted-foreground/80 text-background">Coming Soon</Badge>
-                )}
-                <CardHeader className="space-y-4">
-                  <div className="w-12 h-12 bg-gradient-primary rounded-xl flex items-center justify-center">
-                    <feature.icon className="w-6 h-6 text-white" />
-                  </div>
-                  <CardTitle className="text-xl">{feature.title}</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <p className="text-muted-foreground leading-relaxed">
-                    {feature.description}
-                  </p>
-                </CardContent>
-              </Card>
-            </motion.div>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-};
+const Features = () => (
+  <section id="features" className="border-y bg-card">
+    <div className="container mx-auto grid max-w-6xl gap-10 px-4 py-16 sm:px-6 lg:grid-cols-[20rem_minmax(0,1fr)] lg:gap-20 lg:py-24">
+      <h2 className="text-3xl font-semibold leading-[1.1] sm:text-[2.75rem]">What it does</h2>
+      <dl className="divide-y border-y">
+        {features.map((f) => (
+          <div key={f.title} className="py-6">
+            <dt className="flex flex-wrap items-center gap-3 text-xl font-semibold leading-snug">
+              {f.title}
+              {f.comingSoon && <Badge variant="secondary">Coming soon</Badge>}
+            </dt>
+            <dd className="mt-1.5 max-w-[38em] text-muted-foreground">{f.description}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  </section>
+);
 
 export default Features;

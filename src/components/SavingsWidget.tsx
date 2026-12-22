@@ -4,7 +4,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Sparkles, Clock, DollarSign, Check, Pencil } from "lucide-react";
+import { Clock, DollarSign, Check, Pencil } from "lucide-react";
 import { PLANS } from "@/lib/stripe-plans";
 
 interface Props {
@@ -74,16 +74,13 @@ const SavingsWidget = ({ documentsThisMonth }: Props) => {
   const netSavings = dollarValue - planCost;
 
   return (
-    <Card className="border-border/60 shadow-card overflow-hidden">
+    <Card className="h-full shadow-card">
       <CardContent className="p-4 sm:p-5">
         <div className="flex items-center justify-between mb-3">
           <div className="flex items-center gap-2">
-            <div className="w-9 h-9 rounded-lg bg-gradient-primary text-white flex items-center justify-center shrink-0">
-              <Sparkles className="w-5 h-5" />
-            </div>
             <div>
-              <p className="text-sm font-semibold">Your Savings This Month</p>
-              <p className="text-xs text-muted-foreground">Honest ROI vs. your plan</p>
+              <p className="text-lg font-semibold">Your savings this month</p>
+              <p className="text-sm text-muted-foreground">Compared with the cost of your plan</p>
             </div>
           </div>
           {roi !== null && roi >= 1 && (
@@ -167,12 +164,12 @@ const Metric = ({
   sub?: string;
   icon?: React.ReactNode;
 }) => (
-  <div className="rounded-lg bg-muted/40 border border-border/40 p-3">
-    <div className="flex items-center gap-1 text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">
+  <div className="min-w-0">
+    <div className="flex items-center gap-1 text-sm text-muted-foreground">
       {icon} {label}
     </div>
-    <p className="text-lg sm:text-xl font-bold tabular-nums mt-0.5">{value}</p>
-    {sub && <p className="text-[10px] text-muted-foreground">{sub}</p>}
+    <p className="text-xl font-semibold sm:text-2xl tabular-nums mt-0.5">{value}</p>
+    {sub && <p className="text-xs text-muted-foreground">{sub}</p>}
   </div>
 );
 

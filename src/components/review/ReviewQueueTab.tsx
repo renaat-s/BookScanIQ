@@ -87,9 +87,9 @@ function EntryRow({
 
   return (
     <Card
-      className={`flex flex-wrap items-center gap-3 border bg-card/80 backdrop-blur ${
+      className={`flex flex-wrap items-center gap-3 border bg-card ${
         lowCog ? "p-5" : "p-3 sm:p-4"
-      } ${isUncategorized ? "border-orange-500/40" : "border-border"}`}
+      } ${isUncategorized ? "border-warning/50" : "border-border"}`}
     >
       {showActions && (
         <Checkbox
@@ -99,29 +99,29 @@ function EntryRow({
         />
       )}
 
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-1 basis-[calc(100%-2.5rem)] sm:basis-0">
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-medium truncate">{entry.vendor || "Unknown vendor"}</span>
           <Badge
             variant="secondary"
             className={
               isIncome
-                ? "bg-emerald-500/15 text-emerald-500"
+                ? "bg-success/10 text-success"
                 : isUncategorized
-                  ? "bg-orange-500/15 text-orange-500"
-                  : "bg-rose-500/15 text-rose-500"
+                  ? "bg-warning/10 text-warning"
+                  : "bg-destructive/10 text-destructive"
             }
           >
             {isIncome ? "Income" : isUncategorized ? "Uncategorized" : "Expense"}
           </Badge>
           <Badge
             variant="outline"
-            className={`text-[10px] ${fileTypeBadgeClass(entry.document_type)}`}
+            className={`text-xs ${fileTypeBadgeClass(entry.document_type)}`}
           >
             {fileTypeLabel(entry.document_type) ?? "Unknown file"}
           </Badge>
           {entry.exported_at && (
-            <Badge variant="outline" className="text-[10px]">Exported</Badge>
+            <Badge variant="outline" className="text-xs">Exported</Badge>
           )}
 
         </div>
@@ -132,7 +132,7 @@ function EntryRow({
         </p>
       </div>
 
-      <div className="text-right font-semibold tabular-nums">{formatMoney(entry.amount, entry.currency)}</div>
+      <div className="mr-auto font-semibold tabular-nums sm:mr-0 sm:text-right">{formatMoney(entry.amount, entry.currency)}</div>
 
       {entry.drive_file_id && (
         <Button variant="ghost" size="sm" asChild>
@@ -162,7 +162,7 @@ function EntryRow({
         <Button
           size="sm"
           variant="outline"
-          className="gap-1.5 hover:bg-transparent hover:text-primary"
+          className="gap-1.5"
           onClick={() => onRestore(entry.id)}
         >
           <RotateCcw className="w-4 h-4" /> Restore
@@ -186,7 +186,7 @@ function EntryRow({
           <Button
             size="sm"
             variant="outline"
-            className="gap-1.5 border-emerald-500/40 text-emerald-500 hover:text-white hover:bg-transparent hover:bg-gradient-to-r hover:from-emerald-500 hover:to-emerald-700"
+            className="gap-1.5"
             onClick={() => onReclassify(entry.id, "income")}
           >
             <ArrowUpCircle className="w-4 h-4" /> Income
@@ -194,7 +194,7 @@ function EntryRow({
           <Button
             size="sm"
             variant="outline"
-            className="gap-1.5 border-rose-500/40 text-rose-500 hover:text-white hover:bg-transparent hover:bg-gradient-to-r hover:from-rose-500 hover:to-rose-700"
+            className="gap-1.5"
             onClick={() => onReclassify(entry.id, "expense")}
           >
             <ArrowDownCircle className="w-4 h-4" /> Expense
@@ -204,13 +204,13 @@ function EntryRow({
 
       {showActions && (
         <div className="flex gap-2">
-          <Button size="sm" className="gap-1.5 bg-primary/90" onClick={() => onApprove(entry.id)}>
+          <Button size="sm" className="gap-1.5" onClick={() => onApprove(entry.id)}>
             <CheckCircle2 className="w-4 h-4" /> Approve
           </Button>
           <Button
             size="sm"
             variant="outline"
-            className="gap-1.5 hover:bg-transparent hover:text-rose-500"
+            className="gap-1.5"
             onClick={() => onReject(entry.id)}
           >
             <XCircle className="w-4 h-4" /> Reject
