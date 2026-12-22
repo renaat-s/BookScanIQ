@@ -114,7 +114,23 @@ Deno.serve(async (req) => {
         progressWebhookUrl: `${Deno.env.get("SUPABASE_URL")}/functions/v1/update-scan-progress`,
       }),
       signal: controller.signal,
+    }).catch((err) => {
+      // A long backlog is still being read after 2 minutes. The workflow carries on by itself
+      // and marks the job completed when the documents are filed, so this is not a failure.
+      if (scanType === 'backfill' && controller.signal.aborted) return null;
+      throw err;
     }).finally(() => clearTimeout(timeout));
+
+    if (!n8nResponse) {
+      if (jobId) {
+        const admin = createClient(Deno.env.get("SUPABASE_URL") ?? "", Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "");
+        await admin.from('scan_jobs').update({ status: 'running' }).eq('id', jobId).eq('user_id', user.id).eq('status', 'pending');
+      }
+      return new Response(
+        JSON.stringify({ success: true, requestId, message: 'Scan is still running', scanCompleted: false }),
+        { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
 
     const contentType = n8nResponse.headers.get('content-type') ?? '';
     const responseText = await n8nResponse.text();

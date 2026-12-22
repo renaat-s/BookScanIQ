@@ -169,8 +169,8 @@ const DetectInvoices = () => {
           const doneTimer = setTimeout(() => {
             setStep('results');
             toast({
-              title: 'Processing complete!',
-              description: 'Your invoices have been processed and sent to your connected platforms.',
+              title: 'Your scan is running',
+              description: 'New invoices will appear here as they are filed.',
             });
           }, 120_000);
           // Store doneTimer so it can be cleared if edge function resolves first
@@ -203,8 +203,8 @@ const DetectInvoices = () => {
 
           setStep('results');
           toast({
-            title: 'Processing complete!',
-            description: 'Your invoice and receipt data has finished processing.',
+            title: 'Your inbox has been read',
+            description: 'New invoices will appear here as they are filed.',
           });
         }).catch((err) => {
           clearTimeout(popupTimer);
@@ -572,11 +572,11 @@ const DetectInvoices = () => {
                   )}
                 </div>
                 <CardTitle className="text-2xl">
-                  {step === 'results' ? 'Processing complete' : 'Processing your data'}
+                  {step === 'results' ? 'Your documents are being filed' : 'Processing your data'}
                 </CardTitle>
                 <CardDescription className="text-base leading-relaxed">
                   {step === 'results'
-                    ? 'Your invoice and receipt email data has been processed and sent through your connected workflow.'
+                    ? 'Your invoices and receipts are being filed and sent to your connected platforms. A long backlog can take several minutes.'
                     : 'Your invoice & receipt email data is being extracted, organized, and sent to your connected platforms. This may take a few minutes.'}
                 </CardDescription>
               </CardHeader>
@@ -603,7 +603,7 @@ const DetectInvoices = () => {
 
                 <p className="text-sm text-muted-foreground">
                   {step === 'results'
-                    ? 'Everything has finished successfully.'
+                    ? 'You can leave this page. New documents appear on your dashboard as they are filed.'
                     : "Please don't close this page while processing is in progress."}
                 </p>
 

@@ -26,7 +26,7 @@ const Pricing = () => {
     }
 
     const plan = PLANS[planIndex];
-    const priceId = isAnnual ? plan.annualPriceId : plan.monthlyPriceId;
+    const priceId = (isAnnual && plan.annualPriceId) || plan.monthlyPriceId;
     const planKey = plan.name.toLowerCase();
 
     setLoadingPlan(planKey);
@@ -77,7 +77,6 @@ const Pricing = () => {
           <Switch id="annual-billing" checked={isAnnual} onCheckedChange={setIsAnnual} />
           <Label htmlFor="annual-billing" className="cursor-pointer text-base">
             Annual billing
-            {isAnnual && <span className="ml-2 font-normal text-muted-foreground">Save up to 17%</span>}
           </Label>
         </div>
       </div>
@@ -87,6 +86,7 @@ const Pricing = () => {
           const current = isCurrentPlan(index);
           const showCurrentMarker = current && !(plan.name === "Enterprise" && subscription.isDeveloper);
           const marker = showCurrentMarker ? "Your plan" : !current && plan.popular ? "Most popular" : null;
+          const annual = isAnnual && plan.annualPriceId !== null;
           const loading = loadingPlan === plan.name.toLowerCase();
           return (
             <div key={plan.name} className="flex flex-col bg-card p-6 sm:p-7">
@@ -98,9 +98,9 @@ const Pricing = () => {
               </div>
               <p className="mt-4 flex items-baseline gap-1">
                 <span className="text-4xl font-semibold tabular-nums tracking-tight">
-                  {isAnnual ? plan.annualPrice : plan.monthlyPrice}
+                  {annual ? plan.annualPrice : plan.monthlyPrice}
                 </span>
-                <span className="text-muted-foreground">{isAnnual ? "/year" : "/month"}</span>
+                <span className="text-muted-foreground">{annual ? "/year" : isAnnual ? "/month, billed monthly" : "/month"}</span>
               </p>
               <p className="mt-3 text-muted-foreground xl:min-h-[4.75rem]">{plan.description}</p>
 

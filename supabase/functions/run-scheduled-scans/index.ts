@@ -197,9 +197,13 @@ Deno.serve(async (req) => {
           progressWebhookUrl: `${Deno.env.get("SUPABASE_URL")}/functions/v1/update-scan-progress`,
         }),
         signal: controller.signal,
+      }).catch((err) => {
+        // Still reading a long inbox after 2 minutes: the workflow carries on and completes the job itself.
+        if (controller.signal.aborted) return null;
+        throw err;
       }).finally(() => clearTimeout(timeout));
 
-      if (!res.ok) throw new Error(`n8n responded ${res.status}`);
+      if (res && !res.ok) throw new Error(`n8n responded ${res.status}`);
 
       await supabase
         .from("scan_schedules")
@@ -211,7 +215,9 @@ Deno.serve(async (req) => {
         })
         .eq("id", s.id);
 
-      await supabase.from("scan_jobs").update({ status: "completed", completed_at: new Date().toISOString() }).eq("id", job.id);
+      await supabase.from("scan_jobs").update(
+        res ? { status: "completed", completed_at: new Date().toISOString() } : { status: "running" },
+      ).eq("id", job.id).eq("status", "pending");
 
       triggered++;
 

@@ -16,7 +16,9 @@ interface InvoiceData {
 }
 
 interface ProgressUpdate {
-  jobId: string;
+  /** Omitted for manual uploads, which send userId instead (workflow caller only). */
+  jobId?: string;
+  userId?: string;
   status?: 'pending' | 'running' | 'completed' | 'failed';
   totalEmails?: number;
   processedEmails?: number;
@@ -72,8 +74,10 @@ Deno.serve(async (req) => {
       );
     }
     const { jobId, status, totalEmails, processedEmails, invoicesFound, errorMessage, invoices } = body;
+    // A manual upload has no scan job: the workflow names the user directly.
+    const uploadUserId = !jobId && isWorkflowCaller && invoices?.length ? body.userId ?? null : null;
 
-    if (!jobId) {
+    if (!jobId && !uploadUserId) {
       console.error('Missing required jobId field');
       return new Response(
         JSON.stringify({ error: 'jobId is required' }),
@@ -96,19 +100,19 @@ Deno.serve(async (req) => {
 
     // A JWT caller may only touch their own job; the workflow secret may touch any.
     // Authorization check happens BEFORE any database write.
-    if (!isWorkflowCaller && jobData && jobData.user_id !== callerUserId) {
-      return new Response(
+    if (!isWorkflowCaller) {
+      const { data: owner } = await supabaseClient.from('scan_jobs').select('user_id').eq('id', jobId).maybeSingle();
+      if (owner?.user_id !== callerUserId) return new Response(
         JSON.stringify({ error: 'Not authorized for this job' }),
         { status: 403, headers: { ...corsHeadersFor(req), 'Content-Type': 'application/json' } },
       );
     }
 
-    const { data: jobData, error: jobError } = await supabaseClient
-      .from('scan_jobs')
-      .update(updateData)
-      .eq('id', jobId)
-      .select()
-      .single();
+    const { data: jobData, error: jobError } = uploadUserId
+      ? { data: { user_id: uploadUserId, email: null }, error: null }
+      : Object.keys(updateData).length > 0
+      ? await supabaseClient.from('scan_jobs').update(updateData).eq('id', jobId).select().single()
+      : await supabaseClient.from('scan_jobs').select().eq('id', jobId).single();
 
     if (jobError) {
       console.error('Failed to update scan job:', jobError);
@@ -153,7 +157,7 @@ Deno.serve(async (req) => {
 
       const invoiceRows = accepted.map((inv) => ({
         user_id: jobData.user_id,
-        scan_job_id: jobId,
+        scan_job_id: jobId ?? null,
         invoice_vendor: inv['Invoice Vendor'] ?? null,
         invoice_total: inv['Invoice Total'] ?? null,
         invoice_date: inv['Invoice Date'] ?? null,
@@ -185,7 +189,7 @@ Deno.serve(async (req) => {
           `filed, ${blockedCount} blocked. Your allowance resets at the start of next month.`;
         console.log(`Allowance limit hit on job ${jobId}: ${message}`);
 
-        await supabaseClient
+        if (jobId) await supabaseClient
           .from('scan_jobs')
           .update({
             status: 'completed',
@@ -196,7 +200,7 @@ Deno.serve(async (req) => {
 
         await supabaseClient.from('audit_events').insert({
           user_id: jobData.user_id,
-          scan_job_id: jobId,
+          scan_job_id: jobId ?? null,
           event_type: 'scan_limit_reached',
           message: 'Scan stopped: monthly allowance reached',
           reasoning: message,

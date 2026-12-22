@@ -115,7 +115,11 @@ function parseDate(v: unknown): Date | null {
   return null;
 }
 
-async function fetchSheetTotals(accessToken: string, spreadsheetId: string) {
+interface SheetTotals { income: number; expense: number; currency?: string | null }
+
+const CURRENCY_SIGNS: Array<[RegExp, string]> = [[/£|\bGBP\b/i, "GBP"], [/€|\bEUR\b/i, "EUR"], [/\$|\bUSD\b/i, "USD"]];
+
+async function fetchSheetTotals(accessToken: string, spreadsheetId: string): Promise<SheetTotals> {
   // Get first sheet's title
   const metaRes = await fetch(
     `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}?fields=sheets.properties.title`,
@@ -158,6 +162,7 @@ async function fetchSheetTotals(accessToken: string, spreadsheetId: string) {
   const m = now.getUTCMonth();
 
   let income = 0, expense = 0;
+  const seen: Record<string, number> = {}; // which currency the totals are mostly in
   for (let i = headerIdx + 1; i < rows.length; i++) {
     const r = rows[i];
     if (!r || !r.length) continue;
@@ -179,10 +184,13 @@ async function fetchSheetTotals(accessToken: string, spreadsheetId: string) {
     if (!d) continue;
     if (d.getUTCFullYear() !== y || d.getUTCMonth() !== m) continue;
 
+    const sign = CURRENCY_SIGNS.find(([re]) => re.test(String(r[amountCol])))?.[1];
+    if (sign) seen[sign] = (seen[sign] ?? 0) + 1;
     if (isIncome) income += Math.abs(amt);
     else expense += Math.abs(amt);
   }
-  return { income, expense };
+  const currency = Object.entries(seen).sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+  return { income, expense, currency };
 }
 
 Deno.serve(async (req) => {
@@ -220,8 +228,8 @@ if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders }
         console.error("drive count error", e); return 0;
       }) : Promise.resolve(0),
       creds.user_spreadsheet_id ? fetchSheetTotals(accessToken, creds.user_spreadsheet_id).catch((e) => {
-        console.error("sheet totals error", e); return { income: 0, expense: 0 };
-      }) : Promise.resolve({ income: 0, expense: 0 }),
+        console.error("sheet totals error", e); return { income: 0, expense: 0 } as SheetTotals;
+      }) : Promise.resolve({ income: 0, expense: 0 } as SheetTotals),
     ]);
 
     return json({
@@ -229,6 +237,7 @@ if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders }
       income: totals.income,
       expense: totals.expense,
       net: totals.income - totals.expense,
+      currency: totals.currency ?? null,
     });
   } catch (e) {
     console.error("dashboard-live-stats error", e);

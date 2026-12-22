@@ -50,3 +50,6 @@ verify_jwt = false
 
 [functions.review-gate]
 verify_jwt = false
+
+[functions.contact-support]
+verify_jwt = false

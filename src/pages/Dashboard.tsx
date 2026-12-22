@@ -33,6 +33,7 @@ import { useLowCogMode } from "@/contexts/LowCogModeContext";
 import { CheckCircle2, AlertCircle, XCircle } from "lucide-react";
 import { useAlerts } from "@/hooks/useAlerts";
 import { canUseAdvancedAnalytics } from "@/lib/stripe-plans";
+import { currencyFromText, dominantCurrency, formatMoney as formatCurrency } from "@/lib/currency";
 const AlertsTab = lazy(() => import("@/components/alerts/AlertsTab"));
 const ReviewQueueTab = lazy(() => import("@/components/review/ReviewQueueTab"));
 
@@ -59,12 +60,6 @@ const parseAmount = (v: string | null) => {
   const n = parseFloat(v.replace(/[^0-9.-]/g, ""));
   return isNaN(n) ? 0 : n;
 };
-
-const formatMoney = (n: number) =>
-  n.toLocaleString(undefined, { style: "currency", currency: "USD", maximumFractionDigits: 0 });
-
-const formatMoneyFull = (n: number) =>
-  n.toLocaleString(undefined, { style: "currency", currency: "USD" });
 
 const driveEmbed = (inv: Invoice) => {
   if (inv.file_id) return `https://drive.google.com/file/d/${inv.file_id}/preview`;
@@ -114,7 +109,7 @@ const Dashboard = () => {
   const [sortDir, setSortDir] = useState<SortDir>("desc");
   const [selected, setSelected] = useState<Invoice | null>(null);
   const [density, setDensity] = useState<"comfortable" | "compact">("comfortable");
-  const [liveStats, setLiveStats] = useState<{ totalDocuments: number; income: number; expense: number; net: number } | null>(null);
+  const [liveStats, setLiveStats] = useState<{ totalDocuments: number; income: number; expense: number; net: number; currency?: string | null } | null>(null);
   const [liveLoading, setLiveLoading] = useState(false);
   const DASHBOARD_TABS = ["overview", "analytics", "workspaces", "alerts", "review", "audit"] as const;
   const [activeTab, setActiveTabState] = useState<string>(() => {
@@ -179,6 +174,16 @@ const Dashboard = () => {
     await Promise.all([loadInvoices(), loadLiveStats()]);
     setTimeout(() => setRefreshing(false), 400);
   };
+
+  // Totals use the currency most documents are in; a single document always uses its own.
+  const currency = useMemo(
+    () => liveStats?.currency || dominantCurrency(invoices.map((i) => ({ currency: currencyFromText(i.invoice_total) }))),
+    [invoices, liveStats]
+  );
+  const formatMoney = (n: number, code = currency) =>
+    formatCurrency(n, code, { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+  const formatMoneyFull = (n: number, code = currency) => formatCurrency(n, code);
+  const currencyOf = (inv: Invoice) => currencyFromText(inv.invoice_total) ?? currency;
 
   const categories = useMemo(
     () => Array.from(new Set(invoices.map((i) => i.invoice_category).filter(Boolean))) as string[],
@@ -643,7 +648,7 @@ const Dashboard = () => {
                                       </span>
                                     </span>
                                     <span className={`shrink-0 text-sm font-semibold tabular-nums ${isIncome ? "text-success" : ""}`}>
-                                      {isIncome ? "+" : "−"}{formatMoney(parseAmount(inv.invoice_total))}
+                                      {isIncome ? "+" : "−"}{formatMoney(parseAmount(inv.invoice_total), currencyOf(inv))}
                                     </span>
                                   </button>
                                 </li>
@@ -732,7 +737,7 @@ const Dashboard = () => {
                 <div className="p-4 rounded-lg border bg-muted/50">
                   <div className="text-sm text-muted-foreground">Total</div>
                   <div className="text-3xl font-semibold tabular-nums text-foreground mt-1">
-                    {selected.invoice_total ? formatMoneyFull(parseAmount(selected.invoice_total)) : "-"}
+                    {selected.invoice_total ? formatMoneyFull(parseAmount(selected.invoice_total), currencyOf(selected)) : "-"}
                   </div>
                 </div>
                 <div className="grid grid-cols-2 gap-4 text-sm">

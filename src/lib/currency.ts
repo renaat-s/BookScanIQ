@@ -73,3 +73,13 @@ export function hasMixedCurrencies(entries: Array<{ currency?: string | null }>)
   }
   return seen.size > 1;
 }
+
+/** Currency of an amount as printed on a document ("£6.66" -> GBP); null when it doesn't say. */
+export function currencyFromText(text?: string | null): string | null {
+  const s = text || "";
+  const code = s.match(/\b(GBP|USD|EUR|AUD|CAD|ZAR|JPY|CHF|NZD|SEK|NOK|DKK|INR|PLN|CNY)\b/i);
+  if (code) return code[1].toUpperCase();
+  const symbols: Record<string, string> = { "£": "GBP", "€": "EUR", $: "USD", "¥": "JPY", "₹": "INR" };
+  for (const [symbol, iso] of Object.entries(symbols)) if (s.includes(symbol)) return iso;
+  return null;
+}

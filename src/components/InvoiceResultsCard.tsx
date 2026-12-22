@@ -41,6 +41,9 @@ export const InvoiceResultsCard = ({ jobId, onBack, onHome }: InvoiceResultsCard
     };
 
     fetchInvoices();
+    // Documents are filed over several minutes after the inbox is read.
+    const poll = setInterval(fetchInvoices, 10_000);
+    return () => clearInterval(poll);
   }, [jobId]);
 
   if (loading) {
@@ -58,11 +61,12 @@ export const InvoiceResultsCard = ({ jobId, onBack, onHome }: InvoiceResultsCard
       <Card className="shadow-card">
         <CardHeader className="space-y-3">
           <div>
-            <CheckCircle className="w-8 h-8 text-primary" />
+            <Loader2 className="w-8 h-8 animate-spin text-primary" />
           </div>
-          <CardTitle className="text-2xl">Processing Complete</CardTitle>
+          <CardTitle className="text-2xl">Reading and filing your documents</CardTitle>
           <CardDescription className="text-base">
-            Your invoice and receipt data has finished processing.
+            New invoices and receipts will appear here as they are filed, which can take several minutes. You can leave
+            this page. If nothing appears, no new documents were found.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
@@ -112,7 +116,7 @@ export const InvoiceResultsCard = ({ jobId, onBack, onHome }: InvoiceResultsCard
                   <div className="flex items-center gap-4 text-sm text-muted-foreground flex-wrap">
                     {inv.invoice_total && (
                       <span className="font-medium text-foreground text-base">
-                        ${inv.invoice_total}
+                        {inv.invoice_total}
                       </span>
                     )}
                     {inv.invoice_date && <span>{inv.invoice_date}</span>}

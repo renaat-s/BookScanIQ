@@ -14,6 +14,7 @@ import {
 import { Helmet } from "react-helmet-async";
 import { useState } from "react";
 import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
 import PageHeader from "@/components/PageHeader";
 
 const supportTopics = [
@@ -32,6 +33,7 @@ const Support = () => {
     topic: "",
     subject: "",
     message: "",
+    website: "", // hidden field: only bots fill it in
   });
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -49,10 +51,17 @@ const Support = () => {
     }
 
     setIsSubmitting(true);
-    await new Promise((resolve) => setTimeout(resolve, 1500));
-    toast.success("Your message has been sent! We'll get back to you within 24 hours.");
-    setFormData({ name: "", email: "", topic: "", subject: "", message: "" });
-    setIsSubmitting(false);
+    try {
+      const { data, error } = await supabase.functions.invoke("contact-support", { body: formData });
+      if (error || !data?.ok) throw error ?? new Error("not sent");
+      toast.success("Your message has been sent! We'll get back to you within 24 hours.");
+      setFormData({ name: "", email: "", topic: "", subject: "", message: "", website: "" });
+    } catch (err) {
+      console.error("Support form error:", err);
+      toast.error("Your message wasn't sent. Please email info@bookscaniq.com instead.");
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -71,6 +80,16 @@ const Support = () => {
         <section className="container mx-auto grid max-w-6xl gap-12 px-4 pb-20 sm:px-6 lg:grid-cols-[minmax(0,1fr)_18rem] lg:gap-20 lg:pb-28">
           <div className="rounded-lg border bg-card p-6 shadow-card sm:p-8">
                     <form onSubmit={handleSubmit} className="space-y-6">
+                      <input
+                        type="text"
+                        name="website"
+                        className="hidden"
+                        tabIndex={-1}
+                        autoComplete="off"
+                        aria-hidden="true"
+                        value={formData.website}
+                        onChange={(e) => setFormData({ ...formData, website: e.target.value })}
+                      />
                       <div className="grid md:grid-cols-2 gap-6">
                         <div className="space-y-2">
                           <Label htmlFor="name">Full Name *</Label>

@@ -8,7 +8,8 @@ export type PlanTier = "starter" | "solo" | "professional" | "enterprise";
 export interface PlanConfig {
   name: string;
   monthlyPriceId: string;
-  annualPriceId: string;
+  /** `null` = this plan is only sold monthly. */
+  annualPriceId: string | null;
   monthlyProductId: string;
   annualProductId: string;
   monthlyPrice: string;
@@ -49,9 +50,8 @@ export const PLANS: PlanConfig[] = [
   {
     name: "Solo",
     monthlyPriceId: "price_1Tx6IiARQphcY8qGxe9drgPX",
-    // No annual variant yet. Reuse monthly price so the toggle still works.
-    // TODO: replace with real annual price/product IDs once created in Stripe.
-    annualPriceId: "price_1Tx6IiARQphcY8qGxe9drgPX",
+    // No annual price exists in Stripe, so Solo is offered monthly only.
+    annualPriceId: null,
     monthlyProductId: "prod_Ux0JqEpkSviKSJ",
     annualProductId: "prod_Ux0JqEpkSviKSJ",
     monthlyPrice: "$75",

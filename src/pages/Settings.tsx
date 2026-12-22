@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
+import { canUseAccountingIntegrations } from '@/lib/stripe-plans';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
 import { Button } from '@/components/ui/button';
@@ -115,8 +116,7 @@ const Settings = () => {
   const { user, loading, subscription, signOut, deleteAccount } = useAuth();
   const integrationsUnlocked =
     subscription.isDeveloper ||
-    (subscription.subscribed &&
-      (subscription.tier === 'professional' || subscription.tier === 'enterprise'));
+    (subscription.subscribed && canUseAccountingIntegrations(subscription.tier));
   const [disconnectingGoogle, setDisconnectingGoogle] = useState(false);
   const [deletingAccount, setDeletingAccount] = useState(false);
   const { toast } = useToast();
@@ -125,7 +125,7 @@ const Settings = () => {
   const [saving, setSaving] = useState(false);
   const [loadingData, setLoadingData] = useState(true);
 
-  const [xeroExpense, setXeroExpense] = useState('970');
+  const [xeroExpense, setXeroExpense] = useState('429');
   const [xeroIncome, setXeroIncome] = useState('400');
   const [qbExpense, setQbExpense] = useState('');
   const [qbIncome, setQbIncome] = useState('');
@@ -163,7 +163,7 @@ const Settings = () => {
 
     if (data) {
       const creds = data as Credentials;
-      setXeroExpense(creds.xero_expense_account || '970');
+      setXeroExpense(creds.xero_expense_account || '429');
       setXeroIncome(creds.xero_income_account || '400');
       setQbExpense(creds.quickbooks_expense_account || '');
       setQbIncome(creds.quickbooks_income_account || '');
@@ -290,7 +290,7 @@ const Settings = () => {
     const { error } = await supabase
       .from('user_credentials')
       .update({
-        xero_expense_account: xeroExpense.trim() || '970',
+        xero_expense_account: xeroExpense.trim() || '429',
         xero_income_account: xeroIncome.trim() || '400',
         quickbooks_expense_account: qbExpense.trim() || null,
         quickbooks_income_account: qbIncome.trim() || null,
@@ -581,9 +581,9 @@ const Settings = () => {
                   id="xero-expense"
                   value={xeroExpense}
                   onChange={(e) => setXeroExpense(e.target.value)}
-                  placeholder="970"
+                  placeholder="429"
                 />
-                <p className="text-xs text-muted-foreground">Default: 970</p>
+                <p className="text-xs text-muted-foreground">Default: 429 (General Expenses)</p>
               </div>
               <div className="space-y-2">
                 <Label htmlFor="xero-income">Income account code</Label>
