@@ -36,7 +36,7 @@ const CookieConsent = () => {
       role="dialog"
       aria-live="polite"
       aria-label="Cookie consent"
-      className="fixed bottom-4 left-4 right-4 md:left-6 md:right-auto md:max-w-md z-[100] rounded-xl border border-border bg-background/95 backdrop-blur shadow-lg p-4 md:p-5"
+      className="fixed bottom-4 left-4 right-4 md:left-6 md:right-auto md:max-w-md z-[100] rounded-lg border bg-card shadow-elegant p-4 md:p-5"
     >
       <button
         type="button"
@@ -46,8 +46,8 @@ const CookieConsent = () => {
       >
         <X className="w-4 h-4" />
       </button>
-      <h2 className="text-sm font-semibold text-foreground mb-1">Cookies on BookScanIQ</h2>
-      <p className="text-xs text-muted-foreground leading-relaxed pr-6">
+      <h2 className="text-base font-semibold text-foreground mb-1">Cookies on BookScanIQ</h2>
+      <p className="text-sm text-muted-foreground pr-6">
         We use essential cookies to keep you signed in and to run the app. With your consent
         we also use a small number of non-essential cookies to improve performance. Read our{" "}
         <Link to="/privacy" className="underline hover:text-foreground">

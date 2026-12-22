@@ -8,7 +8,6 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 import { Helmet } from "react-helmet-async";
-import CyberBackground from "@/components/CyberBackground";
 
 // Move FAQ data outside component to prevent recreation on each render
 const faqs = [
@@ -53,7 +52,6 @@ const FAQ = () => {
       </Helmet>
       <Header />
       <main className="bg-background relative overflow-hidden">
-        <CyberBackground />
         <section className="pt-16 pb-8 md:pt-24 md:pb-12 relative">
           <div className="container mx-auto px-4 sm:px-6 relative z-10">
             <div className="max-w-4xl mx-auto text-center">

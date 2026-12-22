@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Menu, LogOut, Trash2, LogIn, ChevronDown, Settings, LayoutDashboard, Info, HelpCircle, Tag, Terminal, Brain, CheckCircle2 } from "lucide-react";
+import { Menu, LogOut, Trash2, ChevronDown, Settings, LayoutDashboard, Brain } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import logoImage from "@/assets/InvoiceIQ_Logo.png";
 import { useAuth } from "@/contexts/AuthContext";
@@ -22,10 +22,16 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import ThemeToggle from "@/components/ThemeToggle";
 import { toast } from "sonner";
 
+const publicLinks = [
+  { to: "/about-invoiceiq", label: "The solution" },
+  { to: "/pricing", label: "Pricing" },
+  { to: "/faq", label: "FAQ" },
+  { to: "/about", label: "About" },
+];
 
 const Header = () => {
   const location = useLocation();
@@ -66,184 +72,153 @@ const Header = () => {
     }
   };
 
-  return (
-    <header className="sticky top-0 z-50 bg-background/40 backdrop-blur-xl border-b border-primary/20 shadow-[0_0_24px_hsl(var(--primary)/0.15)]">
-      {/* Cyberpunk scanline accent */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-primary/80 to-transparent" />
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-accent/60 to-transparent" />
+  const isActive = (path: string) => location.pathname === path;
+  const navLink = (path: string) =>
+    `rounded-md px-3 py-2 text-[15px] font-medium transition-colors hover:bg-accent hover:text-accent-foreground ${
+      isActive(path) ? "text-primary" : "text-foreground"
+    }`;
+  const sheetItem =
+    "flex w-full items-center gap-3 rounded-md px-3 py-3 text-left text-base font-medium transition-colors hover:bg-accent hover:text-accent-foreground";
 
-      <nav className="container mx-auto px-4 sm:px-6 py-3">
-        <div className="flex items-center justify-between gap-2">
-          {/* LEFT: Brand */}
-          <Link to="/" className="flex items-center space-x-2 min-w-0 group">
-            <div className="relative">
-              <img src={logoImage} alt="BookScanIQ Logo" className="w-8 h-8 rounded-lg shrink-0 relative z-10" />
-              <div className="absolute inset-0 rounded-lg bg-primary/40 blur-md opacity-0 group-hover:opacity-100 transition-opacity" />
-            </div>
-            <span className="text-lg sm:text-xl font-bold tracking-[0.18em] uppercase bg-gradient-to-r from-violet-500 to-violet-300 bg-clip-text text-transparent truncate">
-              BookScanIQ
-            </span>
+  return (
+    <header className="sticky top-0 z-50 border-b bg-background">
+      <nav aria-label="Main" className="container mx-auto max-w-6xl px-4 sm:px-6">
+        <div className="flex h-16 items-center gap-6">
+          <Link to="/" className="flex min-w-0 shrink-0 items-center gap-2.5">
+            <img src={logoImage} alt="" className="h-8 w-8 shrink-0 rounded-md" />
+            <span className="text-lg font-semibold tracking-tight">BookScanIQ</span>
           </Link>
 
-          {/* CENTER: Dashboard (signed-in only) */}
-          <div className="hidden md:flex flex-1 justify-center">
+          <div className="hidden flex-1 items-center gap-1 lg:flex">
             {user && (
               <Link
                 to="/dashboard"
+                aria-current={isActive("/dashboard") ? "page" : undefined}
                 onClick={(event) => {
                   event.preventDefault();
                   void openDashboard();
                 }}
-                className={`group relative inline-flex items-center gap-2 px-5 py-2 rounded-md font-mono text-xs uppercase tracking-[0.22em] border transition-all
-                  ${location.pathname === '/dashboard'
-                    ? 'border-primary/70 text-primary bg-primary/10 shadow-[0_0_18px_hsl(var(--primary)/0.35)]'
-                    : 'border-primary/30 text-foreground/80 hover:text-primary hover:border-primary/70 hover:bg-primary/5'}`}
+                className={navLink("/dashboard")}
               >
-                <Terminal className="h-3.5 w-3.5" />
-                <span>Dashboard</span>
-                <span className="absolute -top-px left-2 right-2 h-px bg-gradient-to-r from-transparent via-primary/70 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
+                Dashboard
               </Link>
             )}
+            {publicLinks.map(({ to, label }) => (
+              <Link key={to} to={to} aria-current={isActive(to) ? "page" : undefined} className={navLink(to)}>
+                {label}
+              </Link>
+            ))}
           </div>
 
-          {/* RIGHT: Theme + Menu */}
-          <div className="hidden md:flex items-center space-x-2">
+          <div className="ml-auto hidden items-center gap-1 lg:flex">
             <Button
               variant="ghost"
               size="icon"
               onClick={() => toggleLowCog()}
-              aria-label={lowCog ? "Disable Neurodivergent Mode" : "Enable Neurodivergent Mode"}
+              aria-label="Neurodivergent Mode"
+              aria-pressed={lowCog}
               title={lowCog ? "Neurodivergent Mode: ON" : "Neurodivergent Mode: OFF"}
-              className={`border ${lowCog ? "border-primary/70 text-primary bg-primary/10" : "border-primary/20 text-foreground/80 hover:text-primary hover:bg-primary/10"}`}
+              className={lowCog ? "bg-accent text-accent-foreground" : ""}
             >
-              <Brain className="h-5 w-5" />
+              <Brain className="!size-5" />
             </Button>
-            <ThemeToggle className="text-foreground/80 hover:text-primary hover:bg-primary/10" />
+            <ThemeToggle />
             {loading ? (
-              <Button variant="ghost" className="text-foreground/70" disabled>
-                ...
-              </Button>
-            ) : (
+              <span className="w-24" aria-hidden="true" />
+            ) : user ? (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    className="font-mono text-xs uppercase tracking-[0.2em] text-foreground/80 hover:text-primary hover:bg-primary/10 border border-primary/20 hover:border-primary/60"
-                  >
-                    <Menu className="h-4 w-4 mr-2" />
-                    Menu
-                    <ChevronDown className="h-3 w-3 ml-1" />
+                  <Button variant="outline" className="ml-2">
+                    Account
+                    <ChevronDown />
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent
-                  align="end"
-                  className="w-56 bg-background/95 backdrop-blur-xl border border-primary/30 shadow-[0_0_30px_hsl(var(--primary)/0.2)]"
-                >
-                  <DropdownMenuItem onClick={() => navigate('/about')} className="font-mono text-xs uppercase tracking-wider">
-                    <Info className="h-4 w-4 mr-2" /> About Us
+                <DropdownMenuContent align="end" className="w-60">
+                  <p className="truncate px-2 py-1.5 text-sm text-muted-foreground">{user.email}</p>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onClick={() => void openDashboard()}>
+                    <LayoutDashboard className="mr-2 h-4 w-4" /> Dashboard
                   </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => navigate('/about-invoiceiq')} className="font-mono text-xs uppercase tracking-wider">
-                    <CheckCircle2 className="h-4 w-4 mr-2" /> The Solution
+                  <DropdownMenuItem onClick={() => navigate("/settings")}>
+                    <Settings className="mr-2 h-4 w-4" /> Settings
                   </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => navigate('/faq')} className="font-mono text-xs uppercase tracking-wider">
-                    <HelpCircle className="h-4 w-4 mr-2" /> FAQ
+                  <DropdownMenuItem onClick={handleSignOut}>
+                    <LogOut className="mr-2 h-4 w-4" /> Sign out
                   </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => navigate('/pricing')} className="font-mono text-xs uppercase tracking-wider">
-                    <Tag className="h-4 w-4 mr-2" /> Pricing
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    className="text-destructive focus:text-destructive"
+                    onClick={() => setDeleteDialogOpen(true)}
+                  >
+                    <Trash2 className="mr-2 h-4 w-4" /> Delete account
                   </DropdownMenuItem>
-
-                  {user ? (
-                    <>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem onClick={() => void openDashboard()} className="font-mono text-xs uppercase tracking-wider">
-                        <LayoutDashboard className="h-4 w-4 mr-2" /> Dashboard
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => navigate('/settings')} className="font-mono text-xs uppercase tracking-wider">
-                        <Settings className="h-4 w-4 mr-2" /> Settings
-                      </DropdownMenuItem>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem onClick={handleSignOut} className="font-mono text-xs uppercase tracking-wider">
-                        <LogOut className="h-4 w-4 mr-2" /> Sign Out
-                      </DropdownMenuItem>
-                      <DropdownMenuItem
-                        className="text-destructive focus:text-destructive font-mono text-xs uppercase tracking-wider"
-                        onClick={() => setDeleteDialogOpen(true)}
-                      >
-                        <Trash2 className="h-4 w-4 mr-2" /> Delete Account
-                      </DropdownMenuItem>
-                    </>
-                  ) : (
-                    <>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem onClick={handleSignIn} className="font-mono text-xs uppercase tracking-wider">
-                        <LogIn className="h-4 w-4 mr-2" /> Sign In
-                      </DropdownMenuItem>
-                    </>
-                  )}
                 </DropdownMenuContent>
               </DropdownMenu>
+            ) : (
+              <Button className="ml-2" onClick={handleSignIn}>Sign in</Button>
             )}
           </div>
 
-          {/* MOBILE */}
           <Sheet>
             <SheetTrigger asChild>
-              <Button variant="ghost" size="icon" className="md:hidden text-foreground hover:text-primary hover:bg-primary/10 border border-primary/20" aria-label="Open menu">
-                <Menu className="h-5 w-5" />
+              <Button variant="ghost" size="icon" className="-mr-2 ml-auto lg:hidden" aria-label="Open menu">
+                <Menu className="!size-6" />
               </Button>
             </SheetTrigger>
-            <SheetContent side="right" className="w-72 bg-background/95 backdrop-blur-xl border-l border-primary/30">
-              <div className="flex flex-col gap-1 mt-8 font-mono text-xs uppercase tracking-[0.2em]">
+            <SheetContent side="right" className="w-80 max-w-[88vw] overflow-y-auto">
+              <SheetTitle className="sr-only">Menu</SheetTitle>
+              <SheetDescription className="sr-only">Site pages, display settings and account</SheetDescription>
+              <div className="mt-8 flex flex-col">
                 {user && (
-                  <button onClick={() => void openDashboard()} className="px-3 py-3 rounded-md hover:bg-primary/10 hover:text-primary text-left transition-smooth flex items-center gap-2 border border-primary/30 mb-2">
-                    <Terminal className="h-4 w-4" /> Dashboard
-                  </button>
+                  <SheetClose asChild>
+                    <button onClick={() => void openDashboard()} className={sheetItem}>
+                      <LayoutDashboard className="h-5 w-5" /> Dashboard
+                    </button>
+                  </SheetClose>
                 )}
-                <Link to="/about" className="px-3 py-3 rounded-md hover:bg-primary/10 hover:text-primary transition-smooth flex items-center gap-2">
-                  <Info className="h-4 w-4" /> About Us
-                </Link>
-                <Link to="/about-invoiceiq" className="px-3 py-3 rounded-md hover:bg-primary/10 hover:text-primary transition-smooth flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4" /> The Solution
-                </Link>
-                <Link to="/faq" className="px-3 py-3 rounded-md hover:bg-primary/10 hover:text-primary transition-smooth flex items-center gap-2">
-                  <HelpCircle className="h-4 w-4" /> FAQ
-                </Link>
-                <Link to="/pricing" className="px-3 py-3 rounded-md hover:bg-primary/10 hover:text-primary transition-smooth flex items-center gap-2">
-                  <Tag className="h-4 w-4" /> Pricing
-                </Link>
-                <div className="flex items-center justify-between px-3 py-2 mt-2">
-                  <span className="text-muted-foreground">Theme</span>
+                {publicLinks.map(({ to, label }) => (
+                  <SheetClose asChild key={to}>
+                    <Link to={to} aria-current={isActive(to) ? "page" : undefined} className={sheetItem}>{label}</Link>
+                  </SheetClose>
+                ))}
+                <div className="my-3 border-t" />
+                <div className="flex items-center justify-between px-3 py-2">
+                  <span>Theme</span>
                   <ThemeToggle variant="outline" />
                 </div>
-                <div className="flex items-center justify-between px-3 py-2">
-                  <span className="text-muted-foreground flex items-center gap-2"><Brain className="h-4 w-4" /> Neurodivergent Mode</span>
+                <div className="flex items-center justify-between gap-3 px-3 py-2">
+                  <span>Neurodivergent Mode</span>
                   <Button
-                    variant="outline"
+                    variant={lowCog ? "default" : "outline"}
                     size="sm"
                     onClick={() => toggleLowCog()}
+                    aria-label="Neurodivergent Mode"
                     aria-pressed={lowCog}
-                    className={lowCog ? "border-primary text-primary" : ""}
                   >
                     {lowCog ? "On" : "Off"}
                   </Button>
                 </div>
-                <div className="h-px bg-primary/20 my-2" />
+                <div className="my-3 border-t" />
                 {user ? (
                   <>
-                    <button onClick={() => navigate('/settings')} className="px-3 py-3 rounded-md hover:bg-primary/10 hover:text-primary text-left transition-smooth flex items-center gap-2">
-                      <Settings className="h-4 w-4" /> Settings
-                    </button>
-                    <button onClick={handleSignOut} className="px-3 py-3 rounded-md hover:bg-primary/10 hover:text-primary text-left transition-smooth flex items-center gap-2">
-                      <LogOut className="h-4 w-4" /> Sign Out
-                    </button>
-                    <button onClick={() => setDeleteDialogOpen(true)} className="px-3 py-3 rounded-md hover:bg-destructive/10 text-destructive text-left transition-smooth flex items-center gap-2">
-                      <Trash2 className="h-4 w-4" /> Delete Account
-                    </button>
+                    <SheetClose asChild>
+                      <button onClick={() => navigate("/settings")} className={sheetItem}>
+                        <Settings className="h-5 w-5" /> Settings
+                      </button>
+                    </SheetClose>
+                    <SheetClose asChild>
+                      <button onClick={handleSignOut} className={sheetItem}>
+                        <LogOut className="h-5 w-5" /> Sign out
+                      </button>
+                    </SheetClose>
+                    <SheetClose asChild>
+                      <button onClick={() => setDeleteDialogOpen(true)} className={`${sheetItem} text-destructive`}>
+                        <Trash2 className="h-5 w-5" /> Delete account
+                      </button>
+                    </SheetClose>
                   </>
                 ) : (
-                  <button onClick={handleSignIn} className="px-3 py-3 rounded-md hover:bg-primary/10 hover:text-primary text-left transition-smooth flex items-center gap-2">
-                    <LogIn className="h-4 w-4" /> Sign In
-                  </button>
+                  <Button size="lg" onClick={handleSignIn}>Sign in with Google</Button>
                 )}
               </div>
             </SheetContent>

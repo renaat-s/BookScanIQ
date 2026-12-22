@@ -1,7 +1,6 @@
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import { Helmet } from "react-helmet-async";
-import CyberBackground from "@/components/CyberBackground";
 import TiltCard from "@/components/TiltCard";
 
 import nanocloneImage from "@/assets/nanoclone-systems.png";
@@ -18,7 +17,6 @@ const About = () => {
       </Helmet>
       <Header />
       <main className="bg-gradient-subtle relative overflow-hidden">
-        <CyberBackground />
         <section className="pt-16 pb-16 md:pt-24 md:pb-24 relative">
           <div className="container mx-auto px-4 sm:px-6 relative z-10">
             <div className="max-w-3xl mx-auto text-center">

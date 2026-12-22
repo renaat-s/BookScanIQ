@@ -2,144 +2,136 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Definition of the design system. All colors, gradients, fonts, etc should be defined here. 
-All colors MUST be HSL.
-*/
+/* ============================================================
+   BookScanIQ design system: "Carbon copy"
 
+   Drawn from the three-part carbonless invoice form. One ink
+   (the blue-violet of the logo, and of carbon paper) does all the
+   work of links, buttons and focus. Canary, the colour of the second
+   copy, marks what has been read or needs attention. Pink is the
+   third copy and appears only on the sheet itself.
+
+   Colours are HSL triplets consumed by tailwind.config.ts.
+   ============================================================ */
 @layer base {
-  /* ============================================================
-     CYBERPUNK DEFAULT THEME (2026-11 redesign)
-     Near-black blue surfaces + neon cyan primary + violet/magenta
-     accents. Dark is the DEFAULT brand presentation; the previous
-     light theme is preserved verbatim under `.light` for the toggle.
-     All values are HSL triplets consumed by tailwind.config.ts.
-     ============================================================ */
   :root,
-  .dark {
-    --background: 230 45% 4%;
-    --foreground: 210 40% 96%;
-
-    --card: 230 40% 7%;
-    --card-foreground: 210 40% 96%;
-
-    --popover: 230 42% 6%;
-    --popover-foreground: 210 40% 96%;
-
-    --primary: 187 100% 50%;
-    --primary-foreground: 230 50% 6%;
-
-    --secondary: 230 30% 12%;
-    --secondary-foreground: 210 40% 92%;
-
-    --muted: 230 28% 12%;
-    --muted-foreground: 215 20% 65%;
-
-    --accent: 262 83% 70%;
-    --accent-foreground: 230 50% 8%;
-
-    --destructive: 0 84% 62%;
-    --destructive-foreground: 0 0% 100%;
-
-    --border: 222 30% 18%;
-    --input: 222 30% 18%;
-    --ring: 187 100% 50%;
-
-    --radius: 0.75rem;
-
-    /* BookScanIQ Brand Colors — neon identity */
-    --brand-primary: 187 100% 55%;
-    --brand-secondary: 262 83% 70%;
-    --brand-accent: 187 100% 55%;
-    --light-indigo: 239 84% 92%;
-    --dark-indigo: 239 84% 75%;
-    --success: 152 76% 45%;
-    --success-foreground: 0 0% 100%;
-
-    /* Gradients — cyan → violet → magenta spectrum */
-    --gradient-primary: linear-gradient(135deg, hsl(187 100% 50%) 0%, hsl(262 83% 70%) 100%);
-    --gradient-hero: linear-gradient(135deg, hsl(187 100% 50%) 0%, hsl(262 83% 70%) 50%, hsl(312 100% 60%) 100%);
-    --gradient-indigo-dark: linear-gradient(135deg, hsl(239 84% 60%) 0%, hsl(230 45% 4%) 100%);
-    --gradient-subtle: linear-gradient(180deg, hsl(230 45% 4%) 0%, hsl(230 40% 6%) 100%);
-    --gradient-light-indigo: linear-gradient(135deg, hsl(239 70% 60%) 0%, hsl(267 57% 55%) 100%);
-    --gradient-header: linear-gradient(90deg, hsl(187 100% 50%) 0%, hsl(262 83% 70%) 100%);
-
-    /* Shadows — neon bloom instead of grey drop shadows */
-    --shadow-elegant: 0 10px 30px -10px hsl(187 100% 50% / 0.35);
-    --shadow-glow: 0 0 40px hsl(262 83% 70% / 0.35);
-    --shadow-indigo-glow: 0 0 40px hsl(187 100% 50% / 0.35);
-    --shadow-card: 0 4px 20px -4px hsl(0 0% 0% / 0.5);
-
-    /* Animation */
-    --transition-smooth: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-
-    --sidebar-background: 230 42% 6%;
-    --sidebar-foreground: 210 40% 96%;
-    --sidebar-primary: 187 100% 50%;
-    --sidebar-primary-foreground: 230 50% 6%;
-    --sidebar-accent: 230 30% 12%;
-    --sidebar-accent-foreground: 210 40% 96%;
-    --sidebar-border: 222 30% 18%;
-    --sidebar-ring: 187 100% 50%;
-  }
-
-  /* Legacy light theme — unchanged, available via the theme toggle */
   .light {
-    --background: 220 27% 98%;
-    --foreground: 222 47% 11%;
+    --background: 225 33% 97%;
+    --foreground: 236 38% 14%;
 
     --card: 0 0% 100%;
-    --card-foreground: 222 47% 11%;
+    --card-foreground: 236 38% 14%;
 
     --popover: 0 0% 100%;
-    --popover-foreground: 222 47% 11%;
+    --popover-foreground: 236 38% 14%;
 
-    --primary: 221 83% 53%;
+    --primary: 247 72% 42%;
     --primary-foreground: 0 0% 100%;
 
-    --secondary: 220 17% 94%;
-    --secondary-foreground: 222 47% 11%;
+    --secondary: 230 26% 92%;
+    --secondary-foreground: 236 38% 14%;
 
-    --muted: 220 17% 94%;
-    --muted-foreground: 215 16% 47%;
+    --muted: 230 26% 93%;
+    --muted-foreground: 233 14% 38%;
 
-    --accent: 267 57% 78%;
-    --accent-foreground: 222 47% 11%;
+    /* Hover and selection tint */
+    --accent: 245 62% 94%;
+    --accent-foreground: 247 72% 32%;
 
-    --destructive: 0 84% 60%;
+    --destructive: 354 70% 42%;
     --destructive-foreground: 0 0% 100%;
 
-    --border: 220 13% 91%;
-    --input: 220 13% 91%;
-    --ring: 221 83% 53%;
-
-    --brand-primary: 221 83% 53%;
-    --brand-secondary: 267 57% 78%;
-    --brand-accent: 200 98% 39%;
-    --light-indigo: 239 84% 92%;
-    --dark-indigo: 239 84% 25%;
-    --success: 142 71% 45%;
+    --success: 158 70% 26%;
     --success-foreground: 0 0% 100%;
 
-    --gradient-primary: linear-gradient(135deg, hsl(221 83% 53%) 0%, hsl(267 57% 78%) 100%);
-    --gradient-hero: linear-gradient(135deg, hsl(221 83% 53%) 0%, hsl(267 57% 78%) 50%, hsl(200 98% 39%) 100%);
-    --gradient-indigo-dark: linear-gradient(135deg, hsl(239 84% 67%) 0%, hsl(222 47% 11%) 100%);
-    --gradient-subtle: linear-gradient(180deg, hsl(220 27% 98%) 0%, hsl(220 17% 96%) 100%);
-    --gradient-light-indigo: linear-gradient(135deg, hsl(239 70% 60%) 0%, hsl(267 57% 55%) 100%);
-    --gradient-header: linear-gradient(90deg, hsl(239 84% 67%) 0%, hsl(267 57% 78%) 100%);
+    --warning: 32 92% 30%;
+    --warning-foreground: 0 0% 100%;
 
-    --shadow-elegant: 0 10px 30px -10px hsl(221 83% 53% / 0.3);
-    --shadow-glow: 0 0 40px hsl(267 57% 78% / 0.4);
-    --shadow-indigo-glow: 0 0 40px hsl(239 84% 67% / 0.4);
-    --shadow-card: 0 4px 20px -4px hsl(221 83% 53% / 0.1);
+    --border: 230 20% 85%;
+    --input: 231 16% 56%;
+    --ring: 247 72% 42%;
 
-    --sidebar-background: 0 0% 98%;
-    --sidebar-foreground: 240 5.3% 26.1%;
-    --sidebar-primary: 240 5.9% 10%;
-    --sidebar-primary-foreground: 0 0% 98%;
-    --sidebar-accent: 240 4.8% 95.9%;
-    --sidebar-accent-foreground: 240 5.9% 10%;
-    --sidebar-border: 220 13% 91%;
-    --sidebar-ring: 217.2 91.2% 59.8%;
+    --radius: 0.375rem;
+
+    /* Solid ink that always carries white text, in both themes */
+    --ink: 247 72% 42%;
+
+    --brand-primary: var(--primary);
+    --brand-secondary: var(--primary);
+    --brand-accent: var(--primary);
+    --dark-indigo: var(--primary);
+
+    --shadow-card: 0 1px 2px hsl(236 38% 14% / 0.06);
+    --shadow-elegant: 0 1px 2px hsl(236 38% 14% / 0.06), 0 12px 28px -16px hsl(236 38% 14% / 0.22);
+
+    --transition-smooth: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+
+    --sidebar-background: 0 0% 100%;
+    --sidebar-foreground: 236 38% 14%;
+    --sidebar-primary: 247 72% 42%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 245 62% 94%;
+    --sidebar-accent-foreground: 247 72% 32%;
+    --sidebar-border: 230 20% 85%;
+    --sidebar-ring: 247 72% 42%;
+
+    /* The three copies. Paper stays paper in both themes, so text on
+       these always uses --paper-ink. */
+    --paper-white: 0 0% 100%;
+    --paper-canary: 50 96% 77%;
+    --paper-pink: 344 82% 90%;
+    --paper-ink: 236 38% 14%;
+    --paper-ink-soft: 235 18% 34%;
+  }
+
+  .dark {
+    --background: 236 30% 9%;
+    --foreground: 228 30% 94%;
+
+    --card: 236 25% 13%;
+    --card-foreground: 228 30% 94%;
+
+    --popover: 236 25% 15%;
+    --popover-foreground: 228 30% 94%;
+
+    --primary: 245 94% 80%;
+    --primary-foreground: 242 54% 13%;
+
+    --secondary: 236 20% 20%;
+    --secondary-foreground: 228 30% 94%;
+
+    --muted: 236 20% 18%;
+    --muted-foreground: 230 16% 71%;
+
+    --accent: 243 30% 24%;
+    --accent-foreground: 245 94% 88%;
+
+    --destructive: 354 84% 72%;
+    --destructive-foreground: 354 60% 10%;
+
+    --success: 155 50% 62%;
+    --success-foreground: 158 60% 9%;
+
+    --warning: 46 92% 68%;
+    --warning-foreground: 40 60% 10%;
+
+    --border: 235 18% 26%;
+    --input: 234 14% 46%;
+    --ring: 245 94% 80%;
+
+    --ink: 247 58% 54%;
+
+    --shadow-card: 0 1px 2px hsl(236 50% 3% / 0.4);
+    --shadow-elegant: 0 1px 2px hsl(236 50% 3% / 0.4), 0 16px 32px -16px hsl(236 50% 3% / 0.7);
+
+    --sidebar-background: 236 25% 13%;
+    --sidebar-foreground: 228 30% 94%;
+    --sidebar-primary: 245 94% 80%;
+    --sidebar-primary-foreground: 242 54% 13%;
+    --sidebar-accent: 243 30% 24%;
+    --sidebar-accent-foreground: 245 94% 88%;
+    --sidebar-border: 235 18% 26%;
+    --sidebar-ring: 245 94% 80%;
   }
 }
 
@@ -148,14 +140,8 @@ All colors MUST be HSL.
     @apply border-border;
   }
 
-  /* ===== Sticky-footer fix =====
-     When a page's content is shorter than the viewport (e.g. the small
-     "Starting Backlog Scan…" card on DetectInvoices, or any short
-     state-card on edge features), the footer would float up and leave
-     a wide white gap below it. This rule turns any min-h-screen wrapper
-     that contains a <footer> into a flex column, and stretches its
-     <main> so the footer always sits at the bottom of the viewport.
-     Uses :has() — supported in all modern evergreen browsers. */
+  /* Sticky footer: any min-h-screen wrapper holding a <footer> becomes a
+     column whose <main> stretches, so short pages keep the footer down. */
   .min-h-screen:has(> footer) {
     display: flex;
     flex-direction: column;
@@ -165,433 +151,107 @@ All colors MUST be HSL.
   }
 
   html {
-    font-family: 'Rajdhani', ui-sans-serif, system-ui, sans-serif;
+    font-family: 'Archivo', ui-sans-serif, system-ui, sans-serif;
+    -webkit-text-size-adjust: 100%;
   }
 
   body {
     @apply bg-background text-foreground;
-    font-family: 'Rajdhani', ui-sans-serif, system-ui, sans-serif;
-    font-weight: 400;
-    letter-spacing: 0.01em;
+    font-family: inherit;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
   }
 
   h1, h2, h3, h4, h5, h6 {
-    font-family: 'Orbitron', 'Rajdhani', sans-serif;
-    letter-spacing: 0.02em;
-    font-weight: 700;
+    font-weight: 600;
+    letter-spacing: -0.008em;
+    text-wrap: balance;
+  }
+  h1 { letter-spacing: -0.02em; }
+  h2 { letter-spacing: -0.015em; }
+
+  ::selection {
+    background: hsl(var(--paper-canary));
+    color: hsl(var(--paper-ink));
   }
 
-  /* Mono accents for tags, labels, badges */
-  code, kbd, samp, pre {
-    font-family: '"JetBrains Mono"', ui-monospace, monospace;
+  /* One focus treatment for anything without its own ring */
+  :where(a, button, summary, [tabindex]):focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 2px;
+    border-radius: 2px;
   }
 
-  /* ===== Global mobile polish — prevents the "squeezed" feel on small screens ===== */
   @media (max-width: 640px) {
-    html { font-size: 15px; }
-    html, body { overflow-x: hidden; }
-    h1 { line-height: 1.15 !important; word-break: break-word; }
-    h2 { line-height: 1.2 !important; word-break: break-word; }
-    .container { padding-left: 1rem !important; padding-right: 1rem !important; }
-    body::before { background-size: 40px 40px; opacity: 0.55; }
-    /* Let dense tables scroll horizontally instead of squishing into nothing */
+    html, body { overflow-x: clip; }
+    h1, h2 { overflow-wrap: break-word; }
+    .container { padding-left: 1.25rem !important; padding-right: 1.25rem !important; }
+    /* Dense tables scroll instead of squashing */
     .table-scroll table, table.responsive-table { min-width: 560px; }
   }
 
-
-  /* Global ambient grid behind everything (very subtle) */
-  body::before {
-    content: "";
-    position: fixed;
-    inset: 0;
-    pointer-events: none;
-    z-index: 0;
-    background-image:
-      linear-gradient(to right, hsl(var(--primary) / 0.04) 1px, transparent 1px),
-      linear-gradient(to bottom, hsl(var(--primary) / 0.04) 1px, transparent 1px);
-    background-size: 64px 64px;
-    mask-image: radial-gradient(ellipse at center, black 40%, transparent 85%);
-    -webkit-mask-image: radial-gradient(ellipse at center, black 40%, transparent 85%);
-  }
-
-  /* Global animated scanlines on top of everything (very low alpha) */
-  body::after {
-    content: "";
-    position: fixed;
-    inset: 0;
-    pointer-events: none;
-    z-index: 9999;
-    background-image: repeating-linear-gradient(
-      to bottom,
-      transparent 0,
-      transparent 2px,
-      rgba(0, 240, 255, 0.018) 3px,
-      rgba(0, 240, 255, 0.018) 4px
-    );
-    mix-blend-mode: screen;
-    animation: scan-move 10s linear infinite;
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.001ms !important;
+      animation-delay: 0ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.001ms !important;
+      scroll-behavior: auto !important;
+    }
   }
 }
 
+@layer components {
+  /* A sheet from the form set. Always light, in both themes. */
+  .paper {
+    color: hsl(var(--paper-ink));
+    background-color: hsl(var(--paper-white));
+  }
+  .paper-canary { background-color: hsl(var(--paper-canary)); }
+  .paper-pink { background-color: hsl(var(--paper-pink)); }
+  .paper-soft { color: hsl(var(--paper-ink-soft)); }
+
+  /* Buttons on canary keep the light-theme ink in both themes */
+  .paper-button { background: hsl(247 72% 42%) !important; color: #fff !important; }
+  .paper-button:hover { background: hsl(247 72% 35%) !important; }
+  .paper-button:focus-visible { --ring: 247 72% 42%; --background: var(--paper-canary); }
+
+  /* Highlighter stroke: marks a value BookScanIQ has read. The resting
+     state is fully drawn; the sweep only plays when motion is welcome. */
+  .mark-read {
+    background: linear-gradient(hsl(var(--paper-canary)), hsl(var(--paper-canary))) no-repeat 0 0 / 100% 100%;
+    color: hsl(var(--paper-ink));
+    padding: 0.05em 0.3em;
+    margin: 0 -0.3em;
+    border-radius: 2px;
+    -webkit-box-decoration-break: clone;
+            box-decoration-break: clone;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .mark-read {
+      animation: mark-read 0.4s cubic-bezier(0.3, 0, 0.2, 1) backwards;
+      animation-delay: calc(0.5s + var(--i, 0) * 0.22s);
+    }
+    .row-filed { animation: row-filed 0.5s ease-out 1.9s backwards; }
+  }
+  @keyframes mark-read { from { background-size: 0% 100%; } }
+  @keyframes row-filed { from { background-color: transparent; color: hsl(var(--card-foreground)); } }
+}
+
 @layer utilities {
-  .bg-gradient-primary {
-    background: var(--gradient-primary);
-  }
-  
-  .bg-gradient-hero {
-    background: var(--gradient-hero);
-  }
-  
-  .bg-gradient-subtle {
-    background: var(--gradient-subtle);
-  }
-  
-  .bg-gradient-light-indigo {
-    background: var(--gradient-light-indigo);
-  }
-  
-  .bg-gradient-indigo-dark {
-    background: var(--gradient-indigo-dark);
-  }
-  
-  .bg-gradient-header {
-    background: var(--gradient-header);
-  }
-  
-  .shadow-indigo-glow {
-    box-shadow: var(--shadow-indigo-glow);
-  }
-  
-  .shadow-elegant {
-    box-shadow: var(--shadow-elegant);
-  }
-  
-  .shadow-glow {
-    box-shadow: var(--shadow-glow);
-  }
-  
-  .shadow-card {
-    box-shadow: var(--shadow-card);
-  }
-  
-  .transition-smooth {
-    transition: var(--transition-smooth);
-  }
-  
-  .text-gradient {
-    background: var(--gradient-primary);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    background-clip: text;
-  }
+  .bg-ink { background-color: hsl(var(--ink)); }
+  .shadow-elegant { box-shadow: var(--shadow-elegant); }
+  .shadow-card { box-shadow: var(--shadow-card); }
+  .transition-smooth { transition: var(--transition-smooth); }
 
-  /* Neon glow utilities */
-  .neon-glow-text {
-    text-shadow:
-      0 0 6px hsl(var(--primary) / 0.35),
-      0 0 14px rgba(0, 240, 255, 0.25),
-      0 0 28px rgba(255, 0, 229, 0.18);
-  }
-  .neon-glow-box {
-    box-shadow:
-      0 0 0 1px rgba(0, 240, 255, 0.15),
-      0 0 18px rgba(0, 240, 255, 0.25),
-      0 0 36px rgba(255, 0, 229, 0.18);
-  }
-
-  /* Static gradient-mesh aurora — zero animation, zero runtime cost.
-     Soft radial stops (no CSS blur filter) keep it GPU-cheap. */
-  .cyber-aurora {
-    background:
-      radial-gradient(ellipse 60% 45% at 18% 12%, hsl(187 100% 50% / 0.13), transparent 70%),
-      radial-gradient(ellipse 55% 45% at 82% 18%, hsl(262 83% 65% / 0.15), transparent 70%),
-      radial-gradient(ellipse 55% 40% at 50% 95%, hsl(312 100% 55% / 0.09), transparent 70%);
-  }
-
-  /* Hero grid / scanline overlay */
-  .hero-grid-overlay {
-    background-image:
-      linear-gradient(to right, hsl(var(--primary) / 0.06) 1px, transparent 1px),
-      linear-gradient(to bottom, hsl(var(--primary) / 0.06) 1px, transparent 1px),
-      repeating-linear-gradient(
-        to bottom,
-        transparent 0,
-        transparent 3px,
-        rgba(0, 240, 255, 0.025) 3px,
-        rgba(0, 240, 255, 0.025) 4px
-      );
-    background-size: 48px 48px, 48px 48px, 100% 4px;
-  }
-
-  /* Glass morphism */
-  .glass-card {
-    background: hsl(var(--card) / 0.55) !important;
-    backdrop-filter: blur(14px) saturate(140%);
-    -webkit-backdrop-filter: blur(14px) saturate(140%);
-    border: 1px solid hsl(var(--border) / 0.6) !important;
-  }
-
-  /* Glitch text */
-  .glitch-text {
-    position: relative;
-    display: inline-block;
-  }
-  .glitch-text::before,
-  .glitch-text::after {
-    content: attr(data-text);
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    opacity: 0;
-  }
-  .glitch-text:hover::before {
-    opacity: 0.7;
-    color: #00f0ff;
-    -webkit-text-fill-color: #00f0ff;
-    animation: glitch-1 1.6s infinite linear alternate-reverse;
-  }
-  .glitch-text:hover::after {
-    opacity: 0.7;
-    color: #ff00e5;
-    -webkit-text-fill-color: #ff00e5;
-    animation: glitch-2 2s infinite linear alternate-reverse;
-  }
-  @keyframes glitch-1 {
-    0%, 100% { transform: translate(0, 0); clip-path: inset(0 0 0 0); }
-    20% { transform: translate(-2px, 1px); clip-path: inset(10% 0 70% 0); }
-    40% { transform: translate(2px, -1px); clip-path: inset(60% 0 10% 0); }
-    60% { transform: translate(-1px, 2px); clip-path: inset(30% 0 40% 0); }
-    80% { transform: translate(1px, -2px); clip-path: inset(80% 0 5% 0); }
-  }
-  /* Animated full-page scanlines */
-  .cyber-scanlines {
-    background-image: repeating-linear-gradient(
-      to bottom,
-      transparent 0,
-      transparent 2px,
-      rgba(0, 240, 255, 0.04) 3px,
-      rgba(0, 240, 255, 0.04) 4px
-    );
-    animation: scan-move 8s linear infinite;
-  }
-  @keyframes scan-move {
-    0% { background-position: 0 0; }
-    100% { background-position: 0 80px; }
-  }
-
-  /* Cyber neon border (animated gradient) */
-  .cyber-border {
-    position: relative;
-    isolation: isolate;
-  }
-  .cyber-border::before {
-    content: "";
-    position: absolute;
-    inset: -1px;
-    border-radius: inherit;
-    padding: 1px;
-    background: linear-gradient(
-      130deg,
-      #00f0ff,
-      #a78bfa,
-      #ff00e5,
-      #00f0ff
-    );
-    background-size: 300% 300%;
-    -webkit-mask:
-      linear-gradient(#000 0 0) content-box,
-      linear-gradient(#000 0 0);
-    -webkit-mask-composite: xor;
-            mask-composite: exclude;
-    animation: cyber-border-move 6s linear infinite;
-    pointer-events: none;
-    z-index: -1;
-  }
-  @keyframes cyber-border-move {
-    0% { background-position: 0% 50%; }
-    100% { background-position: 300% 50%; }
-  }
-
-  /* Neon text accent (cyan/magenta) */
-  .neon-cyber-text {
-    text-shadow:
-      0 0 8px rgba(0, 240, 255, 0.55),
-      0 0 20px rgba(167, 139, 250, 0.45),
-      0 0 38px rgba(255, 0, 229, 0.35);
-  }
-
-  @keyframes glitch-2 {
-    0%, 100% { transform: translate(0, 0); clip-path: inset(0 0 0 0); }
-    25% { transform: translate(2px, 0); clip-path: inset(70% 0 15% 0); }
-    50% { transform: translate(-2px, 1px); clip-path: inset(20% 0 60% 0); }
-    75% { transform: translate(1px, -1px); clip-path: inset(45% 0 35% 0); }
-  }
-
-  /* === FUTURISTIC HUD UTILITIES === */
-
-  /* Notched / chamfered corners — the "cyber panel" silhouette */
-  .clip-cyber {
-    clip-path: polygon(
-      18px 0,
-      100% 0,
-      100% calc(100% - 18px),
-      calc(100% - 18px) 100%,
-      0 100%,
-      0 18px
-    );
-  }
-  .clip-cyber-lg {
-    clip-path: polygon(
-      28px 0,
-      100% 0,
-      100% calc(100% - 28px),
-      calc(100% - 28px) 100%,
-      0 100%,
-      0 28px
-    );
-  }
-  .clip-cyber-tab {
-    clip-path: polygon(
-      0 0,
-      calc(100% - 16px) 0,
-      100% 50%,
-      calc(100% - 16px) 100%,
-      0 100%
-    );
-  }
-
-  /* HUD panel — dark glass with cyber notched corners + neon border */
-  .hud-panel {
-    position: relative;
-    background:
-      linear-gradient(135deg, hsl(var(--card) / 0.7), hsl(var(--card) / 0.45));
-    backdrop-filter: blur(18px) saturate(160%);
-    -webkit-backdrop-filter: blur(18px) saturate(160%);
-    border: 1px solid hsl(var(--primary) / 0.35);
-    box-shadow:
-      inset 0 0 0 1px hsl(var(--primary) / 0.08),
-      0 0 22px hsl(var(--primary) / 0.18),
-      0 0 60px hsl(var(--accent) / 0.12);
-  }
-  .hud-panel::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    background:
-      linear-gradient(transparent 0, transparent calc(100% - 1px), hsl(var(--primary) / 0.5) 100%) bottom/100% 1px no-repeat,
-      linear-gradient(90deg, transparent 0, transparent calc(100% - 1px), hsl(var(--primary) / 0.5) 100%) right/1px 100% no-repeat;
-    opacity: 0.6;
-  }
-
-  /* HUD corner brackets — like sci-fi targeting reticles */
-  .hud-brackets {
-    position: relative;
-  }
-  .hud-brackets::before,
-  .hud-brackets::after {
-    content: "";
-    position: absolute;
-    width: 18px;
-    height: 18px;
-    border: 2px solid hsl(var(--primary) / 0.85);
-    pointer-events: none;
-  }
-  .hud-brackets::before {
-    top: -2px; left: -2px;
-    border-right: none; border-bottom: none;
-  }
-  .hud-brackets::after {
-    bottom: -2px; right: -2px;
-    border-left: none; border-top: none;
-  }
-
-  /* Hex / dot grid bg pattern */
-  .bg-hex {
-    background-color: transparent;
-    background-image:
-      radial-gradient(hsl(var(--primary) / 0.25) 1px, transparent 1.5px),
-      radial-gradient(hsl(var(--accent) / 0.2) 1px, transparent 1.5px);
-    background-size: 28px 28px, 28px 28px;
-    background-position: 0 0, 14px 14px;
-  }
-
-  /* Holographic shimmer text */
-  .holo-text {
-    background: linear-gradient(
-      100deg,
-      hsl(var(--primary)) 0%,
-      #00f0ff 25%,
-      hsl(var(--accent)) 50%,
-      #ff00e5 75%,
-      hsl(var(--primary)) 100%
-    );
-    background-size: 300% 100%;
-    -webkit-background-clip: text;
-    background-clip: text;
-    -webkit-text-fill-color: transparent;
-    color: transparent;
-    animation: holo-shift 8s linear infinite;
-  }
-  @keyframes holo-shift {
-    0% { background-position: 0% 50%; }
-    100% { background-position: 300% 50%; }
-  }
-
-  /* Data ticker — looks like a streaming HUD readout */
-  .data-line {
-    font-family: '"JetBrains Mono"', ui-monospace, monospace;
-    font-size: 0.7rem;
-    letter-spacing: 0.18em;
-    text-transform: uppercase;
-    color: hsl(var(--primary) / 0.65);
-  }
-  .data-line::before {
-    content: "// ";
-    color: hsl(var(--accent));
-  }
-
-  /* Animated corner sweep — for big headings */
-  .heading-cyber {
-    font-family: 'Orbitron', sans-serif !important;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-  }
-
-
-  /* Pulse ring */
-  @keyframes pulse-ring {
-    0%   { box-shadow: 0 0 0 0 hsl(var(--primary) / 0.5); }
-    100% { box-shadow: 0 0 0 18px hsl(var(--primary) / 0); }
-  }
-  .pulse-ring { animation: pulse-ring 2.2s ease-out infinite; }
-
-  /* Upgrade default shadcn card surfaces site-wide to glass + neon edge */
-  [data-slot="card"],
-  .card-cyber {
-    background: linear-gradient(160deg, hsl(var(--card) / 0.7), hsl(var(--card) / 0.4)) !important;
-    backdrop-filter: blur(14px) saturate(150%);
-    -webkit-backdrop-filter: blur(14px) saturate(150%);
-    border: 1px solid hsl(var(--primary) / 0.28) !important;
-    box-shadow:
-      0 0 0 1px hsl(var(--primary) / 0.05) inset,
-      0 8px 40px -10px hsl(var(--primary) / 0.35),
-      0 0 30px -10px hsl(var(--accent) / 0.3);
-    position: relative;
-  }
-
-  /* Button accent — apply via .btn-cyber for HUD style */
-  .btn-cyber {
-    position: relative;
-    text-transform: uppercase;
-    letter-spacing: 0.12em;
-    font-family: '"Chakra Petch"', 'Rajdhani', sans-serif;
-    font-weight: 600;
-    clip-path: polygon(
-      10px 0, 100% 0, 100% calc(100% - 10px),
-      calc(100% - 10px) 100%, 0 100%, 0 10px
-    );
-  }
+  /* Older class names still used by pages awaiting their own pass.
+     Each now resolves to a plain surface or solid ink. */
+  .bg-gradient-primary,
+  .bg-gradient-header { background: hsl(var(--ink)); }
+  .bg-gradient-subtle { background: hsl(var(--background)); }
+  .shadow-glow { box-shadow: var(--shadow-elegant); }
+  .text-gradient { color: inherit; }
+  .glass-card { background: hsl(var(--card)); border: 1px solid hsl(var(--border)); }
 }
 
 /* ============================================================
@@ -601,15 +261,15 @@ All colors MUST be HSL.
    larger tap targets, more whitespace, calmer motion.
    ============================================================ */
 .low-cog {
-  /* Dyslexia-friendly body type. Headings keep their cyber feel
-     but become slightly looser and easier to scan. */
+  /* Dyslexia-friendly type everywhere, headings included. */
   font-family: 'Atkinson Hyperlegible', system-ui, -apple-system, sans-serif;
   font-size: 17px;
   line-height: 1.65;
   letter-spacing: 0.01em;
 }
 
-.low-cog body {
+.low-cog body,
+.low-cog :is(h1, h2, h3, h4, h5, h6) {
   font-family: 'Atkinson Hyperlegible', system-ui, -apple-system, sans-serif;
 }
 
@@ -640,11 +300,12 @@ All colors MUST be HSL.
 .low-cog *::before,
 .low-cog *::after {
   animation-duration: 0.001ms !important;
+  animation-delay: 0ms !important;
   animation-iteration-count: 1 !important;
   transition-duration: 120ms !important;
 }
 
 /* Traffic-light status pills used across the simplified dashboard. */
 .low-cog .lc-status-green  { background: hsl(var(--success) / 0.15);     color: hsl(var(--success));     border-color: hsl(var(--success) / 0.4); }
-.low-cog .lc-status-yellow { background: hsl(45 95% 50% / 0.15);          color: hsl(38 92% 35%);         border-color: hsl(45 95% 50% / 0.5); }
+.low-cog .lc-status-yellow { background: hsl(45 95% 50% / 0.15);          color: hsl(var(--warning));         border-color: hsl(45 95% 50% / 0.5); }
 .low-cog .lc-status-red    { background: hsl(var(--destructive) / 0.15); color: hsl(var(--destructive)); border-color: hsl(var(--destructive) / 0.4); }

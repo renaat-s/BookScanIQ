@@ -59,7 +59,7 @@ const FeedbackWidget = () => {
       <button
         onClick={() => setOpen(true)}
         aria-label="Send feedback"
-        className="fixed bottom-5 right-5 z-40 inline-flex items-center gap-2 px-4 py-3 rounded-full bg-gradient-primary text-white shadow-lg hover:shadow-xl hover:scale-105 transition-all text-sm font-semibold"
+        className="fixed bottom-5 right-5 z-40 inline-flex items-center gap-2 px-4 py-3 rounded-md bg-primary text-primary-foreground shadow-elegant hover:bg-primary/90 transition-colors text-sm font-medium"
       >
         <MessageCircleQuestion className="w-4 h-4" />
         <span className="hidden sm:inline">Feedback</span>

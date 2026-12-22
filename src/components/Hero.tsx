@@ -5,14 +5,7 @@ import { Link } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { motion } from "framer-motion";
-
-import logoImage from "@/assets/InvoiceIQ_Logo.png";
-import ParticleField from "./LazyParticleField";
-import TiltCard from "./TiltCard";
-
-const SUBHEAD = "Stop wasting hours on manual invoice processing. BookScanIQ's AI agent extracts, validates, and processes invoices with 99% accuracy, saving you time and eliminating costly errors.";
-
+import { ExampleInvoice, ExampleLedger } from "./HeroDocument";
 
 const Hero = () => {
   const { user, signInWithGoogle, refreshSession } = useAuth();
@@ -128,120 +121,77 @@ const Hero = () => {
   const showFeatureButtons = user && directoryInstalled;
 
   return (
-    <section className="relative min-h-screen flex items-center bg-gradient-subtle overflow-hidden">
-      {/* Static gradient-mesh aurora (CSS only, no runtime cost) */}
-      <div className="absolute inset-0 pointer-events-none cyber-aurora" aria-hidden="true" />
-      {/* 3D particle background */}
-      <ParticleField />
-      {/* Subtle scanline / grid overlay */}
-      <div className="absolute inset-0 pointer-events-none hero-grid-overlay opacity-60" aria-hidden="true" />
+    <section className="overflow-hidden border-b">
+      <div className="container mx-auto max-w-6xl px-4 pb-14 pt-10 sm:px-6 sm:pt-14 lg:pb-20">
+        <div className="grid gap-12 lg:grid-cols-[minmax(0,1fr)_25rem] lg:gap-16">
+          <div className="lg:pb-16 lg:pt-6">
+            <h1 className="max-w-[12em] text-[2.625rem] font-semibold leading-[1.04] sm:text-6xl lg:text-[4.25rem]">
+              From your inbox to your books.
+            </h1>
+            <p className="mt-6 max-w-[34em] text-lg leading-relaxed text-muted-foreground">
+              BookScanIQ finds the invoices and receipts in your Gmail, reads the vendor, date, tax and
+              total, and records them in your own Google Drive and Sheets. When you approve, they go on to
+              Xero or QuickBooks.
+            </p>
 
-      <div className="container mx-auto px-4 sm:px-6 py-12 sm:py-20 relative z-10">
-        {/* Logo + Brand Name - Centered at Top */}
-        <div className="flex flex-col items-center justify-center gap-4 mb-8 sm:mb-12">
-          <TiltCard className="w-24 h-24 sm:w-32 sm:h-32 md:w-40 md:h-40 rounded-2xl border border-primary/40 shadow-[0_0_35px_hsl(var(--primary)/0.35),0_0_80px_hsl(var(--accent)/0.2)] bg-card/60 backdrop-blur-md overflow-hidden">
-            <img
-              src={logoImage}
-              alt="BookScanIQ Logo"
-              className="w-full h-full rounded-2xl"
-            />
-          </TiltCard>
-          <span className="font-display text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-bold tracking-wide bg-gradient-to-r from-cyan-300 via-violet-400 to-fuchsia-400 bg-clip-text text-transparent [text-shadow:_0_0_30px_rgb(0_229_255_/_0.25)] text-center">
-            BookScanIQ
-          </span>
-        </div>
-
-        <div className="flex flex-col items-center gap-8 sm:gap-12 max-w-5xl mx-auto w-full">
-          <div className="space-y-6 sm:space-y-8 text-center flex flex-col items-center w-full">
-            <div className="space-y-4 flex flex-col items-center">
-              <h1
-                className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-bold leading-tight glitch-text neon-glow-text break-words"
-                data-text="Automated Bookkeeping & Invoice Processing"
-              >
-                <span className="text-gradient">Automated Bookkeeping</span>{" "}
-                &amp; Invoice Processing
-              </h1>
-
-
-              <p className="text-base sm:text-lg md:text-xl text-foreground/80 leading-[1.7] tracking-[-0.005em] font-light max-w-2xl mx-auto px-2">
-                {SUBHEAD.split("").map((ch, i) => (
-                  <motion.span
-                    key={i}
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    transition={{ duration: 0.01, delay: i * 0.012 }}
-                  >
-                    {ch}
-                  </motion.span>
-                ))}
-              </p>
-            </div>
-
-            <div className="flex flex-col items-center gap-4">
+            <div className="mt-8">
               {!showFeatureButtons ? (
-                <div className="flex flex-col items-center gap-3">
-                  <Button
-                    variant="hero"
-                    size="lg"
-                    className="shadow-elegant neon-glow-box btn-cyber"
-                    onClick={handleInstallDirectory}
-                    disabled={installing || checkingStatus}
-                  >
-                    {installing ? (
-                      <Loader2 className="w-5 h-5 mr-2 animate-spin" />
-                    ) : (
-                      <FolderSync className="w-5 h-5 mr-2" />
-                    )}
+                <>
+                  <Button size="lg" onClick={handleInstallDirectory} disabled={installing || checkingStatus}>
+                    {installing && <Loader2 className="animate-spin" />}
+                    {user && !installing && <FolderSync />}
                     {!user
-                      ? "Sign In to Get Started"
+                      ? "Sign in with Google"
                       : installing
                         ? "Syncing your workspace…"
                         : checkingStatus
                           ? "Checking status…"
-                          : "Sync My Workspace"}
+                          : "Sync my workspace"}
                   </Button>
-                  <p className="text-sm text-muted-foreground max-w-md text-center">
-                    Securely sync BookScanIQ with your Google workspace to unlock all features. We only access what we create, your other files stay private.
+                  <p className="mt-4 max-w-[34em] text-sm text-muted-foreground">
+                    Gmail access is read-only. In Drive, BookScanIQ can only open files it created.
                   </p>
-                </div>
+                </>
               ) : (
-                <div className="flex flex-col items-center gap-3">
-                  <div className="flex items-center gap-2 text-sm text-brand-accent font-medium">
-                    <CheckCircle className="w-4 h-4" />
-                    {setupComplete
-                      ? "Workspace synced, your bookkeeping is connected and ready!"
-                      : "Workspace synced, finalizing connection…"}
-                  </div>
-
-                  {spreadsheetId && (
-                    <a
-                      href={`https://docs.google.com/spreadsheets/d/${spreadsheetId}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-2 text-sm font-medium text-primary hover:underline"
-                    >
-                      <ExternalLink className="w-4 h-4" />
-                      Open Your Bookkeeping Sheet
-                    </a>
-                  )}
-
-                  <Link to="/dashboard">
-                    <Button variant="hero" size="lg" className="shadow-elegant neon-glow-box btn-cyber">
-                      <LayoutDashboard className="w-5 h-5 mr-2" />
-                      Open Your Portal
+                <>
+                  <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+                    <Button asChild size="lg">
+                      <Link to="/dashboard">
+                        <LayoutDashboard />
+                        Open your dashboard
+                      </Link>
                     </Button>
-                  </Link>
-                  <p className="text-sm text-muted-foreground max-w-md text-center">
-                    Detect, file, and review every invoice from your personal portal, your full bookkeeping workspace in one place.
+                    {spreadsheetId && (
+                      <a
+                        href={`https://docs.google.com/spreadsheets/d/${spreadsheetId}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-2 font-medium text-primary underline-offset-4 hover:underline"
+                      >
+                        Open your bookkeeping sheet
+                        <ExternalLink className="h-4 w-4" />
+                      </a>
+                    )}
+                  </div>
+                  <p className="mt-4 flex items-center gap-2 text-sm text-muted-foreground">
+                    {setupComplete
+                      ? <CheckCircle className="h-4 w-4 shrink-0 text-success" />
+                      : <Loader2 className="h-4 w-4 shrink-0 animate-spin" />}
+                    {setupComplete
+                      ? "Your workspace is synced and ready."
+                      : "Workspace synced. Finalizing the connection…"}
                   </p>
-                </div>
+                </>
               )}
             </div>
-
           </div>
 
+          <ExampleInvoice className="mr-4 lg:-mb-8" />
         </div>
 
+        <div className="relative z-10 -mt-6 lg:mt-0">
+          <ExampleLedger />
+        </div>
       </div>
     </section>
   );

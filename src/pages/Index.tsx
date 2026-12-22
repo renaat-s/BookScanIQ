@@ -1,5 +1,6 @@
 import Header from "@/components/Header";
 import Hero from "@/components/Hero";
+import LandingSections from "@/components/LandingSections";
 import Footer from "@/components/Footer";
 import { Helmet } from "react-helmet-async";
 
@@ -40,6 +41,7 @@ const Index = () => {
       <Header />
       <main>
         <Hero />
+        <LandingSections />
       </main>
       <Footer />
     </div>

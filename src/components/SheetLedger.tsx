@@ -36,7 +36,7 @@ const statusColor = (v: string) => {
   if (["paid", "synced", "success", "done", "complete", "completed"].includes(s))
     return "bg-success/15 text-success border-success/30";
   if (["pending", "processing", "in progress", "syncing"].some((x) => s.includes(x)))
-    return "bg-accent/15 text-accent border-accent/30";
+    return "bg-warning/15 text-warning border-warning/30";
   if (["failed", "error", "overdue", "rejected"].some((x) => s.includes(x)))
     return "bg-destructive/15 text-destructive border-destructive/30";
   if (["draft", "uncategorized"].some((x) => s.includes(x)))

@@ -3,7 +3,6 @@ import Footer from "@/components/Footer";
 import Features from "@/components/Features";
 import HowItWorks from "@/components/HowItWorks";
 import TiltCard from "@/components/TiltCard";
-import CyberBackground from "@/components/CyberBackground";
 import { Helmet } from "react-helmet-async";
 import adVideo from "@/assets/BookScanIQ_AD_Captioned.mp4";
 import adPoster from "@/assets/BookScanIQ_Thumbnail.png";
@@ -21,7 +20,6 @@ const AboutBookScanIQ = () => {
       </Helmet>
       <Header />
       <main className="bg-gradient-subtle relative overflow-hidden">
-        <CyberBackground />
 
         <section className="pt-16 pb-12 md:pt-24 md:pb-16 relative">
           <div className="container mx-auto px-4 sm:px-6 relative z-10">
