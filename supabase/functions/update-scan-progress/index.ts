@@ -23,6 +23,8 @@ interface ProgressUpdate {
   totalEmails?: number;
   processedEmails?: number;
   invoicesFound?: number;
+  /** How many of invoicesFound were set aside as Uncategorized. */
+  uncategorizedFound?: number;
   errorMessage?: string;
   invoices?: InvoiceData[];
 }
@@ -73,7 +75,7 @@ Deno.serve(async (req) => {
         { status: 400, headers: { ...corsHeadersFor(req), 'Content-Type': 'application/json' } },
       );
     }
-    const { jobId, status, totalEmails, processedEmails, invoicesFound, errorMessage, invoices } = body;
+    const { jobId, status, totalEmails, processedEmails, invoicesFound, uncategorizedFound, errorMessage, invoices } = body;
     // A manual upload has no scan job: the workflow names the user directly.
     const uploadUserId = !jobId && isWorkflowCaller && invoices?.length ? body.userId ?? null : null;
 
@@ -93,7 +95,9 @@ Deno.serve(async (req) => {
     if (totalEmails !== undefined) updateData.total_emails = totalEmails;
     if (processedEmails !== undefined) updateData.processed_emails = processedEmails;
     if (invoicesFound !== undefined) updateData.invoices_found = invoicesFound;
+    if (uncategorizedFound !== undefined) updateData.uncategorized_found = uncategorizedFound;
     if (errorMessage !== undefined) updateData.error_message = errorMessage;
+    else if (status === 'completed') updateData.error_message = null;
     if (status === 'completed' || status === 'failed') {
       updateData.completed_at = new Date().toISOString();
     }
@@ -205,17 +209,28 @@ Deno.serve(async (req) => {
           .insert(invoiceRows);
 
         if (insertError) {
+          // Never report a finished scan whose documents are missing from the app. The workflow retries on a 500.
           console.error('Failed to insert invoices:', insertError);
-          // Don't fail the whole request - job was updated successfully
-        } else {
-          console.log(`Successfully stored ${invoiceRows.length} invoices for job ${jobId}`);
+          if (jobId) await supabaseClient
+            .from('scan_jobs')
+            .update({
+              status: 'failed',
+              error_message: "Your documents were filed, but we couldn't add them to your dashboard. Run the scan again to add them.",
+            })
+            .eq('id', jobId);
+          return new Response(
+            JSON.stringify({ error: 'Failed to store documents' }),
+            { status: 500, headers: { ...corsHeadersFor(req), 'Content-Type': 'application/json' } },
+          );
         }
+        console.log(`Successfully stored ${invoiceRows.length} invoices for job ${jobId}`);
       }
 
       if (limitReached) {
         const message =
-          `Monthly scan allowance reached. ${acceptedCount} document${acceptedCount === 1 ? '' : 's'} ` +
-          `filed, ${blockedCount} blocked. Your allowance resets at the start of next month.`;
+          `You've reached your plan's limit of ${allowance.cap} documents a month. ` +
+          `${blockedCount} new document${blockedCount === 1 ? ' was' : 's were'} filed in your Google Drive ` +
+          `but not added to your dashboard. Your allowance resets at the start of next month.`;
         console.log(`Allowance limit hit on job ${jobId}: ${message}`);
 
         if (jobId) await supabaseClient
@@ -231,7 +246,7 @@ Deno.serve(async (req) => {
           user_id: jobData.user_id,
           scan_job_id: jobId ?? null,
           event_type: 'scan_limit_reached',
-          message: 'Scan stopped: monthly allowance reached',
+          message: 'Monthly allowance reached: some documents were not added to the dashboard',
           reasoning: message,
           metadata: { ...allowanceSnapshot, filed: acceptedCount, blocked: blockedCount },
         });

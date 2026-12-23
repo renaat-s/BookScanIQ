@@ -320,6 +320,7 @@ export type Database = {
           started_at: string | null
           status: string
           total_emails: number | null
+          uncategorized_found: number | null
           updated_at: string
           user_id: string
         }
@@ -335,6 +336,7 @@ export type Database = {
           started_at?: string | null
           status?: string
           total_emails?: number | null
+          uncategorized_found?: number | null
           updated_at?: string
           user_id: string
         }
@@ -350,6 +352,7 @@ export type Database = {
           started_at?: string | null
           status?: string
           total_emails?: number | null
+          uncategorized_found?: number | null
           updated_at?: string
           user_id?: string
         }

@@ -101,7 +101,8 @@ export async function getScanAllowance(
   email: string | null | undefined,
 ): Promise<ScanAllowance> {
   const tier = await resolveTier(email);
-  const cap = tier ? TIER_CAPS[tier] ?? 0 : 0;
+  // null means unlimited and must stay null; only an unknown or missing plan gets 0.
+  const cap = tier && tier in TIER_CAPS ? TIER_CAPS[tier] : 0;
   const used = await getUsedThisMonth(supabase, userId);
 
   if (cap === null) {

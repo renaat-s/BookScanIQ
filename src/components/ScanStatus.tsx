@@ -6,6 +6,7 @@ interface Job {
   id: string;
   status: string;
   invoices_found: number | null;
+  uncategorized_found: number | null;
   error_message: string | null;
   created_at: string;
   completed_at: string | null;
@@ -29,7 +30,7 @@ const ScanStatus = ({ userId, onFinished }: { userId: string; onFinished: () => 
     const check = async () => {
       const { data, error } = await supabase
         .from("scan_jobs")
-        .select("id, status, invoices_found, error_message, created_at, completed_at")
+        .select("id, status, invoices_found, uncategorized_found, error_message, created_at, completed_at")
         .eq("user_id", userId)
         .order("created_at", { ascending: false })
         .limit(1)
@@ -76,6 +77,7 @@ const ScanStatus = ({ userId, onFinished }: { userId: string; onFinished: () => 
   } else if (job.completed_at && now - new Date(job.completed_at).getTime() < SHOW_FINISHED_FOR) {
     const failed = job.status === "failed";
     const count = job.invoices_found ?? 0;
+    const setAside = job.uncategorized_found ?? 0;
     icon = failed ? (
       <AlertCircle className="h-5 w-5 shrink-0 text-destructive" aria-hidden="true" />
     ) : (
@@ -88,7 +90,7 @@ const ScanStatus = ({ userId, onFinished }: { userId: string; onFinished: () => 
         ? "Please try again."
         : count === 0
           ? "No invoices or receipts were found."
-          : `${count} document${count === 1 ? "" : "s"} found. Any you already had were not filed again.`);
+          : `${count} document${count === 1 ? "" : "s"} found: ${count - setAside} processed${setAside ? `, ${setAside} set aside as Uncategorized` : ""}. Any you already had were not filed again.`);
   } else {
     return null;
   }
