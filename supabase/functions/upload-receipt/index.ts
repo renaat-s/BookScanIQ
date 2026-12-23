@@ -1,6 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 import { corsHeadersFor } from "../_shared/cors.ts";
+import { getScanAllowance } from "../_shared/scan-allowance.ts";
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
 const ALLOWED_TYPES = ["application/pdf", "image/jpeg", "image/png", "image/heic", "image/heif", "image/webp", "image/gif"];
 
@@ -66,6 +67,18 @@ Deno.serve(async (req) => {
     }
 
     console.log("Authenticated user:", user.id);
+
+    // The app checks the plan before calling; this stops the check being skipped.
+    const allowance = await getScanAllowance(
+      createClient(Deno.env.get("SUPABASE_URL") ?? "", Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? ""),
+      user.id,
+    );
+    if (allowance.atCap) {
+      return new Response(
+        JSON.stringify({ error: allowance.cap ? "Monthly scan limit reached" : "Subscription required" }),
+        { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
 
     const N8N_WEBHOOK_URL = Deno.env.get("N8N_UPLOAD_RECEIPT_WEBHOOK_URL");
     

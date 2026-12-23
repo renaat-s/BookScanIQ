@@ -22,6 +22,8 @@ interface AuthContextType {
   signInWithGoogle: () => Promise<{ error: Error | null }>;
   signOut: () => Promise<void>;
   deleteAccount: () => Promise<{ error: Error | null }>;
+  /** Refresh the session, returning the new session or null if invalid. */
+  refreshSession: () => Promise<Session | null>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -42,6 +44,10 @@ const storeRefreshToken = async (userId: string, refreshToken: string) => {
     console.error('Error storing refresh token:', err);
   }
 };
+
+/** Keep the same object for the same account, so returning to the tab doesn't reload every page's data. */
+const sameUser = (next: User | null) => (prev: User | null) =>
+  prev && next && prev.id === next.id && prev.updated_at === next.updated_at ? prev : next;
 
 const DEFAULT_SUB: SubscriptionState = {
   subscribed: false,
@@ -97,7 +103,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       });
     } catch (err) {
       console.error('Failed to check subscription:', err);
-      setSubscription({ ...DEFAULT_SUB, loading: false });
+      // Keep the plan we already know: a failed check must not lock a paying customer out.
+      setSubscription((prev) => ({ ...prev, loading: false }));
     }
   }, []);
 
@@ -133,7 +140,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         }
 
         setSession(newSession);
-        setUser(newSession?.user ?? null);
+        setUser(sameUser(newSession?.user ?? null));
         if (newSession?.provider_token) {
           setProviderToken(newSession.provider_token);
         }
@@ -155,7 +162,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
     supabase.auth.getSession().then(({ data: { session } }) => {
       setSession(session);
-      setUser(session?.user ?? null);
+      setUser(sameUser(session?.user ?? null));
       setLoading(false);
       if (session?.user) {
         checkSubscription();

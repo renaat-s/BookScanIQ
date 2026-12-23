@@ -45,6 +45,19 @@ if (req.method === "OPTIONS") {
 
     const origin = req.headers.get("origin") || "http://localhost:3000";
 
+    // Someone who already pays changes plan in the billing portal. A new checkout would bill them twice.
+    if (customerId) {
+      const active = await stripe.subscriptions.list({ customer: customerId, status: "active", limit: 1 });
+      if (active.data.length > 0) {
+        const portal = await stripe.billingPortal.sessions.create({ customer: customerId, return_url: `${origin}/pricing` });
+        logStep("Already subscribed, sent to billing portal");
+        return new Response(JSON.stringify({ url: portal.url }), {
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+          status: 200,
+        });
+      }
+    }
+
     const session = await stripe.checkout.sessions.create({
       customer: customerId,
       customer_email: customerId ? undefined : user.email,

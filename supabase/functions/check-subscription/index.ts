@@ -80,12 +80,14 @@ if (req.method === "OPTIONS") {
 
     const hasActiveSub = subscriptions.data.length > 0;
     let productId = null;
-    let subscriptionEnd = null;
+    let subscriptionEnd: string | null = null;
     let tier = null;
 
     if (hasActiveSub) {
       const sub = subscriptions.data[0];
-      subscriptionEnd = new Date(sub.current_period_end * 1000).toISOString();
+      // Stripe moved the period end from the subscription to its items (API 2025-03-31 and later).
+      const periodEnd = sub.items.data[0]?.current_period_end;
+      subscriptionEnd = periodEnd ? new Date(periodEnd * 1000).toISOString() : null;
       productId = sub.items.data[0].price.product;
 
       // Map product to tier

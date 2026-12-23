@@ -51,7 +51,7 @@ const monthStart = () => {
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString();
 };
 
-/** Resolve the paid tier for an email via Stripe (developers = enterprise). */
+/** Resolve the paid tier for an email via Stripe (developers = enterprise). Throws when Stripe can't be reached. */
 export async function resolveTier(email: string | null | undefined): Promise<string | null> {
   if (!email) return null;
   if (DEVELOPER_EMAILS.includes(email.toLowerCase())) return "enterprise";
@@ -59,24 +59,19 @@ export async function resolveTier(email: string | null | undefined): Promise<str
   const stripeKey = Deno.env.get("STRIPE_SECRET_KEY");
   if (!stripeKey) return null;
 
-  try {
-    const stripe = new Stripe(stripeKey, { apiVersion: "2025-08-27.basil" });
-    const customers = await stripe.customers.list({ email, limit: 1 });
-    if (customers.data.length === 0) return null;
+  const stripe = new Stripe(stripeKey, { apiVersion: "2025-08-27.basil" });
+  const customers = await stripe.customers.list({ email, limit: 1 });
+  if (customers.data.length === 0) return null;
 
-    const subs = await stripe.subscriptions.list({
-      customer: customers.data[0].id,
-      status: "active",
-      limit: 1,
-    });
-    if (subs.data.length === 0) return null;
+  const subs = await stripe.subscriptions.list({
+    customer: customers.data[0].id,
+    status: "active",
+    limit: 1,
+  });
+  if (subs.data.length === 0) return null;
 
-    const productId = subs.data[0].items.data[0].price.product as string;
-    return PRODUCT_TIERS[productId] ?? null;
-  } catch (err) {
-    console.error("resolveTier failed:", err instanceof Error ? err.message : err);
-    return null;
-  }
+  const productId = subs.data[0].items.data[0].price.product as string;
+  return PRODUCT_TIERS[productId] ?? null;
 }
 
 /** Documents already processed for this user in the current calendar month. */
@@ -93,14 +88,24 @@ export async function getUsedThisMonth(
   return count ?? 0;
 }
 
-/** Full allowance snapshot for a user. */
+/** Full allowance snapshot for a user. `supabase` must be a service-role client. */
 export async function getScanAllowance(
   // deno-lint-ignore no-explicit-any
   supabase: any,
   userId: string,
-  email: string | null | undefined,
 ): Promise<ScanAllowance> {
-  const tier = await resolveTier(email);
+  let tier: string | null;
+  try {
+    // The sign-in email, not profiles.email: users can edit their own profile row.
+    const { data, error } = await supabase.auth.admin.getUserById(userId);
+    if (error) throw error;
+    tier = await resolveTier(data.user?.email);
+  } catch (err) {
+    // A lookup outage must not lock a paying customer out, so this one scan goes through.
+    console.error("Plan lookup failed, allowing the scan:", err instanceof Error ? err.message : err);
+    const used = await getUsedThisMonth(supabase, userId);
+    return { tier: null, cap: null, used, remaining: null, atCap: false, lastOne: false };
+  }
   // null means unlimited and must stay null; only an unknown or missing plan gets 0.
   const cap = tier && tier in TIER_CAPS ? TIER_CAPS[tier] : 0;
   const used = await getUsedThisMonth(supabase, userId);

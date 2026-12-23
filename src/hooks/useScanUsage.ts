@@ -53,7 +53,8 @@ export function useScanUsage(): ScanUsage {
   }, [refresh]);
 
   const percent = cap ? Math.min(100, Math.round((used / cap) * 100)) : 0;
-  const atCap = cap !== null && used >= cap;
+  // Until the plan is known the cap reads as 0, which is not a reached limit.
+  const atCap = !subscription.loading && cap !== null && used >= cap;
   const nearCap = cap !== null && used / cap >= 0.8;
 
   return { used, cap, percent, nearCap, atCap, loading, refresh };

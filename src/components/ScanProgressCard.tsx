@@ -76,7 +76,7 @@ export const ScanProgressCard = ({ jobId, onComplete, onBack }: ScanProgressCard
       } : null);
 
       // Also update the backend so the state is persisted
-      await supabase.functions.invoke('update-scan-progress', {
+      supabase.functions.invoke('update-scan-progress', {
         body: {
           jobId,
           status: 'failed',

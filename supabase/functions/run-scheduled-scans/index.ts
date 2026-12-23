@@ -107,17 +107,12 @@ Deno.serve(async (req) => {
       .eq("id", s.id);
 
     try {
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("email")
-        .eq("user_id", s.user_id)
-        .maybeSingle();
-
-      const email = profile?.email;
+      const { data: account } = await supabase.auth.admin.getUserById(s.user_id);
+      const email = account?.user?.email;
       if (!email) throw new Error("No email on file for this user");
 
       // ---- Feature A guardrail: scan-and-deduct against the monthly allowance ----
-      const allowance = await getScanAllowance(supabase, s.user_id, email);
+      const allowance = await getScanAllowance(supabase, s.user_id);
 
       if (allowance.remaining !== null && allowance.remaining <= 0) {
         const message =

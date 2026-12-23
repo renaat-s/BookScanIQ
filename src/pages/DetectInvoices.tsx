@@ -141,7 +141,7 @@ const DetectInvoices = () => {
     const scanFromDateStr = formatDDMMYYYY(fromDate);
 
     setStep('connecting');
-
+    let startedJobId: string | null = null;
 
     try {
       const { data: jobData, error: jobError } = await supabase
@@ -158,6 +158,7 @@ const DetectInvoices = () => {
       if (jobError) throw jobError;
 
       const jobId = jobData.id;
+      startedJobId = jobId;
       setCurrentJobId(jobId);
       setBacklogDuration(duration || null);
 
@@ -213,6 +214,7 @@ const DetectInvoices = () => {
             clearTimeout(w.__invoiceIqDoneTimer);
           }
           console.error('Connection error:', err);
+          markJobFailed(jobId);
           setStep('failed');
           toast({
             title: 'Connection Failed',
@@ -247,6 +249,7 @@ const DetectInvoices = () => {
       }
     } catch (error) {
       console.error('Connection error:', error);
+      markJobFailed(startedJobId);
       setStep('failed');
       toast({
         title: 'Connection Failed',
@@ -254,6 +257,16 @@ const DetectInvoices = () => {
         variant: 'destructive',
       });
     }
+  };
+
+  /** A scan that never started must not show as running. If it did start, the workflow marks it completed later. */
+  const markJobFailed = async (jobId: string | null) => {
+    if (!jobId) return;
+    await supabase
+      .from('scan_jobs')
+      .update({ status: 'failed', error_message: 'The scan could not be started. Please try again.', completed_at: new Date().toISOString() })
+      .eq('id', jobId)
+      .eq('status', 'pending');
   };
 
   const handleScanComplete = () => {
@@ -699,9 +712,7 @@ const DetectInvoices = () => {
                 ) : (
                   <Button 
                     onClick={() => {
-                      if (selectedScanType === 'backfill' && backlogDuration) {
-                        handleStartScan('backfill', backlogDuration);
-                      } else if (selectedScanType === 'forward') {
+                      if (selectedScanType === 'forward') {
                         handleStartScan('forward');
                       } else {
                         setStep('select-scan');

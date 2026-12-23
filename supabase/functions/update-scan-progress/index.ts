@@ -135,17 +135,7 @@ Deno.serve(async (req) => {
     let allowanceSnapshot: Record<string, unknown> | null = null;
 
     if (invoices && invoices.length > 0 && jobData) {
-      const { data: profile } = await supabaseClient
-        .from('profiles')
-        .select('email')
-        .eq('user_id', jobData.user_id)
-        .maybeSingle();
-
-      const allowance = await getScanAllowance(
-        supabaseClient,
-        jobData.user_id,
-        profile?.email ?? jobData.email,
-      );
+      const allowance = await getScanAllowance(supabaseClient, jobData.user_id);
       allowanceSnapshot = {
         tier: allowance.tier,
         cap: allowance.cap,

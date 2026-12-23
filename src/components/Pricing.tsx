@@ -8,6 +8,11 @@ import { supabase } from "@/integrations/supabase/client";
 import { PLANS } from "@/lib/stripe-plans";
 import { toast } from "sonner";
 
+/** Opens Stripe in a new tab, or in this one where the browser blocks new tabs (Safari, most phones). */
+const openStripe = (url: string) => {
+  if (!window.open(url, "_blank")) window.location.assign(url);
+};
+
 const Pricing = () => {
   const [isAnnual, setIsAnnual] = useState(false);
   const [loadingPlan, setLoadingPlan] = useState<string | null>(null);
@@ -36,7 +41,7 @@ const Pricing = () => {
       });
       if (error) throw error;
       if (data?.url) {
-        window.open(data.url, "_blank");
+        openStripe(data.url);
       }
     } catch (err: unknown) {
       console.error("Checkout error:", err);
@@ -51,7 +56,7 @@ const Pricing = () => {
       const { data, error } = await supabase.functions.invoke("customer-portal");
       if (error) throw error;
       if (data?.url) {
-        window.open(data.url, "_blank");
+        openStripe(data.url);
       }
     } catch (err: unknown) {
       console.error("Portal error:", err);
