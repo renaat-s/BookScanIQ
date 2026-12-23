@@ -215,9 +215,8 @@ Deno.serve(async (req) => {
         })
         .eq("id", s.id);
 
-      await supabase.from("scan_jobs").update(
-        res ? { status: "completed", completed_at: new Date().toISOString() } : { status: "running" },
-      ).eq("id", job.id).eq("status", "pending");
+      // The workflow marks the job completed itself once everything is filed.
+      await supabase.from("scan_jobs").update({ status: "running" }).eq("id", job.id).eq("status", "pending");
 
       triggered++;
 

@@ -603,7 +603,7 @@ const DetectInvoices = () => {
 
                 <p className="text-sm text-muted-foreground">
                   {step === 'results'
-                    ? 'You can leave this page. New documents appear on your dashboard as they are filed.'
+                    ? 'You can leave this page. Your dashboard tells you when the scan has finished.'
                     : "Please don't close this page while processing is in progress."}
                 </p>
 

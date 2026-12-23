@@ -149,10 +149,39 @@ Deno.serve(async (req) => {
         remaining: allowance.remaining,
       };
 
-      const capacity = allowance.remaining === null ? invoices.length : allowance.remaining;
-      const accepted = invoices.slice(0, Math.max(0, capacity));
+      // Scans send every document they find; keep only those not recorded yet, so a rescan costs no allowance.
+      const known = new Set<string>();
+      const keysOf = (file?: string | null, number?: string | null, vendor?: string | null, total?: string | null, type?: string | null) => {
+        const n = String(number ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
+        return [
+          ...(file ? [`file:${file}`] : []),
+          ...(n.length > 2 && /\d/.test(n) ? [`doc:${[n, vendor, total, type].join('|').toLowerCase()}`] : []),
+        ];
+      };
+      for (let from = 0; ; from += 1000) {
+        const { data: page, error: knownError } = await supabaseClient
+          .from('invoices')
+          .select('file_id, invoice_number, invoice_vendor, invoice_total, invoice_type')
+          .eq('user_id', jobData.user_id)
+          .order('id')
+          .range(from, from + 999);
+        if (knownError) throw knownError;
+        for (const r of page ?? []) {
+          keysOf(r.file_id, r.invoice_number, r.invoice_vendor, r.invoice_total, r.invoice_type).forEach((k) => known.add(k));
+        }
+        if ((page ?? []).length < 1000) break;
+      }
+      const fresh = invoices.filter((inv) => {
+        const keys = keysOf(inv.fileId, inv['Invoice Number'], inv['Invoice Vendor'], inv['Invoice Total'], inv['Invoice Type']);
+        const isNew = !keys.some((k) => known.has(k));
+        keys.forEach((k) => known.add(k));
+        return isNew;
+      });
+
+      const capacity = allowance.remaining === null ? fresh.length : allowance.remaining;
+      const accepted = fresh.slice(0, Math.max(0, capacity));
       acceptedCount = accepted.length;
-      blockedCount = invoices.length - acceptedCount;
+      blockedCount = fresh.length - acceptedCount;
       limitReached = allowance.remaining !== null && blockedCount > 0;
 
       const invoiceRows = accepted.map((inv) => ({

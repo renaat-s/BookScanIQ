@@ -221,14 +221,18 @@ Deno.serve(async (req) => {
 
       const { error: updateError } = await supabaseAdmin
         .from('scan_jobs')
-        .update({
-          status: 'completed',
-          total_emails: emailsProcessed,
-          processed_emails: emailsProcessed,
-          invoices_found: invoicesFound,
-          completed_at: new Date().toISOString(),
-        })
-        .eq('id', jobId);
+        .update(scanType === 'backfill'
+          // The workflow answers once the inbox is read; it marks the job completed itself after filing.
+          ? { status: 'running', total_emails: emailsProcessed, processed_emails: emailsProcessed }
+          : {
+            status: 'completed',
+            total_emails: emailsProcessed,
+            processed_emails: emailsProcessed,
+            invoices_found: invoicesFound,
+            completed_at: new Date().toISOString(),
+          })
+        .eq('id', jobId)
+        .eq('status', 'pending');
 
       if (updateError) {
         console.error('Failed to update scan_jobs with n8n results:', updateError.message);

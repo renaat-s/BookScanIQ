@@ -26,6 +26,7 @@ import WorkspacesTab from "@/components/WorkspacesTab";
 import AuditLogTab from "@/components/AuditLogTab";
 // Charts (recharts) are heavy, so the Analytics tab loads on demand.
 const AnalyticsTab = lazy(() => import("@/components/analytics/AnalyticsTab"));
+import ScanStatus from "@/components/ScanStatus";
 import SavingsWidget from "@/components/SavingsWidget";
 import TipsCard from "@/components/TipsCard";
 import { useDirectoryGuard } from "@/hooks/useDirectoryGuard";
@@ -449,6 +450,7 @@ const Dashboard = () => {
         </header>
 
         <div className="container mx-auto max-w-6xl px-4 sm:px-6 py-6 sm:py-8 space-y-6 sm:space-y-8">
+          {user && <ScanStatus userId={user.id} onFinished={handleRefresh} />}
           <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border shadow-card lg:grid-cols-4">
             <Stat
               label="Documents"
