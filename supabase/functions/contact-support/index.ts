@@ -30,16 +30,20 @@ Deno.serve(async (req) => {
       return json({ error: "Email is not configured" }, 500);
     }
 
-    // Same per-address limit table the waitlist uses (cleared daily by pg_cron).
+    // At most MAX_PER_HOUR messages per address; entries older than a day are cleared as we go.
     const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
-    const ip = `support:${(req.headers.get("x-forwarded-for") ?? "unknown").split(",")[0].trim()}`;
-    const { count } = await admin
-      .from("waitlist_rate_limits")
+    const ago = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString();
+    const ip = (req.headers.get("x-forwarded-for") ?? "unknown").split(",")[0].trim();
+    await admin.from("support_rate_limits").delete().lt("submitted_at", ago(24));
+    const { count, error: limitError } = await admin
+      .from("support_rate_limits")
       .select("id", { count: "exact", head: true })
       .eq("ip_address", ip)
-      .gte("submitted_at", new Date(Date.now() - 3_600_000).toISOString());
+      .gte("submitted_at", ago(1));
+    if (limitError) throw limitError;
     if ((count ?? 0) >= MAX_PER_HOUR) return json({ error: "Too many messages. Please try again later." }, 429);
-    await admin.from("waitlist_rate_limits").insert({ ip_address: ip });
+    const { error: insertError } = await admin.from("support_rate_limits").insert({ ip_address: ip });
+    if (insertError) throw insertError;
 
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
