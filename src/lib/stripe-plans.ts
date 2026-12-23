@@ -106,8 +106,6 @@ export const PLANS: PlanConfig[] = [
       "Unlimited scans",
       "Xero + QuickBooks integrations",
       "Advanced analytics",
-      "SSO & advanced security",
-      "SLA guarantee",
     ],
     popular: false,
   },
