@@ -43,7 +43,7 @@ const set = (o) => fetch(base + "/set", { method: "POST", body: JSON.stringify(o
       grant usage on schema auth, public to anon, authenticated, service_role; create publication supabase_realtime;`);
     const dir = path.join(repo, "supabase/migrations"), skipped = [];
     for (const f of fs.readdirSync(dir).sort()) {
-      try { await sql(fs.readFileSync(path.join(dir, f), "utf8")); } catch (e) { skipped.push(f + ": " + e.message); }
+      try { await sql(fs.readFileSync(path.join(dir, f), "utf8").replace(/CREATE EXTENSION IF NOT EXISTS pg_(cron|net)[^;]*;/gi, "")); } catch (e) { skipped.push(f + ": " + e.message); }
     }
     ok("new migration applies on top of the existing ones", !skipped.some((s) => s.startsWith("20261224")), skipped);
     await sql(`insert into auth.users (id, email) values ($1,'a@test'), ($2,'b@test')`, [USER, OTHER]);

@@ -2,6 +2,16 @@ import Stripe from "https://esm.sh/stripe@18.5.0";
 import { createClient } from "npm:@supabase/supabase-js@2.57.2";
 
 import { corsHeadersFor } from "../_shared/cors.ts";
+import { publicMessage, UserError } from "../_shared/errors.ts";
+
+/** The only prices on sale. Same list as src/lib/stripe-plans.ts. */
+const PLAN_PRICES = [
+  "price_1TGgNeARQphcY8qGeaSa0BSw", "price_1TGgO2ARQphcY8qGpDr2AfPD",
+  "price_1Tx6IiARQphcY8qGxe9drgPX",
+  "price_1TGgOQARQphcY8qGrQg9j5kh", "price_1TGgOhARQphcY8qGXBfBbxeq",
+  "price_1TGgPCARQphcY8qGIIaJnZRJ", "price_1TGgPVARQphcY8qGGjJpleZF",
+];
+
 const logStep = (step: string, details?: any) => {
   const d = details ? ` - ${JSON.stringify(details)}` : "";
   console.log(`[CREATE-CHECKOUT] ${step}${d}`);
@@ -30,7 +40,9 @@ if (req.method === "OPTIONS") {
     logStep("User authenticated", { email: user.email });
 
     const { priceId } = await req.json();
-    if (!priceId) throw new Error("priceId is required");
+    if (!PLAN_PRICES.includes(priceId)) {
+      throw new UserError("That plan isn't available. Please pick one from the pricing page.");
+    }
     logStep("Price requested", { priceId });
 
     const stripe = new Stripe(Deno.env.get("STRIPE_SECRET_KEY") || "", {
@@ -47,8 +59,9 @@ if (req.method === "OPTIONS") {
 
     // Someone who already pays changes plan in the billing portal. A new checkout would bill them twice.
     if (customerId) {
-      const active = await stripe.subscriptions.list({ customer: customerId, status: "active", limit: 1 });
-      if (active.data.length > 0) {
+      // Trials and late payments count too: those subscriptions still bill.
+      const subs = await stripe.subscriptions.list({ customer: customerId, status: "all", limit: 100 });
+      if (subs.data.some((s) => ["active", "trialing", "past_due", "unpaid", "paused"].includes(s.status))) {
         const portal = await stripe.billingPortal.sessions.create({ customer: customerId, return_url: `${origin}/pricing` });
         logStep("Already subscribed, sent to billing portal");
         return new Response(JSON.stringify({ url: portal.url }), {
@@ -63,6 +76,11 @@ if (req.method === "OPTIONS") {
       customer_email: customerId ? undefined : user.email,
       line_items: [{ price: priceId, quantity: 1 }],
       mode: "subscription",
+      custom_text: {
+        submit: {
+          message: "Your plan renews automatically at this price until you cancel. Cancel any time in BookScanIQ under Settings.",
+        },
+      },
       success_url: `${origin}/detect-invoices?checkout=success`,
       cancel_url: `${origin}/pricing?checkout=canceled`,
     });
@@ -76,7 +94,7 @@ if (req.method === "OPTIONS") {
   } catch (error) {
     const msg = error instanceof Error ? error.message : String(error);
     logStep("ERROR", { message: msg });
-    return new Response(JSON.stringify({ error: msg }), {
+    return new Response(JSON.stringify({ error: publicMessage(error, "We couldn't start the checkout. Please try again.") }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
       status: 500,
     });

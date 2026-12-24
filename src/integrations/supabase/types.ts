@@ -353,6 +353,8 @@ export type Database = {
           minutes_per_doc: number
           n8n_webhook_connected: boolean | null
           review_queue_enabled: boolean
+          terms_accepted_at: string | null
+          terms_version: string | null
           updated_at: string
           user_id: string
         }
@@ -368,6 +370,8 @@ export type Database = {
           minutes_per_doc?: number
           n8n_webhook_connected?: boolean | null
           review_queue_enabled?: boolean
+          terms_accepted_at?: string | null
+          terms_version?: string | null
           updated_at?: string
           user_id: string
         }
@@ -383,6 +387,8 @@ export type Database = {
           minutes_per_doc?: number
           n8n_webhook_connected?: boolean | null
           review_queue_enabled?: boolean
+          terms_accepted_at?: string | null
+          terms_version?: string | null
           updated_at?: string
           user_id?: string
         }
@@ -496,12 +502,14 @@ export type Database = {
           default_currency: string
           email: string | null
           folder_mapping: Json | null
+          google_connected: boolean | null
           google_refresh_token: string | null
           id: string
           last_ledger_sync_at: string | null
           qb_environment: string
           qb_home_currency: string
           qb_realm_id: string | null
+          quickbooks_connected: boolean | null
           quickbooks_expense_account: string | null
           quickbooks_income_account: string | null
           quickbooks_refresh_token: string | null
@@ -510,6 +518,7 @@ export type Database = {
           updated_at: string
           user_id: string
           user_spreadsheet_id: string | null
+          xero_connected: boolean | null
           xero_expense_account: string | null
           xero_income_account: string | null
           xero_organization_id: string | null
@@ -606,7 +615,9 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      accept_terms: { Args: { version: string }; Returns: undefined }
+      disconnect_provider: { Args: { provider: string }; Returns: undefined }
+      save_google_connection: { Args: { token: string }; Returns: undefined }
     }
     Enums: {
       [_ in never]: never

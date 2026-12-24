@@ -9,6 +9,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 import { corsHeadersFor } from "../_shared/cors.ts";
+import { publicMessage } from "../_shared/errors.ts";
 interface QbAccount {
   Id: string;
   Name: string;
@@ -69,7 +70,7 @@ Deno.serve(async (req: Request) => {
 
     // 1) Obtain a fresh access token via n8n (Gate 1 / Q45 path a: n8n is the
     // SOLE renewer; this function never refreshes or persists tokens itself).
-    // Failure keeps the original 400 { error, detail } shape.
+    // Failure answers 400 { error }; the cause is only logged.
     const renewUrl = (Deno.env.get("N8N_BACKFILL_WEBHOOK_URL") ?? "")
       .replace(/\/start-backfill\/?$/, "/renew-accounting-token");
     const renewSecret = Deno.env.get("N8N_WEBHOOK_SECRET");
@@ -78,7 +79,6 @@ Deno.serve(async (req: Request) => {
       return json(
         {
           error: "Failed to refresh QuickBooks access token",
-          detail: { reason: "renew webhook not configured" },
         },
         400,
       );
@@ -102,7 +102,7 @@ Deno.serve(async (req: Request) => {
       if (!renewRes.ok || !renewJson?.qb_access_token) {
         console.error("QB renew webhook failed:", renewRes.status, renewJson);
         return json(
-          { error: "Failed to refresh QuickBooks access token", detail: renewJson },
+          { error: "Failed to refresh QuickBooks access token" },
           400,
         );
       }
@@ -112,7 +112,6 @@ Deno.serve(async (req: Request) => {
       return json(
         {
           error: "Failed to refresh QuickBooks access token",
-          detail: { message: (err as Error).message },
         },
         400,
       );
@@ -121,7 +120,6 @@ Deno.serve(async (req: Request) => {
       return json(
         {
           error: "Failed to refresh QuickBooks access token",
-          detail: { reason: "no access token returned" },
         },
         400,
       );
@@ -147,7 +145,7 @@ Deno.serve(async (req: Request) => {
     if (!apiRes.ok) {
       console.error("QB accounts query failed:", apiJson);
       return json(
-        { error: "Failed to load Chart of Accounts", detail: apiJson },
+        { error: "Failed to load Chart of Accounts" },
         apiRes.status,
       );
     }
@@ -167,6 +165,6 @@ Deno.serve(async (req: Request) => {
     return json({ accounts });
   } catch (err) {
     console.error("quickbooks-list-accounts error:", err);
-    return json({ error: (err as Error).message }, 500);
+    return json({ error: publicMessage(err) }, 500);
   }
 });

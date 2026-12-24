@@ -6,54 +6,48 @@ import { Helmet } from "react-helmet-async";
 const sections = [
   {
     title: "Encryption",
-    intro:
-      "All data is encrypted both in transit and at rest using industry-standard AES-256 encryption. Your invoice data, bank statements, and financial information are secured with the same level of encryption used by major financial institutions.",
+    intro: "Your browser's connection to BookScanIQ is encrypted, and so is our database.",
     points: [
-      "TLS 1.3 encryption for all data in transit",
-      "AES-256 encryption for data at rest",
-      "Encrypted database backups",
-      "Secure API key management with n8n encryption",
+      "Encrypted connections (TLS) to Google, Xero, QuickBooks, OpenAI and Stripe",
+      "AES-256 encryption at rest for our database",
+      "Card payments are taken by Stripe, so we never receive your full card number",
     ],
   },
   {
-    title: "GDPR Compliance",
-    intro: "BookScanIQ is fully GDPR compliant. We respect your privacy and give you complete control over your data.",
+    title: "Access",
+    intro: "Each account can only read its own records, and this is enforced in the database itself.",
     points: [
-      "Right to access your data at any time",
-      "Right to deletion, we permanently delete your data upon request",
-      "Data portability, export all your data in standard formats",
-      "Transparent data processing practices",
-      "Data Processing Agreements available for enterprise customers",
+      "You sign in with Google, so we never hold a password for you",
+      "Two-step verification on your Google account protects BookScanIQ too",
+      "Connection keys for Google, Xero and QuickBooks are never sent to your browser",
     ],
   },
   {
-    title: "Data Privacy",
-    intro: "Your invoice data belongs to you, and only you.",
+    title: "Your data rights",
+    intro: "We handle personal data under UK and EU data protection law, and you stay in control of it.",
     points: [
-      "No data selling: We will never sell or share your invoice data with third parties",
-      "No advertising: Your data is not used for targeted advertising",
-      "Minimal data collection: We only collect what's necessary to provide the service",
-      "Anonymized analytics: Usage statistics are fully anonymized",
+      "Ask for a copy of your data, or have it corrected",
+      "Delete your account and data yourself, in Settings",
+      "Your documents stay in your own Google Drive, and your ledger in your own Google Sheet",
+      "We never sell your data or use it for advertising",
     ],
   },
   {
-    title: "Infrastructure & Hosting",
-    intro: "Your data is hosted on secure, GDPR-compliant servers located in the EU and UK.",
+    title: "Hosting and providers",
+    intro: "Our database is in Ireland and our document-processing server is in London.",
     points: [
-      "Self-hosted Docker infrastructure: Complete control over data location",
-      "EU/UK data centers: All data stored within GDPR jurisdiction",
-      "Regular security audits: Infrastructure is regularly tested and updated",
-      "Automated backups: Daily encrypted backups with 30-day retention",
+      "Document text is read by OpenAI, which may process it in the United States",
+      "Our AI assistants use Google Gemini",
+      "The Privacy Policy lists every provider and what each one receives",
     ],
   },
   {
-    title: "Data Retention",
-    intro: "We only keep your data as long as you need it.",
+    title: "Keeping and deleting data",
+    intro: "We keep your data until you delete your account. Cancelling a subscription does not delete it.",
     points: [
-      "Active data retained while your subscription is active",
-      "30-day grace period after cancellation (in case you change your mind)",
-      "Permanent deletion after 30 days of cancellation",
-      "Immediate deletion available upon request",
+      "Deleting your account removes your records from our live database straight away",
+      "Backup copies are deleted within 90 days",
+      "Deleting your account also cancels your subscription",
     ],
   },
 ];
@@ -63,7 +57,7 @@ const Compliance = () => {
     <div className="min-h-screen bg-background">
       <Helmet>
         <title>Security & Compliance - BookScanIQ Data Protection</title>
-        <meta name="description" content="BookScanIQ security measures: AES-256 encryption, GDPR compliance, EU/UK data hosting, and enterprise-grade data protection for your financial information." />
+        <meta name="description" content="How BookScanIQ protects your financial documents: encryption, access, hosting, AI providers and deletion." />
         <meta name="keywords" content="invoice security, GDPR compliance, data encryption, financial data protection, secure invoice processing" />
         <link rel="canonical" href="https://bookscaniq.com/compliance" />
       </Helmet>
@@ -89,7 +83,7 @@ const Compliance = () => {
           <div className="mt-12 max-w-[42em] lg:ml-[25rem]">
             <h2 className="text-xl">Questions about our security?</h2>
             <p className="mt-2 text-muted-foreground">
-              We're happy to provide additional security documentation or answer specific questions about our compliance measures.
+              Ask us anything about how your data is handled.
             </p>
             <a
               href="mailto:info@bookscaniq.com"

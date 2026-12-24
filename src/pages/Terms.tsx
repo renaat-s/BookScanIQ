@@ -2,6 +2,7 @@ import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import { Helmet } from "react-helmet-async";
 import PageHeader from "@/components/PageHeader";
+import { COMPANY, companyDetails, TERMS_DATE } from "@/lib/company";
 
 const Terms = () => {
   return (
@@ -15,7 +16,7 @@ const Terms = () => {
       <Header />
       <main>
         <PageHeader title="Terms of Service">
-          <p>Last updated: January 2025</p>
+          <p>Last updated: {TERMS_DATE}</p>
         </PageHeader>
         <div className="container mx-auto max-w-6xl px-4 pb-20 sm:px-6 lg:pb-28">
               <article className="legal border-t pt-2">
@@ -23,10 +24,13 @@ const Terms = () => {
                 <p>
                   By accessing or using BookScanIQ ("Service"), you agree to be bound by these Terms of Service ("Terms"). If you do not agree to these Terms, please do not use the Service.
                 </p>
+                <p>
+                  {COMPANY.statement} {companyDetails && `${companyDetails}. `}These Terms are an agreement between you and {COMPANY.legalName}
+                </p>
 
                 <h2>2. Service Description</h2>
                 <p>
-                  BookScanIQ is an automated invoice processing service that uses AI to extract and structure data from invoices, and automate payment tracking and reminders.
+                  BookScanIQ is an automated invoice processing service that uses AI to find invoices and receipts, read their details, file them in your Google Drive and Sheets, and send entries to Xero or QuickBooks if you connect them.
                 </p>
 
                 <h2>3. User Accounts</h2>
@@ -49,24 +53,24 @@ const Terms = () => {
                 <h3>4.1 Pricing and Billing</h3>
                 <ul>
                   <li>Subscription fees are billed monthly or annually as selected</li>
-                  <li>All fees are in GBP/USD/EUR (depending on your region)</li>
-                  <li>Prices may change with 30 days' notice</li>
-                  <li>You authorize automatic recurring charges to your payment method</li>
+                  <li>All fees are in US dollars. Any tax due is shown before you pay</li>
+                  <li>We will give you at least 30 days' notice of a price change, and you can cancel before it applies</li>
+                  <li><strong>Your plan renews automatically</strong> each month or year, at the price shown when you subscribed, and we charge your payment method until you cancel</li>
                 </ul>
 
                 <h3>4.2 Refunds</h3>
                 <ul>
-                  <li>Refunds are issued at our discretion</li>
-                  <li>Unused subscription time is not refundable</li>
-                  <li>Service issues may qualify for partial refunds</li>
+                  <li>If you are a consumer, you may have a legal right to cancel within 14 days of subscribing and get a refund, less the value of what you have used</li>
+                  <li>Otherwise, unused subscription time is not refundable</li>
+                  <li>Nothing here limits a refund the law gives you</li>
                 </ul>
 
-                <h3>4.4 Cancellation</h3>
+                <h3>4.3 Cancellation</h3>
                 <ul>
-                  <li>You may cancel your subscription at any time</li>
-                  <li>Cancellation takes effect at the end of the current billing period</li>
-                  <li>No refunds for partial billing periods</li>
-                  <li>Data retained for 30 days after cancellation, then permanently deleted</li>
+                  <li>You may cancel at any time in Settings, under "Manage or cancel subscription"</li>
+                  <li>You keep access until the end of the period you have paid for, and you are not charged again</li>
+                  <li>Cancelling does not delete your data. Delete your account in Settings to remove it</li>
+                  <li>Deleting your account cancels your subscription straight away</li>
                 </ul>
 
                 <h2>5. Acceptable Use</h2>
@@ -106,7 +110,7 @@ const Terms = () => {
                 <h2>7. Service Limitations and Disclaimer</h2>
                 <h3>7.1 AI Accuracy Disclaimer</h3>
                 <p>
-                  <strong>IMPORTANT:</strong> While our AI strives for high accuracy, automated invoice processing may occasionally produce errors.
+                  <strong>IMPORTANT:</strong> While our AI strives for high accuracy, automated invoice processing may occasionally produce errors. This includes replies from our AI assistants, including AgentAssist, which cannot change these Terms, our prices or our policies.
                 </p>
                 <ul>
                   <li><strong>No Guarantee of Accuracy:</strong> We do not guarantee 100% accurate data extraction or categorization</li>
@@ -116,21 +120,21 @@ const Terms = () => {
 
                 <h3>7.2 Service Availability</h3>
                 <ul>
-                  <li>We strive for 99.9% uptime but cannot guarantee uninterrupted service</li>
+                  <li>We work to keep the Service available but cannot guarantee uninterrupted service</li>
                   <li>Scheduled maintenance will be announced in advance when possible</li>
                   <li>We are not liable for losses due to service downtime</li>
                 </ul>
 
                 <h3>7.3 Data Loss</h3>
                 <ul>
-                  <li>We maintain regular backups but are not responsible for data loss</li>
+                  <li>We keep backups for recovering from faults, but cannot promise that every record can be restored</li>
                   <li>You should maintain your own backups of critical data</li>
                   <li>We recommend exporting important data regularly</li>
                 </ul>
 
                 <h2>8. Limitation of Liability</h2>
                 <p>
-                  <strong>TO THE MAXIMUM EXTENT PERMITTED BY LAW:</strong>
+                  Nothing in these Terms limits liability that cannot be limited by law, including for death or personal injury caused by negligence, for fraud, or your rights as a consumer. <strong>Beyond that, to the maximum extent permitted by law:</strong>
                 </p>
                 <ul>
                   <li>We are not liable for any indirect, incidental, or consequential damages</li>
@@ -153,8 +157,8 @@ const Terms = () => {
                 <h2>10. Termination</h2>
                 <h3>10.1 By You</h3>
                 <ul>
-                  <li>You may cancel your account at any time through account settings</li>
-                  <li>Data will be retained for 30 days after cancellation</li>
+                  <li>You may delete your account at any time in Settings</li>
+                  <li>Your data is then handled as our <a href="/privacy">Privacy Policy</a> describes</li>
                 </ul>
 
                 <h3>10.2 By Us</h3>
@@ -187,13 +191,12 @@ const Terms = () => {
 
                 <h2>13. Governing Law</h2>
                 <p>
-                  These Terms are governed by the laws of England and Wales. Disputes will be resolved in the courts of England and Wales.
+                  These Terms are governed by the laws of England and Wales. Disputes will be resolved in the courts of England and Wales. If you are a consumer living elsewhere, you keep the protection of your local law and may use your local courts.
                 </p>
 
                 <h2>14. Dispute Resolution</h2>
                 <ul>
                   <li>Before legal action, we encourage informal resolution by contacting support</li>
-                  <li>For EU customers: You have the right to use EU Online Dispute Resolution platforms</li>
                 </ul>
 
                 <h2>15. Severability</h2>

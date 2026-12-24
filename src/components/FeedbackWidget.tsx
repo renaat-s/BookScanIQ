@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useLocation } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -102,6 +102,10 @@ const FeedbackWidget = () => {
               {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
               {submitting ? "Sending…" : "Send Message"}
             </Button>
+            <p className="text-sm">
+              We receive your email address, this page's address and your message, and use them only to reply and improve
+              BookScanIQ. See our <Link to="/privacy" className="text-primary underline">Privacy Policy</Link>.
+            </p>
           </div>
         </SheetContent>
       </Sheet>

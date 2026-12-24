@@ -2,6 +2,7 @@ import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import { Helmet } from "react-helmet-async";
 import PageHeader from "@/components/PageHeader";
+import { COMPANY, companyDetails, TERMS_DATE } from "@/lib/company";
 
 const EULA = () => {
   return (
@@ -18,14 +19,14 @@ const EULA = () => {
       <Header />
       <main>
         <PageHeader title="End User License Agreement">
-          <p>Last updated: April 2026</p>
+          <p>Last updated: {TERMS_DATE}</p>
         </PageHeader>
         <div className="container mx-auto max-w-6xl px-4 pb-20 sm:px-6 lg:pb-28">
               <article className="legal border-t pt-2">
                 <h2>1. Acceptance of Agreement</h2>
                 <p>
                   This End User License Agreement ("EULA" or "Agreement") is a legal contract between you ("User", "you")
-                  and BookScanIQ, developed by NANOCLONE Systems ("BookScanIQ", "we", "us"), governing your use of the
+                  and {COMPANY.legalName}, whose subsidiary Nanoclone Systems develops BookScanIQ ("BookScanIQ", "we", "us"), governing your use of the
                   BookScanIQ software, web application, edge functions, and related services (collectively, the
                   "Software"). By accessing, installing, or using the Software, you agree to be bound by this EULA. If you
                   do not agree, do not use the Software.
@@ -96,7 +97,8 @@ const EULA = () => {
                 <p>
                   You retain ownership of all data you upload or sync through the Software ("User Data"). You grant
                   BookScanIQ a limited license to process User Data solely to provide the Service. We do not sell your
-                  data, train public AI models on your data, or share it with advertisers.
+                  data, train AI models on your data, or share it with advertisers. Our <a href="/privacy">Privacy Policy</a> lists the
+                  AI and other providers that process it for us.
                 </p>
 
                 <h2>7. AI Output Disclaimer</h2>
@@ -151,8 +153,8 @@ const EULA = () => {
 
                 <h2>14. Governing Law</h2>
                 <p>
-                  This EULA shall be governed by and construed in accordance with the laws of the jurisdiction in which
-                  NANOCLONE Systems is registered, without regard to its conflict of law principles.
+                  This EULA is governed by the laws of England and Wales. If you are a consumer living elsewhere, you keep the protection of
+                  your local law.
                 </p>
 
                 <h2>15. Contact</h2>

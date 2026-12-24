@@ -5,7 +5,10 @@ const q = (c) => `"${c}"`;
 class Query {
   constructor(table) { Object.assign(this, { table, op: "select", where: [], args: [], cols: "*", tail: "", orders: [] }); }
   arg(v) { this.args.push(v); return "$" + this.args.length; }
-  select(cols = "*") { this.cols = cols; this.returning = true; return this; }
+  select(cols = "*", o = {}) { this.cols = cols; this.returning = true; this.count = o.count; return this; }
+  delete() { this.op = "delete"; return this; }
+  gte(c, v) { return this.cmp(c, ">=", v); }
+  lt(c, v) { return this.cmp(c, "<", v); }
   insert(v) { this.op = "insert"; this.values = [].concat(v); return this; }
   upsert(v, o) { this.op = "insert"; this.values = [].concat(v); this.conflict = o.onConflict; return this; }
   update(v) { this.op = "update"; this.values = v; return this; }
@@ -38,6 +41,7 @@ class Query {
     const filter = () => (this.where.length ? " where " + this.where.join(" and ") : "");
     let sql;
     if (this.op === "select") sql = `select ${this.cols} from ${t}${filter()}${this.orders.length ? " order by " + this.orders.join(",") : ""}${this.tail}`;
+    if (this.op === "delete") sql = `delete from ${t}${filter()}`;
     if (this.op === "update") { const set = Object.entries(this.values).map(([k, v]) => `${q(k)} = ${this.arg(v)}`).join(","); sql = `update ${t} set ${set}${filter()} returning ${this.returning ? this.cols : "1"}`; }
     if (this.op === "insert") {
       if (!this.values.length) return { data: [], error: null };
@@ -50,6 +54,7 @@ class Query {
       const { rows } = await pool.query(sql, this.args);
       // Same shapes PostgREST sends: numbers as numbers, dates as text.
       const data = rows.map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, k === "amount" && v !== null ? Number(v) : v instanceof Date ? (k === "entry_date" ? `${v.getFullYear()}-${String(v.getMonth() + 1).padStart(2, "0")}-${String(v.getDate()).padStart(2, "0")}` : v.toISOString()) : v])));
+      if (this.count) return { data: null, count: data.length, error: null };
       if (this.one) return data.length > 1 ? { data: null, error: { message: "multiple rows" } } : { data: data[0] ?? null, error: null };
       return { data, error: null };
     } catch (e) { return { data: null, error: { message: e.message, code: e.code } }; }

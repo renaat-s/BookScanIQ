@@ -164,7 +164,7 @@ Deno.serve(async (req) => {
       const errorText = await webhookResponse.text();
       console.error("n8n webhook error:", webhookResponse.status, errorText);
       return new Response(
-        JSON.stringify({ error: "Failed to process receipt", details: errorText }),
+        JSON.stringify({ error: "Failed to process receipt" }),
         { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
@@ -179,7 +179,7 @@ Deno.serve(async (req) => {
   } catch (error) {
     console.error("Error in upload-receipt function:", error);
     return new Response(
-      JSON.stringify({ error: error instanceof Error ? error.message : String(error) }),
+      JSON.stringify({ error: "Your file couldn't be processed. Please try again." }),
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   }

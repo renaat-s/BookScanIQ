@@ -19,5 +19,7 @@ export interface EdgeFunctionResponse {
       content: string;
     };
   }>;
+  /** Set once the assistant knows what the receipt was for. */
+  category?: string | null;
   error?: string;
 }

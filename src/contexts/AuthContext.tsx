@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState, useCallback, ReactNode } from 'react';
 import { User, Session } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
-import { isDeveloperEmail } from '@/lib/developer-access';
+import { functionMessage } from '@/lib/function-error';
 
 interface SubscriptionState {
   subscribed: boolean;
@@ -28,21 +28,10 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-/** Store the Google refresh token in the user_credentials table (upsert). */
-const storeRefreshToken = async (userId: string, refreshToken: string) => {
-  try {
-    const { error } = await supabase
-      .from('user_credentials')
-      .upsert(
-        { user_id: userId, google_refresh_token: refreshToken },
-        { onConflict: 'user_id' }
-      );
-    if (error) {
-      console.error('Failed to store refresh token:', error.message);
-    }
-  } catch (err) {
-    console.error('Error storing refresh token:', err);
-  }
+/** Save the Google connection. The token can be written from here but never read back. */
+const storeRefreshToken = async (refreshToken: string) => {
+  const { error } = await supabase.rpc('save_google_connection', { token: refreshToken });
+  if (error) console.error('Failed to save the Google connection:', error.message);
 };
 
 /** Keep the same object for the same account, so returning to the tab doesn't reload every page's data. */
@@ -73,20 +62,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     const { data: { session: currentSession } } = await supabase.auth.getSession();
     if (!currentSession) {
       setSubscription({ ...DEFAULT_SUB, loading: false });
-      return;
-    }
-
-    // Quick client-side developer check for instant UI feedback
-    const email = currentSession.user?.email;
-    if (isDeveloperEmail(email)) {
-      setSubscription({
-        subscribed: true,
-        tier: 'enterprise',
-        subscriptionEnd: null,
-        productId: 'developer_bypass',
-        isDeveloper: true,
-        loading: false,
-      });
       return;
     }
 
@@ -146,7 +121,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         }
         if (newSession?.provider_refresh_token && newSession?.user) {
           setTimeout(() => {
-            storeRefreshToken(newSession.user.id, newSession.provider_refresh_token!);
+            storeRefreshToken(newSession.provider_refresh_token!);
           }, 0);
         }
         setLoading(false);
@@ -216,7 +191,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }
     if (data.session.provider_refresh_token && data.session.user) {
       setTimeout(() => {
-        storeRefreshToken(data.session.user.id, data.session.provider_refresh_token!);
+        storeRefreshToken(data.session.provider_refresh_token!);
       }, 0);
     }
     return data.session;
@@ -227,7 +202,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     // state instead of trying to recover the session.
     intentionalSignOutRef.current = true;
     // Reset directory_installed for developer accounts during development
-    if (user && isDeveloperEmail(user.email)) {
+    if (user && subscription.isDeveloper) {
       await supabase
         .from('profiles')
         .update({ directory_installed: false })
@@ -240,11 +215,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     const { error } = await supabase.functions.invoke('delete-account', {
       method: 'POST',
     });
-    if (!error) {
-      intentionalSignOutRef.current = true;
-      await supabase.auth.signOut();
+    if (error) {
+      return { error: new Error(await functionMessage(error, "We couldn't delete your account. Please try again.")) };
     }
-    return { error: error as Error | null };
+    intentionalSignOutRef.current = true;
+    await supabase.auth.signOut();
+    return { error: null };
   };
 
   return (

@@ -19,11 +19,8 @@ import { useNavigate } from "react-router-dom";
 interface Credentials {
   root_folder_id: string | null;
   user_spreadsheet_id: string | null;
-  xero_refresh_token: string | null;
-  xero_tenant_id: string | null;
-  xero_organization_id: string | null;
-  quickbooks_refresh_token: string | null;
-  qb_realm_id: string | null;
+  xero_connected: boolean | null;
+  quickbooks_connected: boolean | null;
 }
 
 interface ExternalTxn {
@@ -70,7 +67,7 @@ const WorkspacesTab = () => {
       const { data } = await supabase
         .from("user_credentials")
         .select(
-          "root_folder_id, user_spreadsheet_id, xero_refresh_token, xero_tenant_id, xero_organization_id, quickbooks_refresh_token, qb_realm_id"
+          "root_folder_id, user_spreadsheet_id, xero_connected, quickbooks_connected"
         )
         .eq("user_id", user.id)
         .single();
@@ -127,8 +124,8 @@ const WorkspacesTab = () => {
   }, []);
 
   // Auto-load when credentials confirm connection (once per session)
-  const xeroReady = !!(creds?.xero_refresh_token && creds?.xero_tenant_id);
-  const qbReady = !!(creds?.quickbooks_refresh_token && creds?.qb_realm_id);
+  const xeroReady = !!creds?.xero_connected;
+  const qbReady = !!creds?.quickbooks_connected;
   useEffect(() => {
     if (xeroReady && xero === null) loadXero();
   }, [xeroReady, xero, loadXero]);
@@ -206,7 +203,7 @@ const WorkspacesTab = () => {
           <TabsContent value="xero" className="m-0">
             <ExternalTxnsView
               providerLabel="Xero"
-              connected={!!(creds?.xero_refresh_token && creds?.xero_tenant_id)}
+              connected={xeroReady}
               loading={xeroLoading}
               error={xeroError}
               transactions={xero}
@@ -219,7 +216,7 @@ const WorkspacesTab = () => {
           <TabsContent value="quickbooks" className="m-0">
             <ExternalTxnsView
               providerLabel="QuickBooks"
-              connected={!!(creds?.quickbooks_refresh_token && creds?.qb_realm_id)}
+              connected={qbReady}
               loading={qbLoading}
               error={qbError}
               transactions={qb}

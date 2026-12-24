@@ -1,50 +1,14 @@
 // Inserts feedback row and forwards a copy to the founder inbox via Resend.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
-import Stripe from "https://esm.sh/stripe@18.5.0";
-
 import { corsHeadersFor } from "../_shared/cors.ts";
+import { resolveTier } from "../_shared/scan-allowance.ts";
 
 const DEFAULT_RECIPIENT = "info@bookscaniq.com";
 const PRIORITY_RECIPIENT = "priority@bookscaniq.com";
 const FROM = "BookScanIQ Feedback <feedback@bookscaniq.com>";
 
-const DEVELOPER_EMAILS = [
-  "renaat.sibanda@gmail.com",
-  "renaat.sibanda23@gmail.com",
-  "ruvimbo.gamanya@gmail.com",
-];
-
-const ENTERPRISE_PRODUCTS = ["prod_UFAkdM7qvMUtYv", "prod_UFAlscQkwRaD2i"];
-const STARTER_PRODUCTS = ["prod_UFAjHWpuf52UEL", "prod_UFAjlJBuzAPjC4"];
-const SOLO_PRODUCTS = ["prod_Ux0JqEpkSviKSJ"];
-const PRO_PRODUCTS = ["prod_UFAjc3ylFV6hsW", "prod_UFAkBm2eLGQWhR"];
-
-async function resolveTier(email: string | null | undefined): Promise<string> {
-  if (!email) return "free";
-  if (DEVELOPER_EMAILS.includes(email.toLowerCase())) return "enterprise";
-  const stripeKey = Deno.env.get("STRIPE_SECRET_KEY");
-  if (!stripeKey) return "free";
-  try {
-    const stripe = new Stripe(stripeKey, { apiVersion: "2025-08-27.basil" });
-    const customers = await stripe.customers.list({ email, limit: 1 });
-    if (!customers.data.length) return "free";
-    const subs = await stripe.subscriptions.list({
-      customer: customers.data[0].id,
-      status: "active",
-      limit: 1,
-    });
-    if (!subs.data.length) return "free";
-    const productId = subs.data[0].items.data[0].price.product as string;
-    if (ENTERPRISE_PRODUCTS.includes(productId)) return "enterprise";
-    if (PRO_PRODUCTS.includes(productId)) return "professional";
-    if (SOLO_PRODUCTS.includes(productId)) return "solo";
-    if (STARTER_PRODUCTS.includes(productId)) return "starter";
-    return "free";
-  } catch (e) {
-    console.error("tier lookup failed", e);
-    return "free";
-  }
-}
+/** Everything a user typed is shown as plain text in the email, never run as HTML. */
+const esc = (v: string) => v.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 Deno.serve(async (req) => {
   const corsHeaders = corsHeadersFor(req);
@@ -88,7 +52,7 @@ Deno.serve(async (req) => {
       return json({ error: "Failed to save feedback" }, 500);
     }
 
-    const tier = await resolveTier(user.email);
+    const tier = (await resolveTier(user.email).catch((e) => console.error("tier lookup failed", e))) || "free";
     const isPriority = tier === "enterprise";
     const recipient = isPriority ? PRIORITY_RECIPIENT : DEFAULT_RECIPIENT;
 
@@ -100,13 +64,13 @@ Deno.serve(async (req) => {
         const subjectPrefix = isPriority ? "[PRIORITY] " : "";
         const html = `
           <h2>${isPriority ? "🚨 PRIORITY " : ""}New BookScanIQ feedback</h2>
-          <p><strong>From:</strong> ${user.email ?? user.id}</p>
+          <p><strong>From:</strong> ${esc(user.email ?? user.id)}</p>
           <p><strong>Plan:</strong> ${tierLabel}</p>
           <p><strong>Sentiment:</strong> ${sentimentLabel}</p>
-          <p><strong>Route:</strong> ${route ?? "—"}</p>
-          <p><strong>Prompt:</strong> ${prompt ?? "—"}</p>
+          <p><strong>Route:</strong> ${esc(route ?? "—")}</p>
+          <p><strong>Prompt:</strong> ${esc(prompt ?? "—")}</p>
           <hr/>
-          <pre style="white-space:pre-wrap;font-family:inherit">${message.replace(/[<>]/g, "")}</pre>
+          <pre style="white-space:pre-wrap;font-family:inherit">${esc(message)}</pre>
         `;
         await fetch("https://api.resend.com/emails", {
           method: "POST",
@@ -127,7 +91,7 @@ Deno.serve(async (req) => {
     return json({ ok: true, priority: isPriority });
   } catch (e) {
     console.error("submit-feedback error", e);
-    return new Response(JSON.stringify({ error: e instanceof Error ? e.message : "Unknown" }), {
+    return new Response(JSON.stringify({ error: "Your message couldn't be sent. Please try again." }), {
       status: 500,
       headers: { ...corsHeadersFor(req), "Content-Type": "application/json" },
     });

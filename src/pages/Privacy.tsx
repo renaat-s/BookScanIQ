@@ -2,53 +2,48 @@ import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import { Helmet } from "react-helmet-async";
 import PageHeader from "@/components/PageHeader";
+import { COMPANY, companyDetails, TERMS_DATE } from "@/lib/company";
 
 const Privacy = () => {
   return (
     <div className="min-h-screen bg-background">
       <Helmet>
         <title>Privacy Policy - BookScanIQ</title>
-        <meta name="description" content="BookScanIQ Privacy Policy: How we collect, use, and protect your invoice and financial data. GDPR compliant with full transparency." />
+        <meta name="description" content="BookScanIQ Privacy Policy: What we collect, how AI is used, who receives your data, and how to delete it." />
         <meta name="keywords" content="privacy policy, data protection, GDPR, invoice data privacy" />
         <link rel="canonical" href="https://bookscaniq.com/privacy" />
       </Helmet>
       <Header />
       <main>
         <PageHeader title="Privacy Policy">
-          <p>Last updated: January 2025</p>
+          <p>Last updated: {TERMS_DATE}</p>
         </PageHeader>
         <div className="container mx-auto max-w-6xl px-4 pb-20 sm:px-6 lg:pb-28">
               <article className="legal border-t pt-2">
-                <h2>1. Introduction</h2>
+                <h2>1. Who we are</h2>
                 <p>
-                  BookScanIQ ("we," "our," or "us") is committed to protecting your privacy. This Privacy Policy explains how we collect, use, disclose, and safeguard your information when you use our invoice processing service.
+                  {COMPANY.statement} {companyDetails && `${companyDetails}. `}In this policy, "we" and "us" mean {COMPANY.legalName}, which is
+                  responsible for your personal data. Contact us at <a href="mailto:info@bookscaniq.com">info@bookscaniq.com</a>.
                 </p>
 
-                <h2>2. Information We Collect</h2>
-                <h3>2.1 Information You Provide</h3>
+                <h2>2. What we collect</h2>
                 <ul>
-                  <li><strong>Account Information:</strong> Name, email address, company name, and billing information</li>
-                  <li><strong>Invoice Data:</strong> Invoices, receipts, and related financial documents you upload</li>
-                  <li><strong>Communications:</strong> Messages you send to our support team</li>
+                  <li><strong>Your account:</strong> your name, email address and profile picture from Google, your settings, and when you agreed to our terms and confirmed you are 18 or over.</li>
+                  <li><strong>Connections:</strong> the access keys Google, Xero and QuickBooks give us when you connect them. We never see or store your passwords for those services.</li>
+                  <li><strong>Documents:</strong> invoices and receipts found in your Gmail or uploaded by you, and what we read from them: vendor, dates, amounts, tax, invoice number and category.</li>
+                  <li><strong>Activity:</strong> your scans, exports, review decisions and an activity log.</li>
+                  <li><strong>Subscription:</strong> your plan and its status. Stripe takes your payment, so we never receive your full card number.</li>
+                  <li><strong>Messages:</strong> support requests, feedback, and what you type to our AI assistants. With feedback we also store the page you were on and your browser type.</li>
+                  <li><strong>Technical data:</strong> IP address and request records, used to run the service, limit spam and keep it secure.</li>
                 </ul>
+                <p>We do not use analytics trackers, advertising trackers or session recording, and we do not collect face, fingerprint or voice data.</p>
 
-                <h3>2.2 Automatically Collected Information</h3>
+                <h2>3. How we use it and our legal reasons</h2>
                 <ul>
-                  <li><strong>Usage Data:</strong> Pages visited, features used, time spent on the platform</li>
-                  <li><strong>Device Information:</strong> Browser type, operating system, IP address</li>
-                  <li><strong>Cookies:</strong> We use essential cookies for authentication and preferences</li>
-                </ul>
-
-                <h2>3. How We Use Your Information</h2>
-                <p>We use your information to:</p>
-                <ul>
-                  <li>Provide and maintain our invoice processing service</li>
-                  <li>Process and structure your invoice data automatically</li>
-                  <li>Send payment reminders and notifications</li>
-                  <li>Improve our AI extraction algorithms</li>
-                  <li>Provide customer support</li>
-                  <li>Send important service updates and security alerts</li>
-                  <li>Generate anonymized usage statistics</li>
+                  <li><strong>To provide the service you signed up for (contract):</strong> finding, reading and filing documents, sending entries to your accounting software, billing and support.</li>
+                  <li><strong>Because we have a legitimate interest:</strong> keeping the service secure, preventing misuse, fixing faults and improving the product from your feedback.</li>
+                  <li><strong>Because the law requires it:</strong> keeping payment and tax records.</li>
+                  <li><strong>With your consent:</strong> access to your Gmail and Drive, which you can withdraw at any time, and any marketing email. Every marketing email has an unsubscribe link.</li>
                 </ul>
 
                 <h2>4. Google API Services & OAuth Scopes</h2>
@@ -56,122 +51,90 @@ const Privacy = () => {
                   When you sign in with Google, BookScanIQ requests the following Google OAuth scopes. Each scope is used solely for the purpose described below, and BookScanIQ's use and transfer of information received from Google APIs adheres to the <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener noreferrer">Google API Services User Data Policy</a>, including the Limited Use requirements.
                 </p>
                 <ul>
-                  <li><strong>gmail.readonly</strong> (<code>https://www.googleapis.com/auth/gmail.readonly</code>), Used to scan your inbox for invoice and receipt emails during Backlog Scans. We only read messages to identify and extract invoice data; we never modify, delete, or send email on your behalf using this scope.</li>
+                  <li><strong>gmail.readonly</strong> (<code>https://www.googleapis.com/auth/gmail.readonly</code>), Used to scan your inbox for invoice and receipt emails during the scans you start and any scheduled scans you turn on. We only read messages to identify and extract invoice data; we never modify, delete, or send email on your behalf using this scope.</li>
                   <li><strong>drive.file</strong> (<code>https://www.googleapis.com/auth/drive.file</code>), Used to create and manage invoice files and folders that BookScanIQ creates in your Google Drive. BookScanIQ cannot access any other files in your Drive. BookScanIQ uses the same scope to create and write to your personal transaction ledger spreadsheet.</li>
                 </ul>
                 <p>
-                  We do not use Google user data for advertising, do not sell it, and do not allow humans to read it except (a) with your explicit consent, (b) for security investigations, or (c) to comply with applicable law. You may revoke BookScanIQ's access at any time from your <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener noreferrer">Google Account permissions page</a> or by using the "Disconnect Google" option on your <a href="/settings">Settings page</a>.
+                  We do not use Google user data for advertising, do not sell it, and do not use it to train general AI models. We send it to an AI provider only to read the documents we find for you (see section 5). We do not allow humans to read it except (a) with your explicit consent, (b) for security investigations, or (c) to comply with applicable law. You may revoke BookScanIQ's access at any time from your <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener noreferrer">Google Account permissions page</a> or by using the "Disconnect Google" option on your <a href="/settings">Settings page</a>.
                 </p>
 
-                <h2>5. Data Processing and AI</h2>
-                <p>
-                  Your invoice data is processed by our AI Agent to extract information such as vendor names, amounts, dates, and line items. This processing happens automatically and securely. We use machine learning to improve matching accuracy, but your specific invoice data is never used to train models for other customers.
-                </p>
-
-                <h2>6. How We Share Your Information</h2>
-                <p>We do NOT sell, rent, or trade your personal information. We only share data in these limited circumstances:</p>
+                <h2>5. How we use AI</h2>
                 <ul>
-                  <li><strong>Service Providers:</strong> Trusted third parties who help us operate our service (e.g., cloud hosting, email delivery)</li>
-                  <li><strong>Legal Requirements:</strong> When required by law or to protect our legal rights</li>
-                  <li><strong>Business Transfers:</strong> In the event of a merger, acquisition, or sale of assets</li>
-                </ul>
-
-                <h2>7. Data Security</h2>
-                <p>We implement industry-standard security measures:</p>
-                <ul>
-                  <li>AES-256 encryption for data at rest</li>
-                  <li>TLS 1.3 encryption for data in transit</li>
-                  <li>Secure, GDPR-compliant EU/UK data centers</li>
-                  <li>Regular security audits and updates</li>
-                  <li>Access controls and authentication requirements</li>
-                </ul>
-
-                <h2>8. Your Rights (GDPR)</h2>
-                <p>If you're located in the EU/UK, you have the following rights:</p>
-                <ul>
-                  <li><strong>Right to Access:</strong> Request a copy of your personal data</li>
-                  <li><strong>Right to Rectification:</strong> Correct inaccurate or incomplete data</li>
-                  <li><strong>Right to Erasure:</strong> Request deletion of your data</li>
-                  <li><strong>Right to Data Portability:</strong> Export your data in a standard format</li>
-                  <li><strong>Right to Object:</strong> Object to certain types of data processing</li>
-                  <li><strong>Right to Withdraw Consent:</strong> Withdraw consent at any time</li>
-                </ul>
-
-                <h2>9. Data Retention & Deletion</h2>
-                <p>
-                  We retain your data only as long as your account is active or as needed to provide the service. You are in full control and can request deletion at any time.
-                </p>
-                <h3>9.1 Retention Periods</h3>
-                <ul>
-                  <li>Active accounts: data is retained while your account is in use</li>
-                  <li>After cancellation: a 30-day grace period, then permanent deletion</li>
-                  <li>Backups: retained for up to 30 days, then automatically deleted</li>
-                </ul>
-                <h3>9.2 How to Request Deletion</h3>
-                <p>You can delete your data at any time using any of the following methods:</p>
-                <ul>
-                  <li><strong>In-app:</strong> Go to <a href="/settings">Settings</a> and click <strong>"Delete My Account &amp; Data"</strong>. This permanently removes your profile, stored Google/Xero/QuickBooks tokens, scan history, and invoice metadata from our systems.</li>
-                  <li><strong>Disconnect Google only:</strong> Use the <strong>"Disconnect Google"</strong> button on the <a href="/settings">Settings</a> page to revoke our access to your Gmail, Drive, and Sheets without deleting your account. You can also revoke access from your <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener noreferrer">Google Account permissions page</a>.</li>
-                  <li><strong>By email:</strong> Send a deletion request to <a href="mailto:info@bookscaniq.com">info@bookscaniq.com</a> from your account email and we will action it within 30 days.</li>
+                  <li><strong>Reading documents:</strong> the text of an invoice or receipt is sent to OpenAI, which picks out details such as the vendor, date, amount and category.</li>
+                  <li><strong>AI assistants, including AgentAssist:</strong> what you type, and the entries or documents you ask about, are sent to Google Gemini to write a reply.</li>
                 </ul>
                 <p>
-                  <strong>Important:</strong> Files that BookScanIQ has saved into <em>your own</em> Google Drive and entries written into <em>your own</em> Google Sheets remain in your Google account and are not deleted by us, because they belong to you. You may delete them yourself at any time directly from Google Drive / Sheets.
+                  AI can make mistakes, so check entries before relying on them. We do not use your documents to train AI models. We do not make decisions
+                  with legal or similarly serious effects about you using AI alone. Please do not type sensitive personal details, such as
+                  health information, into an assistant.
                 </p>
 
-                <h2>10. Cookies and Tracking</h2>
-                <p>We use the following types of cookies:</p>
+                <h2>6. Who receives your data</h2>
+                <p>We do not sell or rent your data. We share only what each of these needs to do its job:</p>
                 <ul>
-                  <li><strong>Essential Cookies:</strong> Required for authentication and core functionality</li>
-                  <li><strong>Analytics Cookies:</strong> Anonymized usage statistics to improve our service</li>
+                  <li><strong>Supabase:</strong> our database and sign-in, stored in Ireland</li>
+                  <li><strong>Oracle Cloud:</strong> our document-processing server, in London</li>
+                  <li><strong>Render:</strong> hosts this website</li>
+                  <li><strong>OpenAI:</strong> reads the text of your documents</li>
+                  <li><strong>Google:</strong> sign-in, Gmail, Drive, Sheets, and Gemini for our AI assistants</li>
+                  <li><strong>Stripe:</strong> payments and subscriptions</li>
+                  <li><strong>Resend:</strong> delivers support and feedback messages to us</li>
+                  <li><strong>Xero and QuickBooks (Intuit):</strong> receive your entries and attached documents, only if you connect them</li>
                 </ul>
-                <p>We do NOT use advertising or tracking cookies.</p>
+                <p>We may also share data when the law requires it, or with a buyer if the business is sold, in which case this policy continues to protect it.</p>
 
-                <h2>11. Third-Party Services</h2>
-                <p>We integrate with:</p>
+                <h2>7. Where your data goes</h2>
+                <p>
+                  Our database is in Ireland and our processing server is in the UK. Some providers above, including OpenAI, Google, Stripe, Render,
+                  Resend and Intuit, may process data in the United States or other countries. Where the law requires it, those transfers rely on the
+                  safeguards in our agreements with them, such as standard contractual clauses.
+                </p>
+
+                <h2>8. Security</h2>
                 <ul>
-                  <li><strong>Google Workspace:</strong> For invoice uploads and document management</li>
-                  <li><strong>Email Providers:</strong> For sending payment reminders and notifications</li>
-                  <li><strong>Payment Processors:</strong> For handling subscription payments (we do not store credit card details)</li>
-                  <li><strong>Accounting Platforms (Xero, QuickBooks):</strong> For syncing invoice data to your accounting software, only after you have explicitly authenticated with these platforms</li>
+                  <li>Your browser's connection to BookScanIQ is encrypted, as are our connections to Google, Xero, QuickBooks, OpenAI and Stripe</li>
+                  <li>Our database is encrypted at rest, and each account can only read its own records</li>
+                  <li>Sign-in is through Google, so two-step verification on your Google account protects BookScanIQ too</li>
                 </ul>
+                <p>No system is perfectly secure. If a breach puts you at risk, we will tell you and the regulator as the law requires.</p>
 
-                <h3>11.1 Sharing with Accounting Platforms</h3>
-                <p>
-                  BookScanIQ may transmit invoice data (including vendor name, amount, date, and attached documents) to third-party accounting platforms such as Xero and QuickBooks, solely at the user's explicit request and only after the user has independently authenticated with those platforms. BookScanIQ does not share data with any third party without the user's informed consent.
-                </p>
-
-                <h2>12. Children's Privacy</h2>
-                <p>
-                  Our service is not intended for users under 18 years of age. We do not knowingly collect personal information from children.
-                </p>
-
-                <h2>13. International Data Transfers</h2>
-                <p>
-                  Your data is stored on servers located in the EU and UK. If you're accessing our service from outside these regions, your data will be transferred to and processed in the EU/UK under GDPR protection.
-                </p>
-
-                <h2>14. Changes to This Policy</h2>
-                <p>
-                  We may update this Privacy Policy from time to time. We'll notify you of significant changes via email or through the platform. Continued use of the service after changes constitutes acceptance of the updated policy.
-                </p>
-
-                <h2>15. Contact Us</h2>
-                <p>
-                  If you have questions about this Privacy Policy or want to exercise your data rights:
-                </p>
+                <h2>9. How long we keep it</h2>
                 <ul>
-                  <li><strong>Email:</strong> info@bookscaniq.com</li>
-                  <li><strong>Data Protection Officer:</strong> info@bookscaniq.com</li>
+                  <li><strong>Account data:</strong> until you delete your account. Cancelling a subscription does not delete your data.</li>
+                  <li><strong>After you delete your account:</strong> it is removed from our live database straight away. Backup copies are deleted within 90 days.</li>
+                  <li><strong>Processing records on our server:</strong> these can include document contents and are kept only as long as needed to trace faults.</li>
+                  <li><strong>Payment and tax records, and support emails:</strong> as long as the law requires or as long as needed to deal with your request.</li>
                 </ul>
 
-                <h2>16. Legal Basis for Processing (GDPR)</h2>
-                <p>We process your data based on:</p>
+                <h2>10. Deleting your data</h2>
                 <ul>
-                  <li><strong>Contract Performance:</strong> To provide the service you've subscribed to</li>
-                  <li><strong>Legitimate Interests:</strong> To improve our service and prevent fraud</li>
-                  <li><strong>Legal Obligations:</strong> To comply with applicable laws and regulations</li>
-                  <li><strong>Consent:</strong> For marketing communications (you can opt out anytime)</li>
+                  <li><strong>In the app:</strong> go to <a href="/settings">Settings</a> and choose "Delete my account and data". This also cancels your subscription and ends our access to Google, Xero and QuickBooks.</li>
+                  <li><strong>Disconnect Google only:</strong> choose "Disconnect Google" in <a href="/settings">Settings</a>, or use your <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener noreferrer">Google Account permissions page</a>.</li>
+                  <li><strong>By email:</strong> write to <a href="mailto:info@bookscaniq.com">info@bookscaniq.com</a> from your account email. We will act within one month.</li>
                 </ul>
+                <p>Files in your own Google Drive and Sheets, and entries already in Xero or QuickBooks, belong to you and are not deleted by us.</p>
+
+                <h2>11. Your rights</h2>
+                <p>
+                  You can ask for a copy of your data, have it corrected, deleted or moved, limit or object to how we use it, and withdraw consent at any
+                  time. Email <a href="mailto:info@bookscaniq.com">info@bookscaniq.com</a> and we will reply within one month, free of charge. In the UK you can also complain to
+                  the <a href="https://ico.org.uk/make-a-complaint/" target="_blank" rel="noopener noreferrer">Information Commissioner's Office</a>, and in the EU to your local data protection authority.
+                </p>
+
+                <h2>12. Cookies and browser storage</h2>
+                <p>
+                  We use only storage the site needs: it keeps you signed in and remembers choices such as dark mode. There are no analytics or advertising
+                  cookies, so there is no cookie banner. Stripe and Google use their own cookies on their pages.
+                </p>
+
+                <h2>13. Children</h2>
+                <p>
+                  BookScanIQ is only for people aged 18 or over, and we ask you to confirm this when you sign up. If you believe a child has
+                  given us data, email us and we will delete it.
+                </p>
+
+                <h2>14. Changes to this policy</h2>
+                <p>If we make an important change, we will tell you in the app or by email before it applies, and ask you to agree again where needed.</p>
               </article>
         </div>
       </main>

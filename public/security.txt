@@ -1,6 +1,6 @@
 Contact: mailto:security@bookscaniq.com
-Contact: mailto:renaat.sibanda@gmail.com
-Expires: 2027-01-01T00:00:00.000Z
+Contact: mailto:info@bookscaniq.com
+Expires: 2027-12-01T00:00:00.000Z
 Preferred-Languages: en
 Canonical: https://bookscaniq.com/.well-known/security.txt
 Policy: https://bookscaniq.com/compliance

@@ -1,9 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version',
-};
+import { corsHeadersFor } from "../_shared/cors.ts";
+import { getScanAllowance } from "../_shared/scan-allowance.ts";
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
 const ALLOWED_TYPES = [
@@ -52,6 +49,8 @@ function sanitizeFilename(filename: string): string {
 }
 
 Deno.serve(async (req) => {
+  const corsHeaders = corsHeadersFor(req);
+
   // Handle CORS preflight
   if (req.method === 'OPTIONS') {
     return new Response(null, { headers: corsHeaders });
@@ -85,6 +84,18 @@ Deno.serve(async (req) => {
     }
 
     console.log(`User ${user.id} uploading file invoice`);
+
+    // The app checks the plan before calling; this stops the check being skipped.
+    const allowance = await getScanAllowance(
+      createClient(supabaseUrl, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!),
+      user.id,
+    );
+    if (allowance.atCap) {
+      return new Response(
+        JSON.stringify({ error: allowance.cap ? 'Monthly scan limit reached' : 'Subscription required' }),
+        { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
 
     // Get webhook URL and secret
     const webhookUrl = Deno.env.get('N8N_FILE_INVOICE_WEBHOOK_URL');
@@ -178,7 +189,7 @@ Deno.serve(async (req) => {
       const errorText = await n8nResponse.text();
       console.error(`n8n webhook error: ${n8nResponse.status} - ${errorText}`);
       return new Response(
-        JSON.stringify({ error: 'Failed to process file', details: errorText }),
+        JSON.stringify({ error: 'Failed to process file' }),
         { status: 502, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
@@ -207,10 +218,9 @@ Deno.serve(async (req) => {
     );
 
   } catch (error: unknown) {
-    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
     console.error('Error processing file invoice:', error);
     return new Response(
-      JSON.stringify({ error: 'Internal server error', details: errorMessage }),
+      JSON.stringify({ error: 'Internal server error' }),
       { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );
   }

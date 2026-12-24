@@ -5,13 +5,11 @@ import { Switch } from "@/components/ui/switch";
 import { Check, Loader2 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
+import { openBillingPortal, openStripe } from "@/lib/billing";
+import { functionMessage } from "@/lib/function-error";
 import { PLANS } from "@/lib/stripe-plans";
+import { Link } from "react-router-dom";
 import { toast } from "sonner";
-
-/** Opens Stripe in a new tab, or in this one where the browser blocks new tabs (Safari, most phones). */
-const openStripe = (url: string) => {
-  if (!window.open(url, "_blank")) window.location.assign(url);
-};
 
 const Pricing = () => {
   const [isAnnual, setIsAnnual] = useState(false);
@@ -45,23 +43,15 @@ const Pricing = () => {
       }
     } catch (err: unknown) {
       console.error("Checkout error:", err);
-      toast.error("Failed to start checkout. Please try again.");
+      toast.error(await functionMessage(err, "Failed to start checkout. Please try again."));
     } finally {
       setLoadingPlan(null);
     }
   };
 
   const handleManageSubscription = async () => {
-    try {
-      const { data, error } = await supabase.functions.invoke("customer-portal");
-      if (error) throw error;
-      if (data?.url) {
-        openStripe(data.url);
-      }
-    } catch (err: unknown) {
-      console.error("Portal error:", err);
-      toast.error("Failed to open subscription management.");
-    }
+    const problem = await openBillingPortal();
+    if (problem) toast.error(problem);
   };
 
   const isCurrentPlan = (planIndex: number) => {
@@ -126,6 +116,11 @@ const Pricing = () => {
                 </Button>
               )}
 
+              <p className="mt-3 text-sm xl:min-h-[5rem]">
+                Renews automatically at {annual ? `${plan.annualPrice} a year` : `${plan.monthlyPrice} a month`} (US dollars)
+                until you cancel. Cancel any time in Settings.
+              </p>
+
               <ul className="mt-7 space-y-3 border-t pt-6 text-[15px]">
                 {plan.features.map((feature) => (
                   <li key={feature} className="flex items-start gap-3">
@@ -138,6 +133,10 @@ const Pricing = () => {
           );
         })}
       </div>
+      <p className="mt-6">
+        Prices are in US dollars. Any tax due is shown before you pay. By subscribing you agree to our{" "}
+        <Link to="/terms" className="text-primary underline">Terms of Service</Link>.
+      </p>
     </section>
   );
 };

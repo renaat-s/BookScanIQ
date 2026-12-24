@@ -51,10 +51,19 @@ const monthStart = () => {
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString();
 };
 
+/** Developer accounts: full access without a subscription. Kept on the server, never in the app. */
+export const isDeveloper = (email: string | null | undefined): boolean =>
+  Boolean(email && DEVELOPER_EMAILS.includes(email.toLowerCase()));
+
+export const tierOfProduct = (productId: string): string | null => PRODUCT_TIERS[productId] ?? null;
+
+/** Every plan except Starter includes Xero and QuickBooks. */
+export const includesAccounting = (tier: string | null): boolean => tier !== null && tier !== "starter";
+
 /** Resolve the paid tier for an email via Stripe (developers = enterprise). Throws when Stripe can't be reached. */
 export async function resolveTier(email: string | null | undefined): Promise<string | null> {
   if (!email) return null;
-  if (DEVELOPER_EMAILS.includes(email.toLowerCase())) return "enterprise";
+  if (isDeveloper(email)) return "enterprise";
 
   const stripeKey = Deno.env.get("STRIPE_SECRET_KEY");
   if (!stripeKey) return null;
@@ -71,7 +80,7 @@ export async function resolveTier(email: string | null | undefined): Promise<str
   if (subs.data.length === 0) return null;
 
   const productId = subs.data[0].items.data[0].price.product as string;
-  return PRODUCT_TIERS[productId] ?? null;
+  return tierOfProduct(productId);
 }
 
 /** Documents already processed for this user in the current calendar month. */

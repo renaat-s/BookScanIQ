@@ -17,28 +17,28 @@ const faqs = [
     answer: "Not at all! BookScanIQ is designed for non-technical users. Simply create your account, link your Email and our AI will handle the rest. No coding, no complex setup, just straightforward automation that works out of the box."
   },
   {
-    question: "What happens if the BookScanIQ can't identify my invoice's expenditure type?",
-    answer: "If our AI can't identify the expenditure type of your invoice, you'll receive a notification on your dashboard. You can then manually review and categorize the invoice. Our smart algorithms learn from your corrections to improve future categorization accuracy."
+    question: "What happens if BookScanIQ can't identify my invoice's expenditure type?",
+    answer: "If our AI can't identify the expenditure type of your invoice, it's filed under Uncategorized in your Drive and Sheet, so nothing is lost. You can then review it and choose the category yourself."
   },
   {
     question: "How secure is my data?",
-    answer: "Your financial data security is our top priority. We use bank-level encryption for all data in transit and at rest. Your invoice data is never sold or shared with third parties. We're GDPR compliant and host all data on secure EU/UK servers."
+    answer: "Your connection to BookScanIQ is encrypted, our database is encrypted, and each account can only read its own records. Our database is in Ireland and our processing server is in London. We never sell your data. We do use other companies to run the service, including OpenAI to read documents, and our Privacy Policy lists them all."
   },
   {
     question: "Can I integrate BookScanIQ with my accounting software?",
-    answer: "Yes! BookScanIQ supports exports to popular accounting software platforms including Xero and QuickBooks. Our AI automation exports your resolved invoice data to Xero once it has successfully processed and verified it."
+    answer: "Yes! BookScanIQ supports exports to popular accounting software platforms including Xero and QuickBooks. Both are included in the Solo, Professional and Enterprise plans."
   },
   {
     question: "What file formats can I upload?",
-    answer: "BookScanIQ accepts PDF and scanned documents. Our AI OCR technology can extract data from even poor-quality scans, mobile phone photos and embedded email data."
+    answer: "BookScanIQ accepts PDF, JPG, PNG, WEBP and HEIC files, plus invoices written in the body of an email. Clear scans and photos give the best results."
   },
   {
     question: "How does the AI extraction work?",
-    answer: "Our AI Agent extracts key information from your invoices (vendor name, amount, date, reference numbers) and structures it automatically. It considers multiple factors including vendor variations and line items to produce clean, categorized data ready for export to your accounting software."
+    answer: "Our AI Agent extracts key information from your invoices (vendor name, amount, date, reference numbers) and structures it automatically. AI can make mistakes, so check entries before you rely on them."
   },
   {
     question: "What happens to my data if I cancel?",
-    answer: "You can export all your data at any time before canceling. After cancellation, your data is retained for 30 days (in case you change your mind), then permanently deleted from our servers. You maintain full ownership of your data throughout."
+    answer: "You keep access until the end of the period you've paid for. Your data stays in your account until you delete it, which you can do in Settings at any time. Your documents and ledger are already in your own Google Drive and Sheets, so you keep them either way."
   }
 ];
 

@@ -5,6 +5,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 import { corsHeadersFor } from "../_shared/cors.ts";
+import { publicMessage } from "../_shared/errors.ts";
 
 // Per-request CORS headers; assigned at the top of each request handler.
 let corsHeaders: Record<string, string> = {};
@@ -116,6 +117,6 @@ if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders }
     return json({ connected: true, transactions });
   } catch (err) {
     console.error("xero-list-transactions error:", err);
-    return json({ error: (err as Error).message, transactions: [] }, 500);
+    return json({ error: publicMessage(err), transactions: [] }, 500);
   }
 });

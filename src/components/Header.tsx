@@ -65,7 +65,7 @@ const Header = () => {
     const { error } = await deleteAccount();
     setDeleting(false);
     if (error) {
-      toast.error("Failed to delete account. Please try again.");
+      toast.error(error.message);
     } else {
       toast.success("Your account has been deleted.");
       navigate("/");
@@ -231,7 +231,7 @@ const Header = () => {
           <AlertDialogHeader>
             <AlertDialogTitle>Delete your account?</AlertDialogTitle>
             <AlertDialogDescription>
-              This action is permanent and cannot be undone. All your data, including scan history and profile information, will be permanently removed.
+              This action is permanent and cannot be undone. All your data, including scan history and profile information, will be permanently removed. Any BookScanIQ subscription is cancelled straight away and you won't be billed again.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

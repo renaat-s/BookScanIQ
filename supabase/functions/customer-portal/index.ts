@@ -2,6 +2,7 @@ import Stripe from "https://esm.sh/stripe@18.5.0";
 import { createClient } from "npm:@supabase/supabase-js@2.57.2";
 
 import { corsHeadersFor } from "../_shared/cors.ts";
+import { publicMessage, UserError } from "../_shared/errors.ts";
 const logStep = (step: string, details?: any) => {
   const d = details ? ` - ${JSON.stringify(details)}` : "";
   console.log(`[CUSTOMER-PORTAL] ${step}${d}`);
@@ -38,7 +39,7 @@ if (req.method === "OPTIONS") {
 
     const stripe = new Stripe(stripeKey, { apiVersion: "2025-08-27.basil" });
     const customers = await stripe.customers.list({ email: user.email, limit: 1 });
-    if (customers.data.length === 0) throw new Error("No Stripe customer found for this user");
+    if (customers.data.length === 0) throw new UserError("There is no subscription on this account yet.");
 
     const customerId = customers.data[0].id;
     const origin = req.headers.get("origin") || "http://localhost:3000";
@@ -57,7 +58,7 @@ if (req.method === "OPTIONS") {
   } catch (error) {
     const msg = error instanceof Error ? error.message : String(error);
     logStep("ERROR", { message: msg });
-    return new Response(JSON.stringify({ error: msg }), {
+    return new Response(JSON.stringify({ error: publicMessage(error) }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
       status: 500,
     });

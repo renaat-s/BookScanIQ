@@ -2,13 +2,9 @@
 // captures the realmId from the callback, and persists the refresh
 // token + realm ID to user_credentials for the calling user.
 import { createClient } from "npm:@supabase/supabase-js@2";
-
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-};
+import { corsHeadersFor } from "../_shared/cors.ts";
+import { publicMessage } from "../_shared/errors.ts";
+import { includesAccounting, resolveTier } from "../_shared/scan-allowance.ts";
 
 interface Body {
   code?: string;
@@ -18,6 +14,13 @@ interface Body {
 }
 
 Deno.serve(async (req: Request) => {
+  const corsHeaders = corsHeadersFor(req);
+  const json = (payload: unknown, status = 200) =>
+    new Response(JSON.stringify(payload), {
+      status,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }
@@ -43,6 +46,11 @@ Deno.serve(async (req: Request) => {
       return json({ error: "Invalid user session" }, 401);
     }
     const userId = userData.user.id;
+
+    // The app hides this on plans without it; this stops the check being skipped.
+    if (!includesAccounting(await resolveTier(userData.user.email))) {
+      return json({ error: "Your plan doesn't include QuickBooks. Please upgrade to connect it." }, 403);
+    }
 
     const body: Body = await req.json().catch(() => ({}));
     const code = body.code?.trim();
@@ -77,7 +85,7 @@ Deno.serve(async (req: Request) => {
     if (!tokenRes.ok) {
       console.error("QuickBooks token exchange failed:", tokenJson);
       return json(
-        { error: "Token exchange failed", detail: tokenJson },
+        { error: "QuickBooks didn't accept the connection. Please try connecting again." },
         400,
       );
     }
@@ -148,13 +156,6 @@ Deno.serve(async (req: Request) => {
     return json({ success: true, realm_id: realmId });
   } catch (err) {
     console.error("quickbooks-oauth-callback error:", err);
-    return json({ error: (err as Error).message }, 500);
+    return json({ error: publicMessage(err) }, 500);
   }
 });
-
-function json(payload: unknown, status = 200) {
-  return new Response(JSON.stringify(payload), {
-    status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
-  });
-}

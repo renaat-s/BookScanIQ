@@ -2,17 +2,11 @@ import Stripe from "https://esm.sh/stripe@18.5.0";
 import { createClient } from "npm:@supabase/supabase-js@2.57.2";
 
 import { corsHeadersFor } from "../_shared/cors.ts";
+import { isDeveloper, tierOfProduct } from "../_shared/scan-allowance.ts";
 const logStep = (step: string, details?: any) => {
   const d = details ? ` - ${JSON.stringify(details)}` : "";
   console.log(`[CHECK-SUBSCRIPTION] ${step}${d}`);
 };
-
-/** Emails that always count as subscribed (developer bypass). */
-const DEVELOPER_EMAILS = [
-  "renaat.sibanda@gmail.com",
-  "renaat.sibanda23@gmail.com",
-  "ruvimbo.gamanya@gmail.com",
-];
 
 Deno.serve(async (req) => {
   
@@ -44,7 +38,7 @@ if (req.method === "OPTIONS") {
     logStep("User authenticated", { email: user.email });
 
     // Developer bypass
-    if (DEVELOPER_EMAILS.includes(user.email.toLowerCase())) {
+    if (isDeveloper(user.email)) {
       logStep("Developer bypass activated", { email: user.email });
       return new Response(
         JSON.stringify({
@@ -79,9 +73,9 @@ if (req.method === "OPTIONS") {
     });
 
     const hasActiveSub = subscriptions.data.length > 0;
-    let productId = null;
+    let productId: string | null = null;
     let subscriptionEnd: string | null = null;
-    let tier = null;
+    let tier: string | null = null;
 
     if (hasActiveSub) {
       const sub = subscriptions.data[0];
@@ -89,17 +83,7 @@ if (req.method === "OPTIONS") {
       const periodEnd = sub.items.data[0]?.current_period_end;
       subscriptionEnd = periodEnd ? new Date(periodEnd * 1000).toISOString() : null;
       productId = sub.items.data[0].price.product;
-
-      // Map product to tier
-      const starterProducts = ["prod_UFAjHWpuf52UEL", "prod_UFAjlJBuzAPjC4"];
-      const soloProducts = ["prod_Ux0JqEpkSviKSJ"];
-      const proProducts = ["prod_UFAjc3ylFV6hsW", "prod_UFAkBm2eLGQWhR"];
-      const enterpriseProducts = ["prod_UFAkdM7qvMUtYv", "prod_UFAlscQkwRaD2i"];
-
-      if (starterProducts.includes(productId as string)) tier = "starter";
-      else if (soloProducts.includes(productId as string)) tier = "solo";
-      else if (proProducts.includes(productId as string)) tier = "professional";
-      else if (enterpriseProducts.includes(productId as string)) tier = "enterprise";
+      tier = tierOfProduct(productId!);
 
       logStep("Active subscription found", { tier, subscriptionEnd });
     } else {
@@ -113,7 +97,7 @@ if (req.method === "OPTIONS") {
   } catch (error) {
     const msg = error instanceof Error ? error.message : String(error);
     logStep("ERROR", { message: msg });
-    return new Response(JSON.stringify({ error: msg }), {
+    return new Response(JSON.stringify({ error: "We couldn't check your plan. Please try again." }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
       status: 500,
     });

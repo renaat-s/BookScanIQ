@@ -3,11 +3,9 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { corsHeadersFor } from "../_shared/cors.ts";
 import { getScanAllowance } from "../_shared/scan-allowance.ts";
 interface RequestBody {
-  email: string;
-  scanType: 'forward' | 'backfill';
-  backlogWeeks?: 4 | 8 | 12;
+  scanType?: string;
+  backlogWeeks?: number;
   jobId?: string;
-  userId?: string;
   scanFromDate?: string; // DD/MM/YYYY
 }
 
@@ -59,21 +57,29 @@ Deno.serve(async (req) => {
       );
     }
 
-    const { email, scanType = 'forward', backlogWeeks, jobId, userId: requestUserId, scanFromDate } = await req.json() as RequestBody;
+    const body = await req.json().catch(() => ({})) as RequestBody;
+    // Always the signed-in account: the browser never says whose inbox to read.
+    const email = user.email ?? '';
+    const scanType = body.scanType === 'backfill' ? 'backfill' : 'forward';
+    const backlogWeeks = [4, 8, 12].find((w) => w === Number(body.backlogWeeks));
+    const scanFromDate = /^\d{2}\/\d{2}\/\d{4}$/.test(String(body.scanFromDate)) ? body.scanFromDate : undefined;
+    const jobId = body.jobId;
 
-    if (!email) {
-      console.error('Missing required email field');
-      return new Response(
-        JSON.stringify({ error: 'Email is required' }),
-        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      );
+    // Read as the signed-in user, so only their own scans are found.
+    if (jobId) {
+      const { data: job } = await supabaseClient.from('scan_jobs').select('id').eq('id', jobId).eq('user_id', user.id).maybeSingle();
+      if (!job) {
+        return new Response(
+          JSON.stringify({ error: 'Scan not found' }),
+          { status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
     }
 
     const requestId = crypto.randomUUID();
 
     console.log('Connecting email to n8n webhook:', {
       requestId,
-      email,
       userId: user.id,
       scanType,
       backlogWeeks,
@@ -179,12 +185,6 @@ Deno.serve(async (req) => {
         JSON.stringify({
           error: 'Failed to connect to email detector service',
           requestId,
-          debug: {
-            status: n8nResponse.status,
-            contentType,
-            bodyPreview,
-            looksLikeHtml,
-          },
         }),
         { status: 502, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
@@ -262,11 +262,6 @@ Deno.serve(async (req) => {
         emailsProcessed,
         invoicesFound,
         scanCompleted,
-        debug: {
-          status: n8nResponse.status,
-          contentType,
-          bodyPreview,
-        },
       }),
       { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );

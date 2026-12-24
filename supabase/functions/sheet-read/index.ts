@@ -3,6 +3,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 
 import { corsHeadersFor } from "../_shared/cors.ts";
+import { publicMessage, UserError } from "../_shared/errors.ts";
 
 // Per-request CORS headers; assigned at the top of each request handler.
 let corsHeaders: Record<string, string> = {};
@@ -30,9 +31,8 @@ async function exchangeRefreshToken(refreshToken: string): Promise<string> {
   });
   const data = await res.json();
   if (!res.ok || !data.access_token) {
-    throw new Error(
-      `Google token exchange failed: ${data.error_description || data.error || res.status}`,
-    );
+    console.error("Google token exchange failed:", data.error_description || data.error || res.status);
+    throw new UserError("We couldn't open your Google account. Please sign out, then sign in again.");
   }
   return data.access_token as string;
 }
@@ -86,7 +86,8 @@ if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders }
     const metaRes = await fetch(metaUrl, { headers });
     if (!metaRes.ok) {
       const t = await metaRes.text();
-      return json({ error: `Sheets metadata error: ${t}` }, 502);
+      console.error("Sheets metadata error", t);
+      return json({ error: "Google Sheets didn't respond. Please try again." }, 502);
     }
     const meta = await metaRes.json();
 
@@ -128,7 +129,8 @@ if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders }
     const valRes = await fetch(valuesUrl, { headers });
     if (!valRes.ok) {
       const t = await valRes.text();
-      return json({ error: `Sheets values error: ${t}` }, 502);
+      console.error("Sheets values error", t);
+      return json({ error: "Google Sheets didn't respond. Please try again." }, 502);
     }
     const valData = await valRes.json();
 
@@ -144,6 +146,6 @@ if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders }
     });
   } catch (e) {
     console.error("sheet-read error", e);
-    return json({ error: e instanceof Error ? e.message : "Unknown error" }, 500);
+    return json({ error: publicMessage(e) }, 500);
   }
 });

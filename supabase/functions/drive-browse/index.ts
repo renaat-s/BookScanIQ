@@ -2,6 +2,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 
 import { corsHeadersFor } from "../_shared/cors.ts";
+import { publicMessage, UserError } from "../_shared/errors.ts";
 
 // Per-request CORS headers; assigned at the top of each request handler.
 let corsHeaders: Record<string, string> = {};
@@ -29,9 +30,8 @@ async function exchangeRefreshToken(refreshToken: string): Promise<string> {
   });
   const data = await res.json();
   if (!res.ok || !data.access_token) {
-    throw new Error(
-      `Google token exchange failed: ${data.error_description || data.error || res.status}`,
-    );
+    console.error("Google token exchange failed:", data.error_description || data.error || res.status);
+    throw new UserError("We couldn't open your Google account. Please sign out, then sign in again.");
   }
   return data.access_token as string;
 }
@@ -68,7 +68,7 @@ if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders }
     const body = await req.json().catch(() => ({}));
     const folderId: string = body.folderId || creds.root_folder_id;
     const pageToken: string | undefined = body.pageToken;
-    if (!folderId) return json({ error: "No folder id" }, 400);
+    if (!/^[\w-]+$/.test(folderId ?? "")) return json({ error: "No folder id" }, 400);
 
     const accessToken = await exchangeRefreshToken(creds.google_refresh_token);
 
@@ -103,11 +103,13 @@ if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders }
 
     if (!metaRes.ok) {
       const t = await metaRes.text();
-      return json({ error: `Drive metadata error: ${t}` }, 502);
+      console.error("Drive metadata error", t);
+      return json({ error: "Google Drive didn't respond. Please try again." }, 502);
     }
     if (!listRes.ok) {
       const t = await listRes.text();
-      return json({ error: `Drive list error: ${t}` }, 502);
+      console.error("Drive list error", t);
+      return json({ error: "Google Drive didn't respond. Please try again." }, 502);
     }
 
     const meta = await metaRes.json();
@@ -126,6 +128,6 @@ if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders }
     });
   } catch (e) {
     console.error("drive-browse error", e);
-    return json({ error: e instanceof Error ? e.message : "Unknown error" }, 500);
+    return json({ error: publicMessage(e) }, 500);
   }
 });

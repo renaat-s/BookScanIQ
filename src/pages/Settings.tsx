@@ -35,6 +35,8 @@ import {
 } from '@/components/ui/alert-dialog';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
+import { openBillingPortal } from '@/lib/billing';
+import { newOAuthState } from '@/lib/oauth-state';
 import { useToast } from '@/hooks/use-toast';
 import {
   Loader2,
@@ -106,10 +108,9 @@ interface Credentials {
   quickbooks_expense_account: string | null;
   quickbooks_income_account: string | null;
   xero_tenant_id: string | null;
-  xero_organization_id: string | null;
-  xero_refresh_token: string | null;
+  xero_connected: boolean | null;
   qb_realm_id: string | null;
-  quickbooks_refresh_token: string | null;
+  quickbooks_connected: boolean | null;
 }
 
 const Settings = () => {
@@ -156,7 +157,7 @@ const Settings = () => {
     const { data } = await supabase
       .from('user_credentials')
       .select(
-        'xero_expense_account, xero_income_account, quickbooks_expense_account, quickbooks_income_account, xero_tenant_id, xero_organization_id, xero_refresh_token, qb_realm_id, quickbooks_refresh_token',
+        'xero_expense_account, xero_income_account, quickbooks_expense_account, quickbooks_income_account, xero_tenant_id, xero_connected, qb_realm_id, quickbooks_connected',
       )
       .eq('user_id', user.id)
       .maybeSingle();
@@ -167,8 +168,8 @@ const Settings = () => {
       setXeroIncome(creds.xero_income_account || '400');
       setQbExpense(creds.quickbooks_expense_account || '');
       setQbIncome(creds.quickbooks_income_account || '');
-      setXeroConnected(!!creds.xero_refresh_token && !!creds.xero_tenant_id);
-      setQbConnected(!!creds.quickbooks_refresh_token && !!creds.qb_realm_id);
+      setXeroConnected(!!creds.xero_connected);
+      setQbConnected(!!creds.quickbooks_connected);
       setXeroTenant(creds.xero_tenant_id);
       setQbRealm(creds.qb_realm_id);
     }
@@ -338,7 +339,7 @@ const Settings = () => {
       `&client_id=${encodeURIComponent(oauthConfig.xero_client_id)}` +
       `&redirect_uri=${encodeURIComponent(redirectUri)}` +
       `&scope=${encodeURIComponent(scopes)}` +
-      `&state=${encodeURIComponent(crypto.randomUUID())}`;
+      `&state=${newOAuthState('xero')}`;
     window.location.href = url;
   };
 
@@ -362,31 +363,17 @@ const Settings = () => {
       `&response_type=code` +
       `&scope=${encodeURIComponent(scopes)}` +
       `&redirect_uri=${encodeURIComponent(redirectUri)}` +
-      `&state=${encodeURIComponent(crypto.randomUUID())}`;
+      `&state=${newOAuthState('quickbooks')}`;
     window.location.href = url;
   };
 
   const disconnect = async (provider: 'xero' | 'quickbooks') => {
     if (!user) return;
-    const updates =
-      provider === 'xero'
-        ? {
-            xero_tenant_id: null,
-            xero_organization_id: null,
-            xero_refresh_token: null,
-          }
-        : {
-            qb_realm_id: null,
-            quickbooks_refresh_token: null,
-          };
-    const { error } = await supabase
-      .from('user_credentials')
-      .update(updates)
-      .eq('user_id', user.id);
+    const { error } = await supabase.rpc('disconnect_provider', { provider });
     if (error) {
       toast({
         title: 'Disconnect Failed',
-        description: error.message,
+        description: 'Please try again.',
         variant: 'destructive',
       });
       return;
@@ -402,10 +389,7 @@ const Settings = () => {
     if (!user) return;
     setDisconnectingGoogle(true);
     try {
-      const { error } = await supabase
-        .from('user_credentials')
-        .update({ google_refresh_token: null })
-        .eq('user_id', user.id);
+      const { error } = await supabase.rpc('disconnect_provider', { provider: 'google' });
       if (error) throw error;
       toast({
         title: 'Google Disconnected',
@@ -422,6 +406,11 @@ const Settings = () => {
     } finally {
       setDisconnectingGoogle(false);
     }
+  };
+
+  const manageSubscription = async () => {
+    const problem = await openBillingPortal();
+    if (problem) toast({ title: 'Subscription', description: problem });
   };
 
   const handleDeleteAccount = async () => {
@@ -509,7 +498,7 @@ const Settings = () => {
                     Accounting Integrations
                   </CardTitle>
                   <CardDescription>
-                    Xero and QuickBooks integrations are available on the Professional and
+                    Xero and QuickBooks integrations are available on the Solo, Professional and
                     Enterprise plans. Upgrade to sync invoices to your accounting software
                     automatically.
                   </CardDescription>
@@ -805,6 +794,20 @@ const Settings = () => {
               </>
             )}
 
+          {!subscription.isDeveloper && (
+            <Card className="shadow-card">
+              <CardHeader>
+                <CardTitle className="text-lg">Subscription</CardTitle>
+                <CardDescription>
+                  Plans renew automatically until cancelled. You can change or cancel yours, and see past invoices, at any time.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <Button variant="outline" onClick={manageSubscription}>Manage or cancel subscription</Button>
+              </CardContent>
+            </Card>
+          )}
+
           {/* Privacy and account */}
           <Card className="shadow-card">
             <CardHeader>
@@ -867,7 +870,7 @@ const Settings = () => {
                 <div>
                   <h3 className="font-medium text-destructive">Delete my account and data</h3>
                   <p className="text-sm text-muted-foreground mt-1">
-                    Permanently deletes your BookScanIQ profile, stored Google/Xero/QuickBooks tokens, scan history, and invoice metadata from our servers. This action is irreversible.
+                    Permanently deletes your BookScanIQ profile, stored Google/Xero/QuickBooks tokens, scan history, and invoice metadata from our servers, and cancels any BookScanIQ subscription straight away. This action is irreversible.
                   </p>
                   <p className="text-sm text-muted-foreground mt-2">
                     <strong>Note:</strong> Files already saved into your own Google Drive and entries written into your own Google Sheets will <strong>not</strong> be deleted, they belong to you and remain in your Google account.
@@ -888,7 +891,7 @@ const Settings = () => {
                     <AlertDialogHeader>
                       <AlertDialogTitle>Delete your account permanently?</AlertDialogTitle>
                       <AlertDialogDescription>
-                        This will permanently remove your account and all associated data from BookScanIQ's servers (profile, stored OAuth tokens, scan jobs, invoice metadata). It cannot be undone. Files in your own Google Drive will not be touched.
+                        This will permanently remove your account and all associated data from BookScanIQ's servers (profile, stored OAuth tokens, scan jobs, invoice metadata) and cancel your subscription. It cannot be undone. Files in your own Google Drive will not be touched.
                       </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>

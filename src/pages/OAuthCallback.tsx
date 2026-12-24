@@ -3,6 +3,8 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { Loader2, CheckCircle2, XCircle } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
+import { functionMessage } from '@/lib/function-error';
+import { isExpectedOAuthState } from '@/lib/oauth-state';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 
@@ -33,9 +35,16 @@ const OAuthCallback = ({ provider }: Props) => {
       const error = searchParams.get('error');
       const realmId = searchParams.get('realmId'); // QuickBooks only
 
+      const expected = isExpectedOAuthState(provider, searchParams.get('state'));
+
       if (error) {
         setStatus('error');
-        setMessage(`Authorization denied: ${error}`);
+        setMessage(`${titleMap[provider]} wasn't connected. You can try again from Settings.`);
+        return;
+      }
+      if (!expected) {
+        setStatus('error');
+        setMessage('This connection was not started from this browser tab. Please start it again from Settings.');
         return;
       }
       if (!code) {
@@ -63,11 +72,7 @@ const OAuthCallback = ({ provider }: Props) => {
       if (invokeErr || (data && data.error)) {
         console.error('OAuth callback error:', invokeErr || data?.error);
         setStatus('error');
-        setMessage(
-          (data?.error as string) ||
-            invokeErr?.message ||
-            'Failed to complete connection.',
-        );
+        setMessage(await functionMessage(invokeErr, data?.error ?? 'Failed to complete connection.'));
         return;
       }
 

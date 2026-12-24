@@ -121,7 +121,7 @@ Deno.serve(async (req) => {
     if (jobError) {
       console.error('Failed to update scan job:', jobError);
       return new Response(
-        JSON.stringify({ error: 'Failed to update scan job', details: jobError.message }),
+        JSON.stringify({ error: 'Failed to update scan job' }),
         { status: 500, headers: { ...corsHeadersFor(req), 'Content-Type': 'application/json' } }
       );
     }

@@ -2,6 +2,7 @@
 // public.ledger_entries table so historical analytics survive sheet edits.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { corsHeadersFor } from "../_shared/cors.ts";
+import { publicMessage, UserError } from "../_shared/errors.ts";
 import { settleLedger } from "../_shared/export-record.ts";
 
 const json = (b: unknown, headers: Record<string, string>, s = 200) =>
@@ -23,7 +24,8 @@ async function exchangeRefreshToken(refreshToken: string): Promise<string> {
   });
   const data = await res.json();
   if (!res.ok || !data.access_token) {
-    throw new Error(`Google token exchange failed: ${data.error_description || data.error || res.status}`);
+    console.error("Google token exchange failed:", data.error_description || data.error || res.status);
+    throw new UserError("We couldn't open your Google account. Please sign out, then sign in again.");
   }
   return data.access_token as string;
 }
@@ -363,6 +365,6 @@ Deno.serve(async (req) => {
     return json({ synced, seen: seenHashes.size }, corsHeaders);
   } catch (e) {
     console.error("sync-ledger-log error", e);
-    return json({ error: e instanceof Error ? e.message : "Unknown error" }, corsHeaders, 500);
+    return json({ error: publicMessage(e) }, corsHeaders, 500);
   }
 });

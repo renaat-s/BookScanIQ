@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import logoImage from "@/assets/InvoiceIQ_Logo.png";
 import nanocloneLogo from "@/assets/nanoclone-logo.png";
+import { COMPANY, companyDetails } from "@/lib/company";
 
 const groups = [
   {
@@ -61,7 +62,11 @@ const Footer = () => (
       </div>
 
       <div className="mt-10 flex flex-col gap-4 border-t pt-6 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
-        <p>© {new Date().getFullYear()} BookScanIQ. All rights reserved.</p>
+        <div className="space-y-1">
+          <p>© {new Date().getFullYear()} BookScanIQ. All rights reserved.</p>
+          <p>{COMPANY.statement}</p>
+          {companyDetails && <p>{companyDetails}</p>}
+        </div>
         <p className="flex items-center gap-3">
           Developed by
           <img src={nanocloneLogo} alt="NANOCLONE Systems" className="h-9 w-auto rounded-sm bg-[hsl(236_38%_14%)] object-contain px-2 py-1" />

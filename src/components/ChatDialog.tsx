@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Send, Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { functionMessage } from "@/lib/function-error";
 import { ChatMessage, EdgeFunctionResponse } from "@/types/document-capture";
 
 interface ChatDialogProps {
@@ -38,8 +39,7 @@ const ChatDialog = ({ open, onOpenChange, userName = "there", receiptData, onCat
         body: { 
           submitCategory: true, 
           category, 
-          receiptData,
-          userName 
+          receiptData
         },
       });
 
@@ -61,11 +61,11 @@ const ChatDialog = ({ open, onOpenChange, userName = "there", receiptData, onCat
 
     try {
       const { data, error } = await supabase.functions.invoke<EdgeFunctionResponse>("chat-assistant", {
-        body: { messages: [...messages, userMessage], userName },
+        body: { messages: [...messages, userMessage] },
       });
 
       if (error) {
-        throw new Error(error.message || "Failed to get response from assistant");
+        throw new Error(await functionMessage(error, "The assistant isn't available right now. Please try again later."));
       }
 
       const response = data as EdgeFunctionResponse;
@@ -77,26 +77,11 @@ const ChatDialog = ({ open, onOpenChange, userName = "there", receiptData, onCat
         };
         setMessages((prev) => [...prev, assistantMessage]);
 
-        // Check if the assistant has determined a category
-        const content = response.choices[0].message.content.toLowerCase();
-        const categoryPatterns = [
-          /categorized as\s+([a-z\s/]+)/i,
-          /category:\s*([a-z\s/]+)/i,
-          /this is a\s+([a-z\s/]+)/i,
-          /type:\s*([a-z\s/]+)/i,
-        ];
-        
-        for (const pattern of categoryPatterns) {
-          const match = content.match(pattern);
-          if (match) {
-            const extractedCategory = match[1].trim();
-            // Submit to n8n backend
-            await submitCategoryToN8n(extractedCategory);
-            setTimeout(() => {
-              onCategorize(extractedCategory);
-            }, 1000);
-            break;
-          }
+        // The server only ever names a category from its own list
+        const { category } = response;
+        if (category) {
+          await submitCategoryToN8n(category);
+          setTimeout(() => onCategorize(category), 1000);
         }
       } else {
         throw new Error("Invalid response format from assistant");
@@ -165,13 +150,18 @@ const ChatDialog = ({ open, onOpenChange, userName = "there", receiptData, onCat
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={handleKeyDown}
+            aria-label="Your reply"
+            maxLength={1000}
             placeholder="Type your response..."
             disabled={isLoading}
           />
-          <Button onClick={handleSend} disabled={isLoading || !input.trim()}>
+          <Button onClick={handleSend} aria-label="Send">
             <Send className="h-4 w-4" />
           </Button>
         </div>
+        <p className="text-sm">
+          Replies are written by AI (Google Gemini) and can be wrong. Please don't include sensitive personal details.
+        </p>
       </DialogContent>
     </Dialog>
   );
