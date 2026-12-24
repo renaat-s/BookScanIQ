@@ -14,6 +14,81 @@ export type Database = {
   }
   public: {
     Tables: {
+      accounting_exports: {
+        Row: {
+          amount: number | null
+          claimed_at: string | null
+          claimed_by: string | null
+          created_at: string
+          currency: string | null
+          decision: string | null
+          decision_currency: string | null
+          detail: string | null
+          doc_key: string
+          drive_file_id: string
+          entry_type: string | null
+          export_ref: string
+          id: string
+          invoice_number: string | null
+          platform: string
+          platform_entry_id: string | null
+          reason: string | null
+          status: string
+          updated_at: string
+          user_id: string
+          vendor: string | null
+          version: number
+        }
+        Insert: {
+          amount?: number | null
+          claimed_at?: string | null
+          claimed_by?: string | null
+          created_at?: string
+          currency?: string | null
+          decision?: string | null
+          decision_currency?: string | null
+          detail?: string | null
+          doc_key: string
+          drive_file_id: string
+          entry_type?: string | null
+          export_ref: string
+          id?: string
+          invoice_number?: string | null
+          platform: string
+          platform_entry_id?: string | null
+          reason?: string | null
+          status: string
+          updated_at?: string
+          user_id: string
+          vendor?: string | null
+          version?: number
+        }
+        Update: {
+          amount?: number | null
+          claimed_at?: string | null
+          claimed_by?: string | null
+          created_at?: string
+          currency?: string | null
+          decision?: string | null
+          decision_currency?: string | null
+          detail?: string | null
+          doc_key?: string
+          drive_file_id?: string
+          entry_type?: string | null
+          export_ref?: string
+          id?: string
+          invoice_number?: string | null
+          platform?: string
+          platform_entry_id?: string | null
+          reason?: string | null
+          status?: string
+          updated_at?: string
+          user_id?: string
+          vendor?: string | null
+          version?: number
+        }
+        Relationships: []
+      }
       alert_dismissals: {
         Row: {
           alert_key: string
@@ -187,6 +262,8 @@ export type Database = {
           category: string | null
           created_at: string
           currency: string | null
+          currency_assumed: boolean
+          invoice_number: string | null
           document_type: string | null
           drive_file_id: string | null
           entry_date: string | null
@@ -212,6 +289,8 @@ export type Database = {
           category?: string | null
           created_at?: string
           currency?: string | null
+          currency_assumed?: boolean
+          invoice_number?: string | null
           document_type?: string | null
           drive_file_id?: string | null
           entry_date?: string | null
@@ -237,6 +316,8 @@ export type Database = {
           category?: string | null
           created_at?: string
           currency?: string | null
+          currency_assumed?: boolean
+          invoice_number?: string | null
           document_type?: string | null
           drive_file_id?: string | null
           entry_date?: string | null

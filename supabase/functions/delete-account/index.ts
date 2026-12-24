@@ -44,6 +44,7 @@ if (req.method === 'OPTIONS') {
       const { error } = await adminClient.from(table).delete().eq('user_id', user.id);
       if (error) console.error(`Failed to delete ${table} rows:`, error.message);
     };
+    await wipe('accounting_exports');
     await wipe('ledger_entries');
     await wipe('invoices');
     await wipe('audit_events');

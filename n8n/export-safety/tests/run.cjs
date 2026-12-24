@@ -1,0 +1,177 @@
+// Runs both patched workflows in a local n8n against stand-in services and a throwaway database.
+// Needs: PostgreSQL tools, n8n installed globally, and TOOLS = a node_modules folder with esbuild.
+// Usage: node run.cjs     (after ../patch.cjs). Runs the three parts side by side; "node run.cjs scan" runs one.
+const { execFileSync, spawn, spawnSync } = require("child_process");
+const fs = require("fs"), path = require("path");
+const build = require("./build.cjs");
+const PARTS = ["scan", "queue", "answers"], PART = process.argv[2];
+if (!PART) {
+  Promise.all(PARTS.map((p) => new Promise((done) => {
+    const c = spawn(process.execPath, [__filename, p], { env: process.env }); let o = "";
+    c.stdout.on("data", (d) => (o += d)); c.stderr.on("data", (d) => (o += d));
+    c.on("close", (code) => { console.log(`== ${p}\n${o}`); done(code); });
+  }))).then((codes) => process.exit(codes.some(Boolean) ? 1 : 0));
+  return;
+}
+const N = PARTS.indexOf(PART);
+const repo = path.join(__dirname, "../../.."), T = path.join(__dirname, "t", PART);
+const PG = process.env.PG_BIN || "C:/Program Files/PostgreSQL/17/bin";
+const N8N = process.env.N8N_DIR || path.join(process.env.APPDATA || "", "npm/node_modules/n8n");
+const TOOLS = process.env.TOOLS || path.join(repo, "node_modules");
+const PORT = 8931 + N, DBPORT = 54399 + N, USER = "11111111-1111-4111-8111-111111111111", OTHER = "22222222-2222-4222-8222-222222222222";
+const db = `postgres://postgres@127.0.0.1:${DBPORT}/postgres`;
+process.env.TEST_DB = db; process.env.TEST_USER = USER; process.env.PG_MODULE = path.join(N8N, "node_modules/pg");
+fs.rmSync(T, { recursive: true, force: true }); fs.mkdirSync(T, { recursive: true });
+
+let failed = 0;
+const ok = (name, cond, info) => { console.log(cond ? "PASS" : "FAIL", name, cond ? "" : JSON.stringify(info)); if (!cond) failed++; };
+const base = `http://127.0.0.1:${PORT}`;
+const get = (p) => fetch(base + p).then((r) => r.json());
+const set = (o) => fetch(base + "/set", { method: "POST", body: JSON.stringify(o) });
+
+(async () => {
+  execFileSync(PG + "/initdb.exe", ["-D", T + "/pg", "-U", "postgres", "-A", "trust", "-E", "UTF8", "--no-sync"], { stdio: "ignore" });
+  spawnSync(PG + "/pg_ctl.exe", ["-D", T + "/pg", "-o", `-p ${DBPORT} -c listen_addresses=127.0.0.1`, "-l", T + "/pg.log", "-w", "start"], { stdio: "ignore" });
+  let server;
+  const { pool } = require("./supabase-shim.cjs");
+  const sql = async (s, a) => (await pool.query(s, a)).rows;
+  try {
+    await sql(`create role anon; create role authenticated; create role service_role bypassrls; create schema auth; create schema extensions;
+      create table auth.users (id uuid primary key, email text, raw_user_meta_data jsonb, created_at timestamptz default now());
+      create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('test.uid', true), '')::uuid $$;
+      create function auth.role() returns text language sql stable as $$ select current_user::text $$;
+      grant usage on schema auth, public to anon, authenticated, service_role; create publication supabase_realtime;`);
+    const dir = path.join(repo, "supabase/migrations"), skipped = [];
+    for (const f of fs.readdirSync(dir).sort()) {
+      try { await sql(fs.readFileSync(path.join(dir, f), "utf8")); } catch (e) { skipped.push(f + ": " + e.message); }
+    }
+    ok("new migration applies on top of the existing ones", !skipped.some((s) => s.startsWith("20261224")), skipped);
+    await sql(`insert into auth.users (id, email) values ($1,'a@test'), ($2,'b@test')`, [USER, OTHER]);
+    await sql(`insert into profiles (user_id) values ($1),($2) on conflict do nothing`, [USER, OTHER]);
+    await sql(`insert into user_credentials (user_id, google_refresh_token, user_spreadsheet_id, xero_refresh_token, xero_tenant_id, quickbooks_refresh_token, qb_realm_id)
+      values ($1,'g','sh','X','T','Q','R') on conflict (user_id) do update set google_refresh_token='g', user_spreadsheet_id='sh', xero_refresh_token='X', xero_tenant_id='T', quickbooks_refresh_token='Q', qb_realm_id='R'`, [USER]);
+
+    const esbuild = require(path.join(TOOLS, "esbuild"));
+    for (const f of ["review-gate", "sync-ledger-log"]) {
+      await esbuild.build({ entryPoints: [path.join(repo, "supabase/functions", f, "index.ts")], outfile: `${T}/${f}.cjs`, bundle: true, platform: "node", format: "cjs", logLevel: "error",
+        plugins: [{ name: "shim", setup: (b) => b.onResolve({ filter: /supabase-js/ }, () => ({ path: path.join(__dirname, "supabase-shim.cjs"), external: true })) }] });
+    }
+    server = spawn(process.execPath, [path.join(__dirname, "server.cjs")], { env: { ...process.env, PORT, FN_DIR: T }, stdio: ["ignore", "pipe", "inherit"] });
+    await new Promise((r) => server.stdout.once("data", r));
+
+    const env = { ...process.env, N8N_USER_FOLDER: T + "/home", N8N_DIAGNOSTICS_ENABLED: "false", N8N_VERSION_NOTIFICATIONS_ENABLED: "false", N8N_RUNNERS_ENABLED: "false", N8N_LOG_LEVEL: "error" };
+    const n8n = (...a) => new Promise((res) => {
+      const p = spawn(process.execPath, [path.join(N8N, "bin/n8n"), ...a], { env }); let o = "";
+      p.stdout.on("data", (d) => (o += d)); p.stderr.on("data", (d) => (o += d));
+      p.on("close", (code) => { fs.appendFileSync(T + "/n8n.log", `\n### ${a}\n${o}`); res({ code, o }); });
+    });
+    for (const [w, f] of [["v4", "Invoice IQ V4 - export safety.json"], ["sweep", "InvoiceIQ Approved Export Sweep - export safety.json"]]) {
+      fs.writeFileSync(`${T}/${w}.json`, build(w, path.join(__dirname, "../out", f), PORT, USER));
+      await n8n("import:workflow", `--input=${T}/${w}.json`);
+    }
+    const doc = (v, n, a, t, d = "10/12/2026") => ({ json: { "Invoice Vendor": v, "Invoice Number": n, "Invoice Total": a, "Invoice Date": d, "Invoice Type": t, "Invoice Category": "c", year: 2026, monthNumber: "12", monthName: "December", monthFolder: "12_December" },
+      binary: { data: { data: Buffer.from(`${v}${n}${a}${t}`).toString("base64"), mimeType: "application/pdf", fileName: "a.pdf" } } });
+    const scan = async (docs, fault = {}) => { await set({ feed: docs, fault }); const r = await n8n("execute", "--id=test-v4"); await set({ fault: {} }); if (r.code && !/circular structure/.test(r.o)) console.log("  n8n:", r.o.slice(0, 400)); return get("/state"); };
+    const night = async (fault = {}) => { await set({ fault }); const r = await n8n("execute", "--id=test-sweep"); await set({ fault: {} }); if (r.code && !/circular structure/.test(r.o)) console.log("  n8n:", r.o.slice(0, 400)); return get("/state"); };
+    const rec = async (platform, vendor, type) => (await sql(`select * from accounting_exports where platform=$1 and vendor=$2 and ($3::text is null or entry_type=$3)`, [platform, vendor, type ?? null]))[0];
+    const size = (s) => [s.xero.length, s.bills.length, s.invs.length].join();
+    const count = (s, v) => [s.xero.filter((x) => x.Contact.Name === v).length, [...s.bills, ...s.invs].filter((x) => (x.VendorRef || x.CustomerRef).name?.startsWith(v)).length].join();
+    const sync = () => fetch(base + "/functions/v1/sync-ledger-log", { method: "POST", body: '{"force":true}' }).then((r) => r.json());
+    /** Runs SQL the way the signed-in user's browser would. */
+    const as = async (role, uid, s, a) => { const c = await pool.connect(); try { await c.query("begin"); await c.query(`set local role ${role}`); await c.query("select set_config('test.uid', $1, true)", [uid]); const r = await c.query(s, a); await c.query("commit"); return r; } catch (e) { await c.query("rollback"); return { error: e.message, rowCount: 0 }; } finally { c.release(); } };
+
+    const first = [doc("O'Brien & Sons", "INV/001", "£120.00", "Expense"), doc("Resend", "Z9REUTPH-0003", "$20.00 USD", "Income"), doc("Resend", "Z9REUTPH-0003", "$20.00 USD", "Expense"), doc("MyClaw", null, "10", "Expense"), doc("Acme", "AC-77", "£50.00", "Income"), { json: Object.fromEntries(Object.keys(doc().json).map((k) => [k, null])), binary: doc().binary }];
+    const seven = [...first, doc("Seven", "S-700", "£70.00", "Expense")];
+    const queue = (on) => sql(`update profiles set review_queue_enabled = $2 where user_id = $1`, [USER, on]);
+    const clean = async () => ok("nothing is left half way", (await sql("select 1 from accounting_exports where status='posting'")).length === 0, await sql("select vendor,platform from accounting_exports where status='posting'"));
+    const all = () => sql("select vendor,platform,entry_type,status,reason,detail,decision from accounting_exports order by 1,2");
+    let s;
+
+    if (PART === "scan") {
+      s = await scan(first, { lost: "xero" });
+      ok("scan posts the two clear documents once each, although Xero's first answer was lost", size(s) === "2,1,1", [size(s), s.xero]);
+      ok("unreadable document still goes to the Uncategorized folder", s.files.some((f) => f.parents?.includes("uncat")), s.files);
+      ok("same invoice read both ways is held", (await sql(`select 1 from accounting_exports where vendor='Resend' and status='held' and reason='income_or_expense'`)).length === 4, await all());
+      ok("no currency shown is held", (await rec("xero", "MyClaw"))?.reason === "currency" && (await rec("quickbooks", "MyClaw"))?.reason === "currency", await all());
+      s = await scan(seven, { xeroLookup: true, lost: "quickbooks" });
+      ok("scanning again adds nothing to the first documents", size(s) === "2,2,1", size(s));
+      ok("Xero unavailable: nothing posted there; QuickBooks posted once with its answer lost", count(s, "Seven") === "0,1" && (await rec("xero", "Seven")).reason === "no_answer" && ["posted", "failed"].includes((await rec("quickbooks", "Seven")).status) && (await rec("quickbooks", "Seven")).reason !== "rejected", await all());
+      s = await scan(seven);
+      ok("next scan completes Xero only, and confirms QuickBooks", count(s, "Seven") === "1,1" && (await rec("quickbooks", "Seven")).status === "posted" && size(s) === "3,2,1", [size(s), await all()]);
+      s = await scan([doc("Gated", "G-100", "£5.00", "Expense")], { gate: true });
+      ok("no answer from BookScanIQ means nothing is posted", count(s, "Gated") === "0,0", count(s, "Gated"));
+      s = await scan([doc("Sterling", "ST-18", "£18.00", "Expense")], { multiCurrency: true });
+      const st18 = await rec("quickbooks", "Sterling");
+      ok("QuickBooks refusal is recorded with its reason", st18.reason === "rejected" && /Multi Currency/.test(st18.detail) && (await rec("xero", "Sterling")).status === "posted", await all());
+      await clean();
+
+      // Two runs asking about the same document at the same moment.
+      const ask = (runId) => fetch(base + "/functions/v1/review-gate", { method: "POST", body: JSON.stringify({ action: "check", platform: "xero", runId, userId: USER, driveFileId: "race", document: { vendor: "Race", number: "R-100", amount: "£1.00", type: "Expense" } }) }).then((r) => r.json());
+      const race = await Promise.all(["a", "b", "c", "d"].map(ask));
+      ok("only one of several simultaneous runs may post", race.filter((r) => r.approved).length === 1, race);
+    }
+
+    if (PART === "queue") {
+      s = await scan(seven);
+      ok("scan posts the clear documents", size(s) === "3,2,1", size(s));
+      await sql(`delete from accounting_exports where vendor in ('Acme','Seven')`);
+      s = await scan(seven);
+      ok("documents posted before the change are recognised, not repeated", size(s) === "3,2,1" && (await rec("xero", "Seven")).reason === "already_there", [size(s), await all()]);
+      await sync();
+      const led = await sql("select vendor, type, invoice_number, currency_assumed, exported_at is not null as exported, reviewed_at from ledger_entries order by vendor, type");
+      ok("ledger shows posted documents as exported and the rest not", led.filter((l) => l.exported).map((l) => l.vendor).join() === "Acme,O'Brien & Sons,Seven", led);
+      await queue(true);
+      s = await night();
+      ok("turning the review queue on reposts nothing", size(s) === "3,2,1", size(s));
+      s = await scan([doc("Queued", "Q-900", "£9.00", "Expense"), doc("Nonum", null, "£8.00", "Income")]);
+      ok("queue on: a scan posts nothing unapproved", size(s) === "3,2,1", size(s));
+      await sync();
+      await as("authenticated", USER, `update ledger_entries set review_status='approved' where vendor in ('Queued','Nonum')`);
+      s = await night({ lost: "xero" });
+      const x = (v) => s.xero.find((i) => i.Contact.Name === v);
+      ok("approved documents go out once, under their permanent reference and right date", count(s, "Queued") === "1,1" && count(s, "Nonum") === "1,1" && x("Queued").InvoiceNumber === "Q-900" && /^BSQ-\d{12}$/.test(x("Nonum").Reference) && x("Queued").Date === "2026-12-10", s.xero.slice(-2));
+      s = await night();
+      ok("the next night confirms the lost answer without posting again", count(s, "Queued") === "1,1" && count(s, "Nonum") === "1,1" && (await sql(`select count(*)::int n from ledger_entries where vendor in ('Queued','Nonum') and exported_at is not null`))[0].n === 2, [size(s), await all()]);
+      // The sheet row was edited, so the ledger gave it a new ID and forgot it was exported.
+      await sql(`update ledger_entries set exported_at = null, id = gen_random_uuid(), reviewed_at = now() where vendor = 'Queued'`);
+      await scan([doc("Queued", "Q-900", "£9.00", "Expense")]);
+      s = await night();
+      ok("another scan, and an edited sheet row, add nothing", size(s) === "5,3,2", size(s));
+      await clean();
+    }
+
+    if (PART === "answers") {
+      await scan(first);
+      await sync();
+      ok("the user can answer", (await as("authenticated", USER, `update accounting_exports set decision_currency='USD' where vendor='MyClaw'`)).rowCount === 2, "");
+      await as("authenticated", USER, `update accounting_exports set decision='send' where vendor='Resend' and entry_type='expense'`);
+      await as("authenticated", USER, `update accounting_exports set decision='skip' where vendor='Resend' and entry_type='income'`);
+      s = await night();
+      ok("answered documents go out that night with the queue off", count(s, "MyClaw") === "1,1" && s.xero.find((i) => i.Contact.Name === "MyClaw").CurrencyCode === "USD", [size(s), await all()]);
+      ok("only the chosen side of the pair is posted", count(s, "Resend") === "1,1" && s.xero.find((i) => i.Contact.Name === "Resend").Type === "ACCPAY", await all());
+      s = await night();
+      ok("another night adds nothing", size(s) === "4,3,1", size(s));
+
+      // An unrelated entry already uses the same number.
+      const clashDoc = [doc("Clash", "C-55", "£55.00", "Expense")];
+      await set({ xero: [...s.xero, { Type: "ACCPAY", InvoiceID: "mine", InvoiceNumber: "C-55", Total: 99, Contact: { Name: "Clash" } }] });
+      s = await scan(clashDoc);
+      ok("same number, different amount: held for the user", (await rec("xero", "Clash")).reason === "different_entry" && count(s, "Clash") === "1,1", await all());
+      await as("authenticated", USER, `update accounting_exports set decision='send' where vendor='Clash' and platform='xero'`);
+      s = await scan(clashDoc);
+      ok("user says it is separate: posted under its own reference", count(s, "Clash") === "2,1" && (await rec("xero", "Clash")).status === "posted", await all());
+
+      ok("other users see nothing", (await as("authenticated", OTHER, "select * from accounting_exports")).rowCount === 0, "");
+      ok("visitors see nothing", Boolean((await as("anon", "", "select * from accounting_exports")).error), "");
+      ok("a user cannot change a result", Boolean((await as("authenticated", USER, "update accounting_exports set status='posted'")).error), "");
+      ok("a user cannot answer for someone else", (await as("authenticated", OTHER, "update accounting_exports set decision='send'")).rowCount === 0, "");
+      await clean();
+    }
+    fs.writeFileSync(T + "/state.json", JSON.stringify(s, null, 1));
+  } catch (e) { console.error(e); failed++; }
+  finally {
+    server?.kill(); await pool.end().catch(() => {});
+    spawnSync(PG + "/pg_ctl.exe", ["-D", T + "/pg", "-m", "immediate", "stop"], { stdio: "ignore" });
+    console.log(failed ? `${failed} FAILED` : "ALL PASSED"); process.exit(failed ? 1 : 0);
+  }
+})();

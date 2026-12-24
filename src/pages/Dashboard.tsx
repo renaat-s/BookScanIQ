@@ -3,6 +3,7 @@ import { Helmet } from "react-helmet-async";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { useExportIssues } from "@/hooks/useExportIssues";
 import { useAuth } from "@/contexts/AuthContext";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
@@ -36,6 +37,9 @@ import { useAlerts } from "@/hooks/useAlerts";
 import { canUseAdvancedAnalytics } from "@/lib/stripe-plans";
 import { currencyFromText, dominantCurrency, formatMoney as formatCurrency } from "@/lib/currency";
 const AlertsTab = lazy(() => import("@/components/alerts/AlertsTab"));
+const ExportIssues = lazy(() =>
+  import("@/components/review/ExportIssues").then((m) => ({ default: m.ExportIssues })),
+);
 const ReviewQueueTab = lazy(() => import("@/components/review/ReviewQueueTab"));
 
 interface Invoice {
@@ -100,6 +104,7 @@ const Dashboard = () => {
     (subscription.isDeveloper || canUseAdvancedAnalytics(subscription.tier)
       ? alertAnomalies.length
       : 0);
+  const exportIssues = useExportIssues();
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -500,7 +505,7 @@ const Dashboard = () => {
                   )}
                 </TabsTrigger>
                 <TabsTrigger value="review" className={tabClass}>
-                  Review
+                  Review{exportIssues.waiting > 0 ? ` (${exportIssues.waiting})` : ""}
                 </TabsTrigger>
                 <TabsTrigger value="audit" className={tabClass}>
                   Audit log
@@ -710,6 +715,7 @@ const Dashboard = () => {
                   </div>
                 }
               >
+                <ExportIssues {...exportIssues} />
                 <ReviewQueueTab />
               </Suspense>
             </TabsContent>

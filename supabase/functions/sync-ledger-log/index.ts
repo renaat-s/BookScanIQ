@@ -2,6 +2,7 @@
 // public.ledger_entries table so historical analytics survive sheet edits.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { corsHeadersFor } from "../_shared/cors.ts";
+import { settleLedger } from "../_shared/export-record.ts";
 
 const json = (b: unknown, headers: Record<string, string>, s = 200) =>
   new Response(JSON.stringify(b), { status: s, headers: { ...headers, "Content-Type": "application/json" } });
@@ -212,6 +213,7 @@ Deno.serve(async (req) => {
         colIdx.date = r.findIndex((c) => c === "date" || c.includes("date"));
         colIdx.vendor = r.findIndex((c) => c === "vendor" || c.includes("vendor") || c === "merchant" || c === "supplier");
         colIdx.link = r.findIndex((c) => c.includes("link") || c.includes("url") || c === "file");
+        colIdx.number = r.findIndex((c) => c.includes("number"));
         colIdx.docType = r.findIndex((c) => c.includes("document") || c === "kind");
         break;
       }
@@ -248,7 +250,8 @@ Deno.serve(async (req) => {
       const amountRaw = r[colIdx.amount];
       const amt = parseNum(amountRaw);
       // Currency comes from the raw amount string; fall back to the user default.
-      const currency = detectCurrency(amountRaw) ?? defaultCurrency;
+      const statedCurrency = detectCurrency(amountRaw);
+      const currency = statedCurrency ?? defaultCurrency;
       const vendor = colIdx.vendor >= 0 ? String(r[colIdx.vendor] ?? "").trim() : "";
       const link = colIdx.link >= 0 ? r[colIdx.link] : null;
       const fileId = extractDriveFileId(link);
@@ -292,6 +295,9 @@ Deno.serve(async (req) => {
         amount: Math.abs(amt),
         vendor: vendor || null,
         currency,
+        // The export holds these back until the user says which currency it was.
+        currency_assumed: statedCurrency === null,
+        invoice_number: colIdx.number >= 0 ? String(r[colIdx.number] ?? "").trim() || null : null,
         document_type: fileTypeFromRow(r),
         drive_file_id: fileId,
         source: "sheet_sync",
@@ -332,6 +338,9 @@ Deno.serve(async (req) => {
         synced += chunk.length;
       }
     }
+
+    // Documents a scan already sent to Xero / QuickBooks must not look unsent here.
+    await settleLedger(admin, user.id).catch((e) => console.error("settleLedger failed", e));
 
     // Mark rows not seen this run as no longer present in sheet (they're kept
     // in the log — the point of the permanent log — but flagged).
