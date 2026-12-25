@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Menu, LogOut, Trash2, ChevronDown, Settings, LayoutDashboard, Brain } from "lucide-react";
+import { Menu, LogOut, Trash2, ChevronDown, Settings, LayoutDashboard, Brain, ScanLine } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import logoImage from "@/assets/InvoiceIQ_Logo.png";
 import { useAuth } from "@/contexts/AuthContext";
@@ -103,6 +103,15 @@ const Header = () => {
                 Dashboard
               </Link>
             )}
+            {user && (
+              <Link
+                to="/detect-invoices"
+                aria-current={isActive("/detect-invoices") ? "page" : undefined}
+                className={navLink("/detect-invoices")}
+              >
+                Scan inbox
+              </Link>
+            )}
             {publicLinks.map(({ to, label }) => (
               <Link key={to} to={to} aria-current={isActive(to) ? "page" : undefined} className={navLink(to)}>
                 {label}
@@ -174,6 +183,13 @@ const Header = () => {
                     <button onClick={() => void openDashboard()} className={sheetItem}>
                       <LayoutDashboard className="h-5 w-5" /> Dashboard
                     </button>
+                  </SheetClose>
+                )}
+                {user && (
+                  <SheetClose asChild>
+                    <Link to="/detect-invoices" aria-current={isActive("/detect-invoices") ? "page" : undefined} className={sheetItem}>
+                      <ScanLine className="h-5 w-5" /> Scan inbox
+                    </Link>
                   </SheetClose>
                 )}
                 {publicLinks.map(({ to, label }) => (

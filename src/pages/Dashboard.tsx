@@ -448,10 +448,20 @@ const Dashboard = () => {
             <h1 className="break-words text-3xl font-semibold sm:text-4xl">Welcome back, {firstName}</h1>
             <p className="mt-1.5 text-muted-foreground">Last synced: {relativeTime(lastSyncAt)}</p>
           </div>
-          <Button onClick={handleRefresh} variant="outline" className="gap-2 self-start sm:self-auto">
-            <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
-            Refresh
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button onClick={() => navigate("/detect-invoices")} className="gap-2">
+              <ScanLine className="h-4 w-4" />
+              Scan my inbox
+            </Button>
+            <Button onClick={() => navigate("/capture-invoices")} variant="outline" className="gap-2">
+              <Upload className="h-4 w-4" />
+              Capture an invoice
+            </Button>
+            <Button onClick={handleRefresh} variant="outline" className="gap-2">
+              <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
+              Refresh
+            </Button>
+          </div>
         </header>
 
         <div className="container mx-auto max-w-6xl px-4 sm:px-6 py-6 sm:py-8 space-y-6 sm:space-y-8">
