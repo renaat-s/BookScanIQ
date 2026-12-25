@@ -17,6 +17,7 @@ const docFrom = (d: Record<string, unknown>, fileId: string): Doc => ({
   number: d.number == null ? null : String(d.number),
   amount: parseMoney(d.amount),
   type: entryType(d.type),
+  refund: d.refund === true,
 });
 
 const json = (b: unknown, headers: Record<string, string>, s = 200) =>
@@ -130,7 +131,8 @@ Deno.serve(async (req) => {
           .maybeSingle();
         if (rowError) throw rowError;
         // With the queue on, only an entry a person approved, read the same way, may go out from a scan.
-        if (gateEnabled && !(row?.review_status === "approved" && row.reviewed_at && row.type === doc.type)) {
+        // A refund is recorded even then: it is always held, and the nightly export must know what it is.
+        if (gateEnabled && !doc.refund && !(row?.review_status === "approved" && row.reviewed_at && row.type === doc.type)) {
           return refuse("review");
         }
         if (row?.review_status === "rejected") return refuse("rejected");

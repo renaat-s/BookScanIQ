@@ -3,6 +3,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { canUseAdvancedAnalytics } from "@/lib/stripe-plans";
 import { useScanUsage } from "@/hooks/useScanUsage";
 import { useLedgerLog } from "@/hooks/useLedgerLog";
+import { countedEntries } from "@/lib/ledger";
 import BasicAnalytics from "./BasicAnalytics";
 import AdvancedAnalytics from "./AdvancedAnalytics";
 import { Card, CardContent } from "@/components/ui/card";
@@ -14,7 +15,8 @@ const AnalyticsTab = () => {
   const { subscription } = useAuth();
   const navigate = useNavigate();
   const usage = useScanUsage();
-  const { entries, loading, syncing, sync } = useLedgerLog();
+  const { entries: log, loading, syncing, sync } = useLedgerLog();
+  const entries = useMemo(() => countedEntries(log), [log]);
 
   const advanced = subscription.isDeveloper || canUseAdvancedAnalytics(subscription.tier);
 

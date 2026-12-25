@@ -1,6 +1,6 @@
 // Runs both patched workflows in a local n8n against stand-in services and a throwaway database.
 // Needs: PostgreSQL tools, n8n installed globally, and TOOLS = a node_modules folder with esbuild.
-// Usage: node run.cjs     (after ../patch.cjs). Runs the three parts side by side; "node run.cjs scan" runs one.
+// Usage: node run.cjs     (after ../patch-scan-fixes.cjs). Runs the three parts side by side; "node run.cjs scan" runs one.
 const { execFileSync, spawn, spawnSync } = require("child_process");
 const fs = require("fs"), path = require("path");
 const build = require("./build.cjs");
@@ -65,12 +65,13 @@ const set = (o) => fetch(base + "/set", { method: "POST", body: JSON.stringify(o
       p.stdout.on("data", (d) => (o += d)); p.stderr.on("data", (d) => (o += d));
       p.on("close", (code) => { fs.appendFileSync(T + "/n8n.log", `\n### ${a}\n${o}`); res({ code, o }); });
     });
-    for (const [w, f] of [["v4", "Invoice IQ V4 - export safety.json"], ["sweep", "InvoiceIQ Approved Export Sweep - export safety.json"]]) {
-      fs.writeFileSync(`${T}/${w}.json`, build(w, path.join(__dirname, "../out", f), PORT, USER));
+    for (const [w, f] of [["v4", "Invoice IQ V4 - scan fixes.json"], ["sweep", "InvoiceIQ Approved Export Sweep - scan fixes.json"]]) {
+      fs.writeFileSync(`${T}/${w}.json`, build(w, path.join(__dirname, "../out/scan-fixes", f), PORT, USER));
       await n8n("import:workflow", `--input=${T}/${w}.json`);
     }
     const doc = (v, n, a, t, d = "10/12/2026") => ({ json: { "Invoice Vendor": v, "Invoice Number": n, "Invoice Total": a, "Invoice Date": d, "Invoice Type": t, "Invoice Category": "c", year: 2026, monthNumber: "12", monthName: "December", monthFolder: "12_December" },
       binary: { data: { data: Buffer.from(`${v}${n}${a}${t}`).toString("base64"), mimeType: "application/pdf", fileName: "a.pdf" } } });
+    const refund = (...a) => { const d = doc(...a); d.json["Is Refund"] = true; return d; };
     const scan = async (docs, fault = {}) => { await set({ feed: docs, fault }); const r = await n8n("execute", "--id=test-v4"); await set({ fault: {} }); if (r.code && !/circular structure/.test(r.o)) console.log("  n8n:", r.o.slice(0, 400)); return get("/state"); };
     const night = async (fault = {}) => { await set({ fault }); const r = await n8n("execute", "--id=test-sweep"); await set({ fault: {} }); if (r.code && !/circular structure/.test(r.o)) console.log("  n8n:", r.o.slice(0, 400)); return get("/state"); };
     const rec = async (platform, vendor, type) => (await sql(`select * from accounting_exports where platform=$1 and vendor=$2 and ($3::text is null or entry_type=$3)`, [platform, vendor, type ?? null]))[0];
@@ -100,9 +101,19 @@ const set = (o) => fetch(base + "/set", { method: "POST", body: JSON.stringify(o
       ok("next scan completes Xero only, and confirms QuickBooks", count(s, "Seven") === "1,1" && (await rec("quickbooks", "Seven")).status === "posted" && size(s) === "3,2,1", [size(s), await all()]);
       s = await scan([doc("Gated", "G-100", "£5.00", "Expense")], { gate: true });
       ok("no answer from BookScanIQ means nothing is posted", count(s, "Gated") === "0,0", count(s, "Gated"));
+      const before = s.uploads;
       s = await scan([doc("Sterling", "ST-18", "£18.00", "Expense")], { multiCurrency: true });
       const st18 = await rec("quickbooks", "Sterling");
       ok("QuickBooks refusal is recorded with its reason", st18.reason === "rejected" && /Multi Currency/.test(st18.detail) && (await rec("xero", "Sterling")).status === "posted", await all());
+      ok("no bill means no PDF uploaded to QuickBooks", s.uploads === before && count(s, "Sterling") === "1,0", [before, s.uploads]);
+      s = await scan([doc("Sterling", "ST-18", "£18.00", "Expense")]);
+      ok("once QuickBooks accepts it, the bill and its PDF go in once", s.uploads === before + 1 && count(s, "Sterling") === "1,1", [before, s.uploads, await all()]);
+
+      // The live case: earlier scans held the refund as "income or expense". Now it is known to be a refund.
+      s = await scan([refund("Resend", "Z9REUTPH-0003", "$20.00 USD", "Income"), first[2]]);
+      ok("a refund is held as a refund, and the purchase itself goes out once", count(s, "Resend") === "1,1" && s.xero.find((x) => x.Contact.Name === "Resend").Type === "ACCPAY" && (await rec("xero", "Resend", "income")).reason === "refund" && (await rec("quickbooks", "Resend", "income")).reason === "refund", await all());
+      s = await scan([doc("Newco", "N-501", "£5.01", "Expense"), refund("Newco", "N-501", "£5.01", "Income")]);
+      ok("purchase and refund found together: one bill, one held refund", count(s, "Newco") === "1,1" && (await rec("xero", "Newco", "income")).reason === "refund", await all());
       await clean();
 
       // Two runs asking about the same document at the same moment.
@@ -132,6 +143,19 @@ const set = (o) => fetch(base + "/set", { method: "POST", body: JSON.stringify(o
       ok("approved documents go out once, under their permanent reference and right date", count(s, "Queued") === "1,1" && count(s, "Nonum") === "1,1" && x("Queued").InvoiceNumber === "Q-900" && /^BSQ-\d{12}$/.test(x("Nonum").Reference) && x("Queued").Date === "2026-12-10", s.xero.slice(-2));
       s = await night();
       ok("the next night confirms the lost answer without posting again", count(s, "Queued") === "1,1" && count(s, "Nonum") === "1,1" && (await sql(`select count(*)::int n from ledger_entries where vendor in ('Queued','Nonum') and exported_at is not null`))[0].n === 2, [size(s), await all()]);
+      // Refunds and refusals with the queue on.
+      await scan([refund("Backpay", "BP-300", "£3.00", "Income")]);
+      ok("queue on: a refund is recorded as one", (await rec("xero", "Backpay")).reason === "refund", await all());
+      await scan([doc("Euroshop", "EU-44", "€4.40", "Expense")]);
+      await sync();
+      await as("authenticated", USER, `update ledger_entries set review_status='approved' where vendor in ('Backpay','Euroshop')`);
+      s = await night({ multiCurrency: true });
+      const eu = await rec("quickbooks", "Euroshop");
+      ok("queue on: an approved refund is still not posted as a sale", count(s, "Backpay") === "0,0", await all());
+      ok("nightly export records why QuickBooks refused", eu.reason === "rejected" && /Multi Currency/.test(eu.detail) && count(s, "Euroshop") === "1,0", eu);
+      await sql(`delete from accounting_exports where vendor = 'Euroshop'`);
+      await sql(`delete from ledger_entries where vendor = 'Euroshop'`);
+      await set({ xero: s.xero.filter((i) => i.Contact.Name !== "Euroshop"), sheet: s.sheet.filter((r) => r[3] !== "Euroshop") });
       // The sheet row was edited, so the ledger gave it a new ID and forgot it was exported.
       await sql(`update ledger_entries set exported_at = null, id = gen_random_uuid(), reviewed_at = now() where vendor = 'Queued'`);
       await scan([doc("Queued", "Q-900", "£9.00", "Expense")]);
@@ -151,6 +175,17 @@ const set = (o) => fetch(base + "/set", { method: "POST", body: JSON.stringify(o
       ok("only the chosen side of the pair is posted", count(s, "Resend") === "1,1" && s.xero.find((i) => i.Contact.Name === "Resend").Type === "ACCPAY", await all());
       s = await night();
       ok("another night adds nothing", size(s) === "4,3,1", size(s));
+
+      // "It's not a refund" and "I've dealt with it".
+      await scan([refund("Notback", "NB-700", "£7.00", "Expense"), refund("Dealt", "DE-800", "£8.00", "Income")]);
+      await sync();
+      ok("both are held first", (await rec("xero", "Notback")).reason === "refund" && (await rec("xero", "Dealt")).reason === "refund", await all());
+      await as("authenticated", USER, `update accounting_exports set decision='send' where vendor='Notback'`);
+      await as("authenticated", USER, `update accounting_exports set decision='skip' where vendor='Dealt'`);
+      s = await night();
+      ok("not a refund after all: posted; dealt with: never posted", count(s, "Notback") === "1,1" && count(s, "Dealt") === "0,0", await all());
+      s = await scan([refund("Notback", "NB-700", "£7.00", "Expense"), refund("Dealt", "DE-800", "£8.00", "Income")]);
+      ok("scanning those again changes nothing", count(s, "Notback") === "1,1" && count(s, "Dealt") === "0,0", await all());
 
       // An unrelated entry already uses the same number.
       const clashDoc = [doc("Clash", "C-55", "£55.00", "Expense")];

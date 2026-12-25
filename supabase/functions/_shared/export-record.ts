@@ -90,8 +90,11 @@ export async function claimExport(
     ledgerId?: string | null;
   },
 ): Promise<Decision> {
-  const { userId, platform, doc } = p;
-  const rec = await findRecord(db, userId, platform, doc);
+  const { userId, platform } = p;
+  const rec = await findRecord(db, userId, platform, p.doc);
+  // Only the scan sees the email that says "refund", so the record remembers it for the nightly export.
+  const known = rec?.drive_file_id === p.doc.fileId && (rec.reason === "refund" || rec.doc_key.endsWith("|refund"));
+  const doc: Doc = { ...p.doc, refund: Boolean(p.doc.refund || known) && rec?.decision !== "send" };
   const currency = p.currency ?? rec?.decision_currency ?? null;
   const numberRef = exportRef(doc.number, doc.fileId);
   // Another entry already uses this invoice number and the user said this one is separate: give it its own reference.
@@ -120,10 +123,12 @@ export async function claimExport(
   }
 
   let hold: string | null = null;
-  if (doc.amount === null) hold = "amount";
+  // Posted as it was read, a refund would become a sale or a second purchase.
+  if (doc.refund) hold = "refund";
+  else if (doc.amount === null) hold = "amount";
   else if (!doc.type) hold = "type";
   else if (!currency) hold = "currency";
-  else if (rec?.decision !== "send" && (await readBothWays(db, p))) hold = "income_or_expense";
+  else if (rec?.decision !== "send" && (await readBothWays(db, { ...p, doc }))) hold = "income_or_expense";
 
   const values: Row = {
     ...facts(userId, platform, doc, currency),
@@ -149,14 +154,26 @@ async function readBothWays(db: Db, p: { userId: string; platform: Platform; doc
   const rec = must(
     await db
       .from("accounting_exports")
-      .select("status, decision")
+      .select("status, decision, drive_file_id")
       .eq("user_id", p.userId)
       .eq("platform", p.platform)
       .eq("doc_key", opposite)
       .maybeSingle(),
   ) as Row | null;
   if (rec?.decision === "skip" && rec.status !== "posted") return false;
-  return Boolean(rec) || p.others.some((o) => docKey(o) === opposite);
+  // A refund repeats the purchase's number and amount. That is not the purchase read the wrong way round.
+  const refunds = must(
+    await db
+      .from("accounting_exports")
+      .select("drive_file_id")
+      .eq("user_id", p.userId)
+      .eq("platform", p.platform)
+      .eq("doc_key", `${pair}|refund`),
+  ) as Row[];
+  const refundFiles = new Set([...refunds.map((r) => r.drive_file_id), ...p.others.filter((o) => o.refund).map((o) => o.fileId)]);
+  // An older record may still call the refund income: both are being checked at the same moment.
+  if (rec && !refundFiles.has(rec.drive_file_id)) return true;
+  return p.others.some((o) => docKey(o) === opposite && !refundFiles.has(o.fileId));
 }
 
 export interface PostResult {

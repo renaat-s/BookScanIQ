@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { useLedgerLog } from "@/hooks/useLedgerLog";
+import { countedEntries } from "@/lib/ledger";
 import {
   findAnomalies,
   findDuplicates,
@@ -35,7 +36,7 @@ export function useAlerts() {
   }, [fetchDismissals]);
 
   const { duplicates, anomalies } = useMemo(() => {
-    const recent = withinLastMonths(entries, 6);
+    const recent = withinLastMonths(countedEntries(entries), 6);
     return {
       duplicates: findDuplicates(recent).filter((a) => !dismissed.has(a.key)),
       anomalies: findAnomalies(recent).filter((a) => !dismissed.has(a.key)),

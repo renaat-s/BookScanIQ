@@ -65,6 +65,8 @@ export interface Doc {
   number: string | null;
   amount: number | null;
   type: EntryType | null;
+  /** Money returned for an earlier purchase or sale. */
+  refund?: boolean;
 }
 
 /** Same invoice, whichever way the money was read as going. Empty when there is no usable invoice number. */
@@ -76,7 +78,7 @@ export function pairKey(d: Doc): string {
 /** Identifies one document however often it is scanned or filed. */
 export const docKey = (d: Doc): string => {
   const pair = pairKey(d);
-  return pair ? `${pair}|${d.type === "income" ? "in" : "out"}` : `file:${d.fileId}`;
+  return pair ? `${pair}|${d.refund ? "refund" : d.type === "income" ? "in" : "out"}` : `file:${d.fileId}`;
 };
 
 /** The reference written into Xero / QuickBooks. Must stay the same for a document forever. */

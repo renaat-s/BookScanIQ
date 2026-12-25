@@ -2,7 +2,7 @@
 const http = require("http"), crypto = require("crypto");
 const { pool } = require("./supabase-shim.cjs");
 const PORT = +process.env.PORT, USER = process.env.TEST_USER;
-const st = { feed: [], files: [], raw: {}, sheet: [["Date", "Type", "Amount", "Vendor", "Invoice Number", "Link", "Folder"]], xero: [], bills: [], invs: [], names: {}, keys: {}, calls: [], fault: {}, cred: 0 };
+const st = { feed: [], files: [], raw: {}, sheet: [["Date", "Type", "Amount", "Vendor", "Invoice Number", "Link", "Folder"]], xero: [], bills: [], invs: [], names: {}, keys: {}, calls: [], uploads: 0, fault: {}, cred: 0 };
 let id = 100;
 const realFetch = globalThis.fetch;
 globalThis.fetch = (u, o) => realFetch(String(u).replace("https://", `http://127.0.0.1:${PORT}/`), o);
@@ -83,12 +83,13 @@ async function handle(q, r, buf) {
     return create("xero", q.headers["idempotency-key"], () => { const i = structuredClone(j.Invoices[0]); i.InvoiceID = "x" + ++id; i.Total = i.LineItems[0].UnitAmount; st.xero.push(i); return { Invoices: [i] }; });
   }
   if (u.includes("intuit.com")) {
-    const party = (kind) => { const n = j.DisplayName, k = n.toLowerCase(); if (st.names[k]) return s({ Fault: { Error: [{ Message: "Duplicate Name Exists Error", code: "6240" }] } }); st.names[k] = [kind, kind[0] + ++id, n]; return s({ [kind]: { Id: st.names[k][1], DisplayName: n } }); };
+    // The real refusal, as seen live on 25 Dec 2026: the reason is in Message, Detail says nothing useful.
+    const party = (kind) => { if (st.fault.multiCurrency && j.CurrencyRef && j.CurrencyRef.value !== "USD") return s({ Fault: { Error: [{ Message: "Multi Currency should be enabled to perform this operation", Detail: "Validation failed", code: "2220" }] } }, 400); const n = j.DisplayName, k = n.toLowerCase(); if (st.names[k]) return s({ Fault: { Error: [{ Message: "Duplicate Name Exists Error", code: "6240" }] } }); st.names[k] = [kind, kind[0] + ++id, n]; return s({ [kind]: { Id: st.names[k][1], DisplayName: n } }); };
     if ((m = u.match(/from (Vendor|Customer) where DisplayName in \('(.*?)', '(.*?)'\)/))) { const hit = [m[2], m[3]].map((x) => st.names[x.replace(/\\'/g, "'").toLowerCase()]).filter((x) => x && x[0] === m[1]); return s({ QueryResponse: hit.length ? { [m[1]]: hit.map((h) => ({ Id: h[1], DisplayName: h[2] })) } : {} }); }
     if (u.includes("from Account") || (u.includes("/query") && b.includes("Account"))) return s({ QueryResponse: { Account: [{ Id: "7", Name: "Uncategorized Expense", AccountType: "Expense", Active: true }, { Id: "8", Name: "Sales", AccountType: "Income", Active: true }] } });
     if ((m = u.match(/from (Bill|Invoice) where TxnDate = '([^']*)'/))) { const l = (m[1] === "Bill" ? st.bills : st.invs).filter((x) => x.TxnDate === m[2]); return s({ QueryResponse: l.length ? { [m[1]]: l } : {} }); }
     if (u.includes("/query")) return s({ QueryResponse: {} });
-    if (u.includes("/upload")) return s({ AttachableResponse: [{ Attachable: { Id: "a" + ++id } }] });
+    if (u.includes("/upload")) return st.uploads++, s({ AttachableResponse: [{ Attachable: { Id: "a" + ++id } }] });
     if (u.includes("attachable")) return s({ Attachable: { Id: "1" } });
     if (u.includes("/vendor")) return party("Vendor");
     if (u.includes("/customer")) return party("Customer");

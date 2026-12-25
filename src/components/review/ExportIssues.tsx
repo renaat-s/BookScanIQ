@@ -13,6 +13,8 @@ type Answer = ReturnType<typeof useExportIssues>["answer"];
 const platformNames = (rows: ExportRecord[], joiner = "and") =>
   [...new Set(rows.map((r) => (r.platform === "xero" ? "Xero" : "QuickBooks")))].sort().reverse().join(` ${joiner} `);
 
+const currencyOf = (issue: ExportIssue) => issue.rows[0].currency ?? "another currency";
+
 function explain(issue: ExportIssue): string {
   const where = platformNames(issue.rows);
   const either = platformNames(issue.rows, "or");
@@ -21,6 +23,8 @@ function explain(issue: ExportIssue): string {
       return issue.sentAs
         ? `This invoice was read as both income and expense. It is already in your accounts as ${issue.sentAs === "income" ? "income" : "an expense"}. If that was wrong, choose the right one here and delete the other entry in ${either}.`
         : `This invoice was read as both income and expense, so it hasn't been sent to ${either}. Which is it?`;
+    case "refund":
+      return `This looks like a refund, so it hasn't been sent to ${either}. Add it there yourself as a credit from the supplier (or to the customer). If an earlier scan recorded it as income, delete that entry.`;
     case "currency":
       return `The document doesn't show a currency, so it hasn't been sent to ${either}. Which currency is it in?`;
     case "amount":
@@ -31,6 +35,9 @@ function explain(issue: ExportIssue): string {
       return `There is already an entry with this invoice number in ${where}, but the amount or supplier doesn't match. Is this a separate document?`;
     case "rejected": {
       const said = [...new Set(issue.rows.map((r) => r.detail).filter(Boolean))].join(" ");
+      if (/multi.?currency/i.test(said)) {
+        return `${where} didn't accept this document because it is in ${currencyOf(issue)}, and your ${where} company only uses one currency. You can turn on Multicurrency in the ${where} settings (it can't be turned off again) and then try again, or add the document there yourself.`;
+      }
       return `${where} didn't accept this document.${said ? ` The reason given was: "${said}"` : ""}`;
     }
     default:
@@ -82,7 +89,7 @@ function IssueRow({ issue, answer, saving }: { issue: ExportIssue; answer: Answe
             <>
               {has("expense") && <Button size="sm" className="disabled:opacity-100" disabled={saving} onClick={() => choose("expense")}>It's an expense</Button>}
               {has("income") && <Button size="sm" className="disabled:opacity-100" disabled={saving} onClick={() => choose("income")}>It's income</Button>}
-              {issue.sentAs && <Button size="sm" variant="outline" className="disabled:opacity-100" disabled={saving} onClick={skip}>Keep what was sent</Button>}
+              <Button size="sm" variant="outline" className="disabled:opacity-100" disabled={saving} onClick={skip}>{issue.sentAs ? "Keep what was sent" : "Don't send"}</Button>
             </>
           )}
           {issue.reason === "currency" && (
@@ -103,6 +110,12 @@ function IssueRow({ issue, answer, saving }: { issue: ExportIssue; answer: Answe
                 </Button>
               )}
               <Button size="sm" variant="outline" className="disabled:opacity-100" disabled={saving} onClick={skip}>Don't send</Button>
+            </>
+          )}
+          {issue.reason === "refund" && (
+            <>
+              <Button size="sm" className="disabled:opacity-100" disabled={saving} onClick={skip}>I've dealt with it</Button>
+              <Button size="sm" variant="outline" className="disabled:opacity-100" disabled={saving} onClick={send}>It's not a refund</Button>
             </>
           )}
           {(issue.reason === "amount" || issue.reason === "type") && (
