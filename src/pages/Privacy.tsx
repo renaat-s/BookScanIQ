@@ -92,7 +92,7 @@ const Privacy = () => {
 
                 <h2>8. Security</h2>
                 <ul>
-                  <li>Your browser's connection to BookScanIQ is encrypted, as are our connections to Google, Xero, QuickBooks, OpenAI and Stripe</li>
+                  <li>Your browser's connection to BookScanIQ is encrypted, as are our connections to our document-processing server, Google, Xero, QuickBooks, OpenAI and Stripe</li>
                   <li>Our database is encrypted at rest, and each account can only read its own records</li>
                   <li>Sign-in is through Google, so two-step verification on your Google account protects BookScanIQ too</li>
                 </ul>

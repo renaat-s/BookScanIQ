@@ -27,9 +27,9 @@ Live node counts (pulled from the cloud 2026-10-05):
 
 | Workflow | Live nodes | Live status | Local file | n8n URL |
 |---|---|---|---|---|
-| Invoice IQ V4 (orchestrator) | **106** | active ⚠️ testing needed | stale copies — §4.1 | http://145.241.204.2:5678/workflow/8U4xYx0pgNYDLmWtqn1HE |
-| Branch G Worker (backlog sub-workflow) | **23** | active ✅ | legacy dir `Branch G Worker.json` (**matches live exactly**) | http://145.241.204.2:5678/workflow/y357XGcddfmO51Ohs836U |
-| InvoiceIQ Approved Export Sweep ("Sweep") | **48** | active ✅ | exported 2026-10-05 → `%TEMP%\opencode\live-export\` (stale — 47 nodes pre-fix) | http://145.241.204.2:5678/workflow/tvZzpbY5aG29rrfQ |
+| Invoice IQ V4 (orchestrator) | **106** | active ⚠️ testing needed | stale copies — §4.1 | https://n8n.bookscaniq.com/workflow/8U4xYx0pgNYDLmWtqn1HE |
+| Branch G Worker (backlog sub-workflow) | **23** | active ✅ | legacy dir `Branch G Worker.json` (**matches live exactly**) | https://n8n.bookscaniq.com/workflow/y357XGcddfmO51Ohs836U |
+| InvoiceIQ Approved Export Sweep ("Sweep") | **48** | active ✅ | exported 2026-10-05 → `%TEMP%\opencode\live-export\` (stale — 47 nodes pre-fix) | https://n8n.bookscaniq.com/workflow/tvZzpbY5aG29rrfQ |
 
 The Sweep is the repaired version from the runbooks: S0–S10 all present, `G1.6A/B/C` token
 refresh copied in, plus `IF: S9 Both Pushes OK?`, `IF: Dry Run?`, `I2C QB Account Resolver`,
@@ -178,7 +178,9 @@ production workflow JSONs (only in legacy marketing files).
 - **Region/placement:** UK-LONDON-1, AD-2 (oLXD)
 - **Image:** Ubuntu 24.04 Minimal aarch64 · **Shape:** VM.Standard.A1.Flex (Ampere ARM) — Oracle **Free Tier**
 - **Network:** `vcn-20260523-0003` / `subnet-20260523-0003`; secondary `vcn-20260524-1913` / `subnet-20260524-1913`
-- **Reserved public IP (n8n on :5678):** `145.241.204.2`
+- **Reserved public IP:** `145.241.204.2`
+- **n8n address (since 2026-12-27):** `https://n8n.bookscaniq.com`. Caddy (`~/caddy`, port 443) passes it to n8n, which listens on `127.0.0.1:5678` only.
+  Port 5678 is closed to the internet: never publish it again. Recreate n8n only with `~/start-n8n.sh` (version pinned as `n8n-live:2.27.4`).
 
 ### Constraint
 - **100-user cap**, caused by the unverified Google Cloud OAuth app (verification process).
@@ -208,7 +210,7 @@ production workflow JSONs (only in legacy marketing files).
 - List: `sudo docker exec n8n n8n list:workflow`
 - Export one: `sudo docker exec n8n n8n export:workflow --id=<ID> --output=/tmp/<ID>.json`
   (writes to the **container** `/tmp` — then `sudo docker cp n8n:/tmp/<ID>.json ~/live_export/` and `scp` it off.)
-- HTTP API (`/api/v1/…`, `/rest/…`) returns **401** — no API key/owner session available. Web UI at http://145.241.204.2:5678.
+- HTTP API (`/api/v1/…`, `/rest/…`) returns **401** — no API key/owner session available. Web UI at https://n8n.bookscaniq.com.
 
 **Full live inventory (11 workflows):**
 
