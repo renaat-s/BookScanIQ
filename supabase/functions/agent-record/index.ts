@@ -1,0 +1,107 @@
+// The scan's last step for accounts with AgentAssist recording on: saves what was read from each document and what the checks say.
+// Called only by n8n, with the shared x-workflow-secret. It never files, approves or exports anything.
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { corsHeadersFor } from "../_shared/cors.ts";
+import { type ApprovedEntry, isoDate, kindOf, type OtherDocument, RULES_VERSION, runChecks } from "../_shared/agent-checks.ts";
+import { entryType, parseMoney, statedCurrency } from "../_shared/export-rules.ts";
+
+const MAX_DOCUMENTS = 500, MAX_TEXT = 20000;
+const text = (v: unknown, max = 300): string | null => (v === null || v === undefined || v === "" ? null : String(v).slice(0, max));
+
+Deno.serve(async (req) => {
+  const headers = { ...corsHeadersFor(req), "Content-Type": "application/json" };
+  const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers });
+  if (req.method === "OPTIONS") return new Response(null, { headers });
+  try {
+    const secret = Deno.env.get("N8N_WEBHOOK_SECRET");
+    if (!secret || req.headers.get("x-workflow-secret") !== secret) return json({ error: "Unauthorized" }, 401);
+    const body = await req.json().catch(() => null);
+    const userId = text(body?.userId);
+    if (!userId || !Array.isArray(body.documents)) return json({ error: "userId and documents are required" }, 400);
+    const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+
+    // Asked again here: the switch may have been turned off while the scan was running.
+    const { data: setting, error: settingError } = await admin.from("agent_settings").select("mode").eq("user_id", userId).maybeSingle();
+    if (settingError) throw settingError;
+    if (setting?.mode !== "shadow") return json({ recorded: 0, off: true });
+
+    const { data: creds, error: credsError } = await admin.from("user_credentials").select("default_currency").eq("user_id", userId).maybeSingle();
+    if (credsError) throw credsError;
+    const defaultCurrency = (creds?.default_currency || "GBP").toUpperCase(), now = new Date().toISOString();
+
+    const texts = new Map<string, string>(), raw = new Map<string, Record<string, unknown>>(), rows: Record<string, unknown>[] = [];
+    for (const d of body.documents.slice(0, MAX_DOCUMENTS) as Record<string, unknown>[]) {
+      const fileId = text(d?.fileId);
+      // Without a file in Drive there is nothing to point back to. The same file twice in one scan is one document.
+      if (!fileId || raw.has(fileId)) continue;
+      raw.set(fileId, d);
+      texts.set(fileId, String(d.text ?? "").trim().slice(0, MAX_TEXT));
+      rows.push({
+        user_id: userId, drive_file_id: fileId, source: body.source === "upload" ? "upload" : "email",
+        gmail_message_id: text(d.messageId), sender: text(d.sender), filename: text(d.filename),
+        kind: kindOf(String(d.filename ?? ""), texts.get(fileId)!),
+        vendor: d.vendor === "Unknown Vendor" ? null : text(d.vendor), invoice_number: d.number === "N/A" ? null : text(d.number),
+        amount: parseMoney(d.amount), currency: statedCurrency(d.amount, defaultCurrency), tax_amount: parseMoney(d.tax),
+        document_date: isoDate(d.date), entry_type: entryType(d.type), category: text(d.category), refund: d.refund === true, last_seen_at: now,
+      });
+    }
+    if (!rows.length) return json({ recorded: 0 });
+
+    const page = async (table: string, columns: string, narrow: (q: any) => any = (q) => q) => {
+      const all: Record<string, any>[] = [];
+      for (let from = 0; ; from += 1000) {
+        const { data, error } = await narrow(admin.from(table).select(columns).eq("user_id", userId)).order("id").range(from, from + 999);
+        if (error) throw error;
+        all.push(...(data ?? []));
+        if ((data ?? []).length < 1000) return all;
+      }
+    };
+    const { error: saveError } = await admin.from("documents").upsert(rows, { onConflict: "user_id,drive_file_id" });
+    if (saveError) throw saveError;
+    const [documents, invoices, ledger] = await Promise.all([
+      page("documents", "id, drive_file_id, vendor, invoice_number, amount, currency, document_date, created_at"),
+      page("invoices", "id, file_id, invoice_vendor, invoice_number, invoice_total, invoice_date"),
+      page("ledger_entries", "id, vendor, amount, currency", (q) => q.eq("review_status", "approved").not("reviewed_at", "is", null)),
+    ]);
+    const known = new Map(documents.map((d) => [d.drive_file_id, d]));
+    const ids = rows.map((r) => known.get(r.drive_file_id as string)!.id), past: Record<string, any>[] = [];
+    for (let i = 0; i < ids.length; i += 100) {
+      past.push(...(await page("agent_decisions", "id, document_id, mode, rules_version, checks, created_at", (q) => q.in("document_id", ids.slice(i, i + 100)))));
+    }
+    // Documents filed before recording was switched on still count when looking for duplicates.
+    const older: OtherDocument[] = invoices.filter((i) => i.file_id && !known.has(i.file_id)).map((i) => ({
+      fileId: i.file_id, vendor: i.invoice_vendor, number: i.invoice_number, amount: parseMoney(i.invoice_total),
+      currency: statedCurrency(i.invoice_total, defaultCurrency), date: isoDate(i.invoice_date),
+    }));
+    const approved: ApprovedEntry[] = ledger.map((l) => ({ vendor: l.vendor, amount: Number(l.amount), currency: l.currency }));
+    const latest = new Map<string, Record<string, any>>();
+    for (const p of past) if (!(latest.get(p.document_id)?.created_at > p.created_at)) latest.set(p.document_id, p);
+    const signature = (mode: string, version: number, checks: { id: string; result: string }[]) =>
+      `${mode}|${version}|` + checks.map((c) => `${c.id}=${c.result}`).sort().join();
+
+    const lanes = { ready: 0, quick_look: 0, needs_you: 0 }, decisions: Record<string, unknown>[] = [];
+    for (const row of rows) {
+      const fileId = row.drive_file_id as string, me = known.get(fileId)!, d = raw.get(fileId)!;
+      // Only the later of two matching documents is the possible duplicate.
+      const earlier = documents.filter((o) => o.created_at < me.created_at || (o.created_at === me.created_at && o.id < me.id)).map((o) => ({
+        fileId: o.drive_file_id, vendor: o.vendor, number: o.invoice_number, amount: o.amount === null ? null : Number(o.amount), currency: o.currency, date: o.document_date,
+      }));
+      const { lane, checks, evidence } = runChecks({
+        fileId, vendor: row.vendor as string | null, number: row.invoice_number as string | null, amountText: text(d.amount), taxText: text(d.tax),
+        date: row.document_date as string | null, type: entryType(d.type), refund: row.refund as boolean, kind: row.kind as string | null, text: texts.get(fileId)!,
+      }, { others: [...earlier, ...older], approved, defaultCurrency, today: now.slice(0, 10) });
+      lanes[lane]++;
+      const last = latest.get(me.id);
+      if (last && signature(last.mode, last.rules_version, last.checks) === signature(setting.mode, RULES_VERSION, checks)) continue;
+      decisions.push({ user_id: userId, document_id: me.id, mode: setting.mode, rules_version: RULES_VERSION, lane, checks, evidence });
+    }
+    if (decisions.length) {
+      const { error } = await admin.from("agent_decisions").insert(decisions);
+      if (error) throw error;
+    }
+    return json({ recorded: rows.length, decisions: decisions.length, lanes });
+  } catch (e) {
+    console.error("agent-record error", e instanceof Error ? e.message : (e as { message?: string })?.message);
+    return json({ error: "Could not record" }, 500);
+  }
+});

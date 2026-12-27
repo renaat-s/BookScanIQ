@@ -110,7 +110,7 @@ const Terms = () => {
                 <h2>7. Service Limitations and Disclaimer</h2>
                 <h3>7.1 AI Accuracy Disclaimer</h3>
                 <p>
-                  <strong>IMPORTANT:</strong> While our AI strives for high accuracy, automated invoice processing may occasionally produce errors. This includes replies from our AI assistants, including AgentAssist, which cannot change these Terms, our prices or our policies.
+                  <strong>IMPORTANT:</strong> While our AI strives for high accuracy, automated invoice processing may occasionally produce errors. This includes replies from our AI assistants, which cannot change these Terms, our prices or our policies.
                 </p>
                 <ul>
                   <li><strong>No Guarantee of Accuracy:</strong> We do not guarantee 100% accurate data extraction or categorization</li>

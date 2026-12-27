@@ -5,6 +5,8 @@ const q = (c) => `"${c}"`;
 class Query {
   constructor(table) { Object.assign(this, { table, op: "select", where: [], args: [], cols: "*", tail: "", orders: [] }); }
   arg(v) { this.args.push(v); return "$" + this.args.length; }
+  /** A value to store: lists and objects go in as JSON, as supabase-js sends them. */
+  val(v) { return this.arg(v && typeof v === "object" && !(v instanceof Date) ? JSON.stringify(v) : v); }
   select(cols = "*", o = {}) { this.cols = cols; this.returning = true; this.count = o.count; return this; }
   delete() { this.op = "delete"; return this; }
   gte(c, v) { return this.cmp(c, ">=", v); }
@@ -42,11 +44,11 @@ class Query {
     let sql;
     if (this.op === "select") sql = `select ${this.cols} from ${t}${filter()}${this.orders.length ? " order by " + this.orders.join(",") : ""}${this.tail}`;
     if (this.op === "delete") sql = `delete from ${t}${filter()}`;
-    if (this.op === "update") { const set = Object.entries(this.values).map(([k, v]) => `${q(k)} = ${this.arg(v)}`).join(","); sql = `update ${t} set ${set}${filter()} returning ${this.returning ? this.cols : "1"}`; }
+    if (this.op === "update") { const set = Object.entries(this.values).map(([k, v]) => `${q(k)} = ${this.val(v)}`).join(","); sql = `update ${t} set ${set}${filter()} returning ${this.returning ? this.cols : "1"}`; }
     if (this.op === "insert") {
       if (!this.values.length) return { data: [], error: null };
       const keys = Object.keys(this.values[0]);
-      sql = `insert into ${t} (${keys.map(q)}) values ${this.values.map((v) => "(" + keys.map((k) => this.arg(v[k])).join(",") + ")").join(",")}`;
+      sql = `insert into ${t} (${keys.map(q)}) values ${this.values.map((v) => "(" + keys.map((k) => this.val(v[k])).join(",") + ")").join(",")}`;
       if (this.conflict) sql += ` on conflict (${this.conflict}) do update set ${keys.map((k) => `${q(k)} = excluded.${q(k)}`).join(",")}`;
       sql += ` returning ${this.returning ? this.cols : "1"}`;
     }

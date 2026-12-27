@@ -1,6 +1,6 @@
 // Checks the worker's email filter, its refund flag and the Analytics counting rule. No network. Usage: node email.cjs
 const fs = require("fs"), path = require("path");
-const wf = [].concat(JSON.parse(fs.readFileSync(path.join(__dirname, "../out/attachments/Branch G Worker - attachments.json"), "utf8")))[0];
+const wf = [].concat(JSON.parse(fs.readFileSync(path.join(__dirname, "../out/agent-record/Branch G Worker - agent record.json"), "utf8")))[0];
 const js = (n) => wf.nodes.find((x) => x.name === n).parameters.jsCode;
 let failed = 0;
 const ok = (n, c, i) => { console.log(c ? "PASS" : "FAIL", n, c ? "" : JSON.stringify(i)); if (!c) failed++; };

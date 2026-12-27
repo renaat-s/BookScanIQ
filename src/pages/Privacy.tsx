@@ -61,7 +61,7 @@ const Privacy = () => {
                 <h2>5. How we use AI</h2>
                 <ul>
                   <li><strong>Reading documents:</strong> the text of an invoice or receipt is sent to OpenAI, which picks out details such as the vendor, date, amount and category. When you upload a photo, the photo itself is sent.</li>
-                  <li><strong>AI assistants, including AgentAssist:</strong> what you type, and the entries or documents you ask about, are sent to Google Gemini to write a reply.</li>
+                  <li><strong>AI assistants:</strong> what you type, and the entries or documents you ask about, are sent to Google Gemini to write a reply.</li>
                 </ul>
                 <p>
                   AI can make mistakes, so check entries before relying on them. We do not use your documents to train AI models. We do not make decisions

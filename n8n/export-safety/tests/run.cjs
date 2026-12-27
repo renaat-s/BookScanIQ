@@ -1,10 +1,10 @@
 // Runs both patched workflows in a local n8n against stand-in services and a throwaway database.
 // Needs: PostgreSQL tools, n8n installed globally, and TOOLS = a node_modules folder with esbuild.
-// Usage: node run.cjs     (after ../patch-uploads.cjs). Runs the three parts side by side; "node run.cjs scan" runs one.
+// Usage: node run.cjs     (after ../patch-agent-record.cjs). Runs the four parts side by side; "node run.cjs scan" runs one.
 const { execFileSync, spawn, spawnSync } = require("child_process");
 const fs = require("fs"), path = require("path");
 const build = require("./build.cjs");
-const PARTS = ["scan", "queue", "answers"], PART = process.argv[2];
+const PARTS = ["scan", "queue", "answers", "agent"], PART = process.argv[2];
 if (!PART) {
   Promise.all(PARTS.map((p) => new Promise((done) => {
     const c = spawn(process.execPath, [__filename, p], { env: process.env }); let o = "";
@@ -52,7 +52,7 @@ const set = (o) => fetch(base + "/set", { method: "POST", body: JSON.stringify(o
       values ($1,'g','sh','X','T','Q','R') on conflict (user_id) do update set google_refresh_token='g', user_spreadsheet_id='sh', xero_refresh_token='X', xero_tenant_id='T', quickbooks_refresh_token='Q', qb_realm_id='R'`, [USER]);
 
     const esbuild = require(path.join(TOOLS, "esbuild"));
-    for (const f of ["review-gate", "sync-ledger-log"]) {
+    for (const f of ["review-gate", "sync-ledger-log", "agent-record"]) {
       await esbuild.build({ entryPoints: [path.join(repo, "supabase/functions", f, "index.ts")], outfile: `${T}/${f}.cjs`, bundle: true, platform: "node", format: "cjs", logLevel: "error",
         plugins: [{ name: "shim", setup: (b) => b.onResolve({ filter: /supabase-js/ }, () => ({ path: path.join(__dirname, "supabase-shim.cjs"), external: true })) }] });
     }
@@ -65,7 +65,7 @@ const set = (o) => fetch(base + "/set", { method: "POST", body: JSON.stringify(o
       p.stdout.on("data", (d) => (o += d)); p.stderr.on("data", (d) => (o += d));
       p.on("close", (code) => { fs.appendFileSync(T + "/n8n.log", `\n### ${a}\n${o}`); res({ code, o }); });
     });
-    for (const [w, f] of [["v4", "uploads/Invoice IQ V4 - uploads.json"], ["sweep", "attachments/InvoiceIQ Approved Export Sweep - attachments.json"]]) {
+    for (const [w, f] of [["v4", "agent-record/Invoice IQ V4 - agent record.json"], ["sweep", "attachments/InvoiceIQ Approved Export Sweep - attachments.json"]]) {
       fs.writeFileSync(`${T}/${w}.json`, build(w, path.join(__dirname, "../out", f), PORT, USER));
       await n8n("import:workflow", `--input=${T}/${w}.json`);
     }
@@ -121,6 +121,30 @@ const set = (o) => fetch(base + "/set", { method: "POST", body: JSON.stringify(o
       const ask = (runId) => fetch(base + "/functions/v1/review-gate", { method: "POST", body: JSON.stringify({ action: "check", platform: "xero", runId, userId: USER, driveFileId: "race", document: { vendor: "Race", number: "R-100", amount: "£1.00", type: "Expense" } }) }).then((r) => r.json());
       const race = await Promise.all(["a", "b", "c", "d"].map(ask));
       ok("only one of several simultaneous runs may post", race.filter((r) => r.approved).length === 1, race);
+    }
+
+    if (PART === "agent") {
+      // AgentAssist recording: off by default, and never able to disturb a scan.
+      await scan(first);
+      s = await get("/state");
+      ok("with recording off, no document text leaves the workflow", !s.agentCalls && (await sql("select 1 from documents")).length === 0, s.agentCalls);
+      await sql("insert into agent_settings (user_id, mode) values ($1, 'shadow')", [USER]);
+      const told = (d, text, o = {}) => { d.json.agentSource = { text, messageId: "m1", sender: "Shop <a@shop.test>", filename: "Invoice.pdf", ...o }; return d; };
+      const good = () => told(doc("Goodco", "GC-100", "£12.00", "Expense"), "Invoice\nGoodco Ltd\nGC-100\n10 December 2026\nTotal £12.00");
+      const bad = () => told(doc("Badco", "BC-100", "£99.00", "Expense"), "Invoice\nBadco\nBC-100\n10 December 2026\nTotal £9.90");
+      const boxes = async () => Object.fromEntries((await sql("select d.vendor, d.sender, d.gmail_message_id, d.source, d.amount::float, a.lane, a.checks, a.evidence from documents d join agent_decisions a on a.document_id = d.id order by a.created_at")).map((x) => [x.vendor, { ...x, by: Object.fromEntries(x.checks.map((c) => [c.id, c.result])) }]));
+      s = await scan([good(), bad()], { agent: true });
+      ok("recording failing doesn't stop filing or posting", count(s, "Goodco") === "1,1" && count(s, "Badco") === "1,1" && s.agentCalls > 0 && (await sql("select 1 from documents")).length === 0, [s.agentCalls, size(s)]);
+      s = await scan([good(), bad()]);
+      let b = await boxes();
+      ok("each document is recorded with its own text and origin", b.Goodco?.sender === "Shop <a@shop.test>" && b.Goodco.gmail_message_id === "m1" && b.Goodco.source === "email" && b.Goodco.amount === 12 && /Total £12\.00/.test(b.Goodco.evidence.amount.quote), b);
+      ok("a wrong amount is caught, a right one isn't", b.Goodco?.by.amount === "pass" && b.Goodco.lane === "quick_look" && b.Badco?.by.amount === "fail" && b.Badco.lane === "needs_you", b);
+      await scan([good(), bad()]);
+      ok("scanning again adds no second document and no repeated result", (await sql("select 1 from documents")).length === 2 && (await sql("select 1 from agent_decisions")).length === 2, "");
+      ok("the document's text itself is not stored", !(await sql("select row_to_json(d)::text || coalesce((select string_agg(a.checks::text, '') from agent_decisions a where a.document_id = d.id), '') t from documents d")).some((x) => /Total £/.test(x.t)), "");
+      await sql("update agent_settings set mode = 'off'");
+      const calls = s.agentCalls; s = await scan([good()]);
+      ok("switched off again, nothing more is sent", s.agentCalls === calls + 1, [calls, s.agentCalls]);
     }
 
     if (PART === "queue") {

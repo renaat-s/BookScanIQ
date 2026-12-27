@@ -1,6 +1,6 @@
 // The whole upload path: the real upload-receipt function, the patched "Invoice IQ V4" behind a real n8n webhook, and the
 // real update-scan-progress function, on a throwaway database. Google, OpenAI and the PDF reader are stand-ins; no live key is used.
-// Usage: node uploads.cjs   (after ../patch-uploads.cjs). Same needs as run.cjs.
+// Usage: node uploads.cjs   (after ../patch-agent-record.cjs). Same needs as run.cjs.
 const http = require("http"), fs = require("fs"), path = require("path"), crypto = require("crypto"), { execFileSync, spawn, spawnSync } = require("child_process");
 const repo = path.join(__dirname, "../../.."), T = path.join(__dirname, "t", "uploads");
 const PG = process.env.PG_BIN || "C:/Program Files/PostgreSQL/17/bin", N8N = process.env.N8N_DIR || path.join(process.env.APPDATA || "", "npm/node_modules/n8n");
@@ -30,6 +30,7 @@ const server = http.createServer((q, r) => {
     let j = null; try { j = JSON.parse(b); } catch {}
     try {
       if (u.includes("update-scan-progress")) { const a = await fns.progress(new Request("http://x/", { method: "POST", headers: { "x-workflow-secret": q.headers["x-workflow-secret"] || "" }, body: b })); st.progress = [a.status, await a.text()]; r.writeHead(a.status, { "content-type": "application/json" }); return r.end(st.progress[1]); }
+      if (u.includes("agent-record")) { const a = await fns.agent(new Request("http://x/", { method: "POST", headers: { "x-workflow-secret": q.headers["x-workflow-secret"] || "" }, body: b })); st.agent = [...(st.agent || []), [a.status, j, await a.text()]]; r.writeHead(a.status, { "content-type": "application/json" }); return r.end(st.agent.at(-1)[2]); }
       if (u.includes("review-gate")) return s({ approved: false });
       if (u.includes("openai")) {
         const content = j.messages[1].content, photo = Array.isArray(content);
@@ -71,7 +72,7 @@ const server = http.createServer((q, r) => {
     ok("the new migration applies on top of the existing ones", !skipped.some((s) => s.startsWith("20261227")), skipped);
     await sql(`insert into auth.users (id, email) values ($1,'a@test'), ($2,'b@test')`, [USER, OTHER]);
     const esbuild = require(path.join(process.env.TOOLS || path.join(repo, "node_modules"), "esbuild"));
-    for (const [name, f] of [["upload", "upload-receipt"], ["progress", "update-scan-progress"]]) {
+    for (const [name, f] of [["upload", "upload-receipt"], ["progress", "update-scan-progress"], ["agent", "agent-record"]]) {
       await esbuild.build({ entryPoints: [path.join(repo, "supabase/functions", f, "index.ts")], outfile: `${T}/${f}.cjs`, bundle: true, platform: "node", format: "cjs", logLevel: "error",
         plugins: [{ name: "shim", setup: (b) => { b.onResolve({ filter: /supabase-js/ }, () => ({ path: path.join(__dirname, "supabase-shim.cjs"), external: true })); b.onResolve({ filter: /esm\.sh\/stripe/ }, () => ({ path: "stripe", namespace: "none" })); b.onLoad({ filter: /.*/, namespace: "none" }, () => ({ contents: "export default class {}" })); } }] });
       require(`${T}/${f}.cjs`); fns[name] = fns.next;
@@ -79,7 +80,7 @@ const server = http.createServer((q, r) => {
     await new Promise((r) => server.listen(PORT, "127.0.0.1", r));
 
     // The upload branch only, with its real webhook. Exports to Xero and QuickBooks are covered by run.cjs.
-    const w = [].concat(JSON.parse(fs.readFileSync(path.join(__dirname, "../out/uploads/Invoice IQ V4 - uploads.json"), "utf8")))[0], names = new Set(), todo = ["H0 Invoice Document Receiver"], nodes = [], connections = {};
+    const w = [].concat(JSON.parse(fs.readFileSync(path.join(__dirname, "../out/agent-record/Invoice IQ V4 - agent record.json"), "utf8")))[0], names = new Set(), todo = ["H0 Invoice Document Receiver"], nodes = [], connections = {};
     while (todo.length) {
       const n = todo.pop(); if (names.has(n) || /^[FI]-1/.test(n)) continue; names.add(n);
       const x = structuredClone(w.nodes.find((y) => y.name === n)); delete x.credentials; nodes.push(x);
@@ -101,8 +102,9 @@ const server = http.createServer((q, r) => {
     for (let i = 0; i < 60 && !fs.readFileSync(T + "/n8n.log", "utf8").includes("Editor is now accessible"); i++) await wait(500);
 
     const answer = (o) => ({ "Invoice Vendor": null, "Invoice Number": null, "Invoice Category": "Business Meals", "Invoice Type": "Expense", "Invoice Date": "02/28/2026", "Invoice Vendor Text": null, "Invoice Recipient Text": null, "Invoice Total": null, "Tax Amount": null, ...o });
-    const jpg = (key) => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from(key)]);
-    const pdf = (key) => { const o = ["<</Type/Catalog/Pages 2 0 R>>", "<</Type/Pages/Kids[3 0 R]/Count 1>>", "<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>"]; let t = "%PDF-1.4\n%" + key + "\n"; const at = o.map((x, i) => { const p = t.length; t += `${i + 1} 0 obj${x}endobj\n`; return p; }); const x = t.length; return Buffer.from(t + `xref\n0 4\n0000000000 65535 f \n${at.map((p) => String(p).padStart(10, "0") + " 00000 n \n").join("")}trailer<</Size 4/Root 1 0 R>>\nstartxref\n${x}\n%%EOF`); };
+    // Realistic sizes: Node keeps files under 4 KB in shared memory, where n8n's PDF step would still see the previous one.
+    const FILL = 20000, jpg = (key) => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from(key + " "), Buffer.alloc(FILL, 1)]);
+    const pdf = (key) => { const o = ["<</Type/Catalog/Pages 2 0 R>>", "<</Type/Pages/Kids[3 0 R]/Count 1>>", "<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>"]; let t = "%PDF-1.4\n%" + key + "\n%" + "x".repeat(FILL) + "\n"; const at = o.map((x, i) => { const p = t.length; t += `${i + 1} 0 obj${x}endobj\n`; return p; }); const x = t.length; return Buffer.from(t + `xref\n0 4\n0000000000 65535 f \n${at.map((p) => String(p).padStart(10, "0") + " 00000 n \n").join("")}trailer<</Size 4/Root 1 0 R>>\nstartxref\n${x}\n%%EOF`); };
     const send = async (buf, type, o = {}) => { const f = new FormData(); f.append("file", new File([buf], "a", { type })); f.append("filename", o.name || "photo.jpg"); f.append("timestamp", "t"); if (o.force) f.append("force", "true"); const t = Date.now(), r = await fns.upload(new Request("http://x/", { method: "POST", headers: { Authorization: "Bearer x" }, body: f })); return { status: r.status, ms: Date.now() - t, ...(await r.json()) }; };
     const result = async (id) => { if (!id) return { status: "never sent" }; for (let i = 0; i < 40; i++) { const [x] = await sql("select * from document_uploads where id=$1", [id]); if (x && x.status !== "reading") return x; await wait(500); } return { status: "never finished", progress: st.progress }; };
 
@@ -136,6 +138,22 @@ const server = http.createServer((q, r) => {
     ok("an unreadable photo may be tried again without a warning", Boolean(retry.received), retry);
     await result(retry.uploadId);
 
+    // AgentAssist recording, on for this account from here.
+    ok("with recording off, nothing was sent to be checked", !st.agent, st.agent);
+    await sql("insert into agent_settings (user_id, mode) values ($1, 'shadow')", [USER]);
+    const seen = async (n) => { for (let i = 0; i < 40 && (st.agent || []).length < n; i++) await wait(250); return (await sql("select d.*, a.lane, a.checks, a.evidence from documents d join agent_decisions a on a.document_id = d.id order by a.created_at desc limit 1"))[0]; };
+    const said = (x, id) => x?.checks.find((c) => c.id === id)?.result;
+    st.answers["KEY-C"] = answer({ "Invoice Vendor": "Acme", "Invoice Number": "AC-2", "Invoice Total": "£60.00", "Tax Amount": "£10.00", "Invoice Category": "Equipment" });
+    await result((await send(pdf("KEY-C"), "application/pdf", { name: "c.pdf" })).uploadId);
+    let g = await seen(1);
+    ok("an uploaded PDF is recorded with its text, tax and file name", g?.source === "upload" && g.filename === "c.pdf" && g.vendor === "Acme" && Number(g.tax_amount) === 10 && st.agent[0][1].documents[0].text.trim() === "KEY-C" && said(g, "amount") === "fail", [g, st.agent]);
+    st.answers["KEY-D"] = answer({ "Invoice Vendor": "Acme", "Invoice Number": "AC-2", "Invoice Total": "£60.00" });
+    await result((await send(jpg("KEY-D"), "image/jpeg", { name: "d.jpg" })).uploadId);
+    g = await seen(2);
+    ok("a photo is recorded without text, and a second copy of an invoice is noticed", g?.filename === "d.jpg" && st.agent[1][1].documents[0].text === "" && said(g, "amount") === "unclear" && said(g, "duplicate") === "fail" && g.lane === "needs_you", [g, st.agent[1], st.pdfReads, st.ai.map((x) => [x.key, x.photo])]);
+    ok("documents filed before recording began count as possible duplicates", await (async () => { await fns.agent(new Request("http://x/", { method: "POST", headers: { "x-workflow-secret": "test" }, body: JSON.stringify({ userId: USER, documents: [{ fileId: "zz", vendor: "Acme", number: "AC-1", amount: "£50.00", date: "28/02/2026", type: "Expense" }] }) })); return said(await seen(2), "duplicate") === "fail"; })(), "");
+    ok("strangers can't call it", (await fns.agent(new Request("http://x/", { method: "POST", body: "{}" }))).status === 401, "");
+
     st.hookDown = true;
     const down = await send(jpg("KEY-DOWN"), "image/jpeg");
     st.hookDown = false;
@@ -146,6 +164,12 @@ const server = http.createServer((q, r) => {
     ok("a result for one account can't land in another", (await sql("select vendor from document_uploads where id=$1", [a.uploadId]))[0].vendor === null, "");
     const as = async (role, uid, s) => { const c = await pool.connect(); try { await c.query("begin"); await c.query(`set local role ${role}`); await c.query("select set_config('test.uid', $1, true)", [uid]); return (await c.query(s)).rowCount; } catch (e) { return e.message; } finally { await c.query("rollback"); c.release(); } };
     ok("users see only their own uploads, visitors none, and nobody can edit them", (await as("authenticated", USER, "select 1 from document_uploads")) > 3 && (await as("authenticated", OTHER, "select 1 from document_uploads")) === 0 && /denied/.test(await as("anon", "", "select 1 from document_uploads")) && /denied/.test(await as("authenticated", USER, "update document_uploads set vendor='x'")), "");
+    ok("users see only their own records", (await as("authenticated", USER, "select 1 from agent_decisions")) === 3 && (await as("authenticated", OTHER, "select 1 from agent_decisions")) === 0 && (await as("authenticated", OTHER, "select 1 from documents")) === 0 && /denied/.test(await as("anon", "", "select 1 from documents")), "");
+    ok("users can't switch it on, or change a record", (await Promise.all(["insert into agent_settings (user_id, mode) values ('" + USER + "','shadow')", "update agent_settings set mode='off'", "update documents set vendor='x'", "update agent_decisions set lane='ready'", "delete from agent_decisions"].map((x) => as("authenticated", USER, x)))).every((x) => /denied/.test(x)), "");
+    ok("not even the server can rewrite a past result", /denied/.test(await as("service_role", "", "update agent_decisions set lane='ready'")), "");
+    ok("a record can't point at someone else's document", /foreign key/.test(await as("service_role", "", "insert into agent_decisions (user_id, document_id, mode, rules_version, lane, checks, evidence) select '" + OTHER + "', id, 'shadow', 1, 'ready', '[]', '{}' from documents limit 1")), "");
+    await sql("delete from auth.users where id=$1", [USER]);
+    ok("deleting the account removes all of it", (await sql("select 1 from documents union all select 1 from agent_decisions union all select 1 from agent_settings")).length === 0, "");
   } catch (e) { say(e); failed++; }
   finally {
     live?.kill(); server.close(); await pool.end().catch(() => {});

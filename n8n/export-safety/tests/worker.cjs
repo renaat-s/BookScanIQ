@@ -1,5 +1,5 @@
 // Runs the patched "Branch G Worker" in a local n8n against stand-ins for Gmail, the document reader and the AI.
-// Usage: node worker.cjs   (after ../patch-attachments.cjs). Needs n8n installed globally. No live key and no outside address is used.
+// Usage: node worker.cjs   (after ../patch-agent-record.cjs). Needs n8n installed globally. No live key and no outside address is used.
 const http = require("http"), fs = require("fs"), path = require("path"), { spawn } = require("child_process");
 const T = path.join(__dirname, "t", "worker"), PORT = 8941, N8N = process.env.N8N_DIR || path.join(process.env.APPDATA || "", "npm/node_modules/n8n");
 fs.rmSync(T, { recursive: true, force: true }); fs.mkdirSync(T, { recursive: true });
@@ -57,7 +57,7 @@ http.createServer((q, r) => {
     s({});
   });
 }).listen(PORT, "127.0.0.1", async function () {
-  const raw = JSON.parse(fs.readFileSync(path.join(__dirname, "../out/attachments/Branch G Worker - attachments.json"), "utf8")), w = [].concat(raw)[0];
+  const raw = JSON.parse(fs.readFileSync(path.join(__dirname, "../out/agent-record/Branch G Worker - agent record.json"), "utf8")), w = [].concat(raw)[0];
   const nodes = w.nodes.filter((n) => !/stickyNote|executeWorkflowTrigger/.test(n.type)).map((n) => structuredClone(n)), con = structuredClone(w.connections);
   for (const n of nodes) {
     delete n.credentials;
@@ -88,6 +88,9 @@ http.createServer((q, r) => {
   });
   ok("nothing without an owner", out.every((d) => owner(d) !== "?"), out.filter((d) => owner(d) === "?"));
   ok("small logos are never sent to be read", !reads.some(([k]) => k === "KEY<8/0>" || k === "KEY<9/0>"), reads);
+  const src = (m, n) => out.find((d) => owner(d) === String(m) && d.json["Invoice Number"] === n)?.json.agentSource;
+  ok("every document carries its own text, email, sender and file name", out.every((d) => { const a = d.json.agentSource, m = owner(d); return a && a.messageId === "m" + m && a.sender === "a@b" && a.filename && a.text.includes(`KEY<${m === "9" ? "body9" : m + "/"}`); }), out.map((d) => d.json.agentSource));
+  ok("a merged invoice and receipt keep both texts, separate invoices only their own", /Amount paid/.test(src(0, "EGI641F4-207901")?.text) && /Total \$12\.96/.test(src(0, "EGI641F4-207901")?.text) && src(1, "A-1001")?.text.includes("A-1001") && !src(1, "A-1001")?.text.includes("A-1002"), [src(0, "EGI641F4-207901"), src(1, "A-1001")]);
   ok("the plain-file PDF was read as a PDF", reads.some(([k, how, t]) => k === "KEY<10/0>" && how === "pdf" && t.startsWith("application/pdf")), reads);
   console.log(failed ? `${failed} FAILED` : "ALL PASSED"); process.exit(failed ? 1 : 0);
 });

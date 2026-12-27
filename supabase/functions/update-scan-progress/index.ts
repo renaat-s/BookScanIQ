@@ -271,6 +271,15 @@ Deno.serve(async (req) => {
       if (uploadError) console.error('Failed to finish upload:', uploadError);
     }
 
+    // Tells the workflow whether to send these documents on to be checked. If this can't be read, it doesn't.
+    let recordForAgent = false;
+    if (isWorkflowCaller && invoices?.length && jobData) {
+      const { data: agent, error: agentError } = await supabaseClient
+        .from('agent_settings').select('mode').eq('user_id', jobData.user_id).maybeSingle();
+      if (agentError) console.error('Failed to read agent settings:', agentError.message);
+      recordForAgent = agent?.mode === 'shadow';
+    }
+
     console.log('Scan job updated successfully:', jobData);
 
     return new Response(
@@ -282,6 +291,7 @@ Deno.serve(async (req) => {
         filed: acceptedCount,
         blocked: blockedCount,
         allowance: allowanceSnapshot,
+        recordForAgent,
       }),
       { status: 200, headers: { ...corsHeadersFor(req), 'Content-Type': 'application/json' } }
     );

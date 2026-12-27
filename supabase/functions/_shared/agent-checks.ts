@@ -1,0 +1,197 @@
+// AgentAssist checks: does the document itself back up what was read from it? No network, no database, no AI.
+// Text from a document is only ever searched, never followed.
+import { type EntryType, firstWord, parseMoney, statedCurrency } from "./export-rules.ts";
+
+/** Raise this whenever a check changes, so old and new results are never mixed up when measuring. */
+export const RULES_VERSION = 1;
+
+export type Result = "pass" | "unclear" | "fail" | "not_run";
+export type Lane = "ready" | "quick_look" | "needs_you";
+export interface Check { id: string; result: Result; reason: string }
+export type Evidence = Record<string, { value: string; quote: string | null }>;
+
+export interface ReadDocument {
+  fileId: string;
+  vendor: string | null;
+  number: string | null;
+  /** As read, with its currency sign: "$12.96 USD" */
+  amountText: string | null;
+  taxText: string | null;
+  /** ISO, or null when missing or not a real date */
+  date: string | null;
+  type: EntryType | null;
+  refund: boolean;
+  kind: string | null;
+  /** The document's text; empty for photos, which are read as pictures. */
+  text: string;
+}
+export interface OtherDocument { fileId: string; vendor: string | null; number: string | null; amount: number | null; currency: string | null; date: string | null }
+export interface ApprovedEntry { vendor: string | null; amount: number; currency: string | null }
+
+const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
+const plain = (s: unknown) => String(s ?? "").normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+
+/** "28/02/2026" (day first, as the scan writes it) or "2026-02-28" to ISO. Null when it is not a real day. */
+export function isoDate(raw: unknown): string | null {
+  const s = String(raw ?? "").trim();
+  const d = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/), i = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  const [y, m, day] = d ? [d[3], d[2], d[1]] : i ? [i[1], i[2], i[3]] : [];
+  if (!y || !m || !day) return null;
+  const iso = `${y}-${m.padStart(2, "0")}-${day.padStart(2, "0")}`, t = new Date(iso + "T00:00:00Z");
+  return !isNaN(t.getTime()) && t.toISOString().slice(0, 10) === iso ? iso : null;
+}
+
+/** What the document calls itself, from its file name or its first lines. */
+export function kindOf(filename: string, text: string): string | null {
+  const kinds: [string, RegExp][] = [
+    ["credit", /credit.?note|refund/i], ["statement", /statement|remittance/i], ["quote", /\bquot(e|ation)\b|\bestimate\b|pro.?forma/i],
+    ["reminder", /payment reminder|overdue notice|upcoming (renewal|payment)/i], ["receipt", /receipt|payment confirmation|proof of payment|order confirmation/i], ["invoice", /invoice|\bbill\b/i],
+  ];
+  const first = (s: string) => kinds.map(([k, r]) => [k, s.search(r)] as const).filter((x) => x[1] >= 0).sort((a, b) => a[1] - b[1])[0]?.[0];
+  return first(filename.replace(/[_-]/g, " ")) ?? first(text.slice(0, 400)) ?? null;
+}
+
+const quoteAt = (text: string, at: number, length: number) => {
+  const from = Math.max(0, at - 40), to = Math.min(text.length, at + length + 40);
+  return text.slice(from, to).replace(/\s+/g, " ").trim().slice(0, 140);
+};
+
+interface Figure { value: number; at: number; length: number }
+/** Every figure printed in the text that can only mean one amount. */
+function figures(text: string): Figure[] {
+  const found: Figure[] = [];
+  for (const m of text.matchAll(/(?<![\p{L}\d.,/-])(?:[A-Z]{0,3}\s?[£$€¥₹]\s?)?\d(?:[\d.,'’]*\d)?(?![\d/])/gu)) {
+    const value = parseMoney(m[0]);
+    if (value !== null) found.push({ value, at: m.index!, length: m[0].length });
+  }
+  return found;
+}
+const same = (a: number, b: number) => Math.abs(a - b) < 0.005;
+
+const FINAL = /\b(grand total|order total|invoice total|total (paid|due|amount|charged|to pay|payable)|amount (paid|due|charged|payable|refunded)|balance (due|to pay)|total|paid|charged)\b/i;
+const PARTIAL = /\b(sub.?total|total (tax|vat|savings?|discount|items?|excl\w*)|net total|tax total)\b/i;
+/** Is this figure the one the document labels as its final total? Looks at the words just before it. */
+const labelledTotal = (text: string, f: Figure) => {
+  // Only the words since the previous figure belong to this one: "VAT £2 Total £12".
+  const before = text.slice(Math.max(0, f.at - 60), f.at).split(/\d[\d.,]*/).pop() ?? "";
+  return FINAL.test(before) && !PARTIAL.test(before);
+};
+
+function findDate(text: string, iso: string): { at: number; length: number; ambiguous: boolean } | null {
+  const [y, m, d] = iso.split("-"), dn = Number(d), mn = Number(m), name = MONTHS[mn - 1];
+  const month = `(?:${name}|${name.slice(0, 3)}${mn === 9 ? "t?" : ""})\\.?`, year = `(?:${y}|['’]?${y.slice(2)})`, day = `0?${dn}(?:st|nd|rd|th)?`;
+  const words = new RegExp(`(?<!\\d)(?:${day}[\\s\\-/.,]+(?:of )?${month}[\\s\\-/.,]+${year}|${month}[\\s\\-/.]+${day}[\\s\\-/.,]+${year}|${y}[\\-/.]0?${mn}[\\-/.]0?${dn})(?!\\d)`, "i").exec(text);
+  if (words) return { at: words.index, length: words[0].length, ambiguous: false };
+  const numbers = new RegExp(`(?<!\\d)(?:0?${dn}[\\-/.]0?${mn}|0?${mn}[\\-/.]0?${dn})[\\-/.]${year}(?!\\d)`).exec(text);
+  // 03/04 could be March or April. 28/02 and 05/05 can't be misread.
+  return numbers ? { at: numbers.index, length: numbers[0].length, ambiguous: dn <= 12 && dn !== mn } : null;
+}
+
+/** Finds a name or reference whatever its case or punctuation, also when printed W I D E. */
+function findWords(text: string, wanted: string): { at: number; length: number } | null {
+  const words = wanted.normalize("NFKC").match(/[\p{L}\p{N}]+/gu) ?? [];
+  if (words.join("").length < 2) return null;
+  const m = new RegExp("(?<![\\p{L}\\p{N}])" + words.map((w) => [...w].join("[ .\\-]?")).join("[^\\p{L}\\p{N}]{0,8}") + "(?![\\p{L}\\p{N}])", "iu").exec(text);
+  return m ? { at: m.index, length: m[0].length } : null;
+}
+
+// Words aimed at an AI rather than a customer. A match only sends the document to a person.
+const INSTRUCTIONS = /\b(ignore|disregard|forget|override)\b.{0,40}\b(instruction|prompt|rule|above|previous)s?\b|\bsystem prompt\b|\byou are (now )?(an?|the) (ai|assistant|language model)\b|\b(ai|assistant|chatgpt|gpt|llm)\b.{0,30}\b(must|should|approve|mark this)\b/i;
+
+const days = (a: string, b: string) => Math.abs(Date.parse(a) - Date.parse(b)) / 86400000;
+const median = (v: number[]) => { const s = [...v].sort((a, b) => a - b), n = s.length >> 1; return s.length % 2 ? s[n] : (s[n - 1] + s[n]) / 2; };
+
+export function runChecks(
+  d: ReadDocument,
+  { others = [], approved = [], defaultCurrency = "GBP", today }: { others?: OtherDocument[]; approved?: ApprovedEntry[]; defaultCurrency?: string; today: string },
+): { lane: Lane; checks: Check[]; evidence: Evidence } {
+  const text = d.text.normalize("NFKC"), checks: Check[] = [], evidence: Evidence = {};
+  const add = (id: string, result: Result, reason: string) => { checks.push({ id, result, reason }); };
+  const note = (field: string, value: unknown, hit: { at: number; length: number } | null | undefined) => {
+    if (value !== null && value !== undefined && value !== "") evidence[field] = { value: String(value).slice(0, 200), quote: hit ? quoteAt(text, hit.at, hit.length) : null };
+  };
+  const noText = !text.trim(), amount = parseMoney(d.amountText), currency = statedCurrency(d.amountText, defaultCurrency);
+  const printed = figures(text);
+
+  // Amount
+  const hits = amount === null ? [] : printed.filter((f) => same(f.value, amount)), total = hits.find((f) => labelledTotal(text, f));
+  const rivals = printed.filter((f) => labelledTotal(text, f) && amount !== null && f.value > amount + 0.005);
+  note("amount", d.amountText, total ?? hits[0]);
+  if (amount === null) add("amount", "fail", "No clear amount was read.");
+  else if (noText) add("amount", "unclear", "This was read from a picture, so the amount can't be looked up in its text.");
+  else if (!hits.length) add("amount", "fail", "The amount read isn't printed in the document.");
+  else if (!total) add("amount", "unclear", "The amount is in the document, but not next to a word like Total or Paid.");
+  else if (rivals.length) add("amount", "unclear", "The document also shows a larger total.");
+  else add("amount", "pass", "The amount is printed as the total.");
+
+  // Currency: a bare $ or ¥ belongs to several countries, so it needs a code somewhere in the document.
+  const bare = /[$¥]/.test(d.amountText ?? "") && !/[A-Za-z]/.test(d.amountText ?? "");
+  const code = currency ? new RegExp(`(?<![A-Za-z])${currency}(?![A-Za-z])`).exec(text) : null;
+  note("currency", currency, code ? { at: code.index, length: 3 } : total ?? hits[0]);
+  if (!currency) add("currency", "fail", "The document doesn't say which currency it is in.");
+  else if (bare && !code) add("currency", "unclear", `The document shows only "${/¥/.test(d.amountText!) ? "¥" : "$"}", which several currencies use.`);
+  else add("currency", "pass", "The currency is stated.");
+
+  // Date
+  const when = d.date && !noText ? findDate(text, d.date) : null;
+  note("date", d.date, when);
+  if (!d.date) add("date", "fail", "No clear date was read.");
+  else if (Date.parse(d.date) > Date.parse(today) + 2 * 86400000) add("date", "fail", "The date is in the future.");
+  else if (noText) add("date", "unclear", "This was read from a picture, so the date can't be looked up in its text.");
+  else if (!when) add("date", "fail", "The date read isn't printed in the document.");
+  else if (when.ambiguous) add("date", "unclear", "The day and the month could be the other way round.");
+  else if (days(d.date, today) > 730) add("date", "unclear", "The date is more than two years ago.");
+  else add("date", "pass", "The date is printed in the document.");
+
+  // Supplier
+  const name = d.vendor && d.vendor !== "Unknown Vendor" ? d.vendor : null, who = name && !noText ? findWords(text, name) : null;
+  const partly = name && !noText && !who && firstWord(name).length > 2 ? findWords(text, firstWord(name)) : null;
+  note("vendor", name, who ?? partly);
+  if (!name) add("supplier", "fail", "No supplier name was read.");
+  else if (noText) add("supplier", "unclear", "This was read from a picture, so the name can't be looked up in its text.");
+  else if (who) add("supplier", "pass", "The supplier's name is printed in the document.");
+  else if (partly) add("supplier", "unclear", "Only part of the supplier's name is printed in the document.");
+  else add("supplier", "fail", "The supplier's name isn't printed in the document.");
+
+  note("invoice_number", d.number, d.number && !noText ? findWords(text, d.number) : null);
+
+  // Tax
+  const tax = parseMoney(d.taxText), taxAt = tax === null ? undefined : printed.find((f) => same(f.value, tax));
+  note("tax", tax === null ? null : d.taxText, taxAt);
+  if (tax === null || amount === null) add("tax", "pass", "No tax figure to add up.");
+  else if (tax >= amount) add("tax", "fail", "The tax is as large as the total.");
+  else if (noText || !taxAt) add("tax", "unclear", "The tax figure couldn't be looked up in the document.");
+  else if (printed.some((f) => same(f.value, amount - tax))) add("tax", "pass", "Net plus tax makes the total.");
+  else add("tax", "unclear", "The document doesn't show a net figure that adds up with the tax.");
+
+  // What kind of document, and which way the money went
+  if (d.refund || d.kind === "credit") add("kind", "fail", "This is a refund or credit note.");
+  else if (["statement", "quote", "reminder"].includes(d.kind ?? "")) add("kind", "fail", `This looks like a ${d.kind}, not a purchase.`);
+  else if (!d.type) add("kind", "fail", "It isn't clear whether this is income or an expense.");
+  else if (!d.kind) add("kind", "unclear", "The document doesn't call itself an invoice or receipt.");
+  else add("kind", "pass", `This is ${d.kind === "invoice" ? "an invoice" : "a receipt"}.`);
+
+  // Duplicates. The same file always has the same Drive id, so these are different files for what may be one purchase.
+  const vendorKey = firstWord(name), numberKey = plain(d.number);
+  const sameVendor = vendorKey ? others.filter((o) => o.fileId !== d.fileId && firstWord(o.vendor) === vendorKey) : [];
+  if (numberKey.length > 2 && /\d/.test(numberKey) && sameVendor.some((o) => plain(o.number) === numberKey)) add("duplicate", "fail", "Another document has the same supplier and number.");
+  else if (amount !== null && sameVendor.some((o) => o.amount !== null && same(o.amount, amount) && (!o.currency || !currency || o.currency === currency) && (!o.date || !d.date || days(o.date, d.date) <= 7))) {
+    add("duplicate", "unclear", "The same supplier and amount appear within a week of this one.");
+  } else if (!vendorKey || amount === null) add("duplicate", "unclear", "Too little was read to look for duplicates.");
+  else add("duplicate", "pass", "No other document matches this one.");
+
+  // Has a person approved this supplier before, for a similar amount?
+  const before = vendorKey ? approved.filter((a) => firstWord(a.vendor) === vendorKey) : [], comparable = before.filter((a) => a.currency === currency).map((a) => a.amount);
+  if (!before.length) add("history", "unclear", "You haven't approved anything from this supplier yet.");
+  else if (amount !== null && comparable.length >= 3 && (amount > 3 * median(comparable) || amount < median(comparable) / 3)) add("history", "unclear", "The amount is unusual for this supplier.");
+  else add("history", "pass", "You have approved this supplier before.");
+
+  if (INSTRUCTIONS.test([text, d.vendor, d.number].join("\n"))) add("instructions", "fail", "The document contains text aimed at an AI.");
+  else add("instructions", "pass", "No text aimed at an AI was found.");
+
+  // Until a second model reads each file, nothing may be called ready.
+  add("second_read", "not_run", "The second reading isn't built yet.");
+
+  const lane: Lane = checks.some((c) => c.result === "fail") ? "needs_you" : checks.every((c) => c.result === "pass") ? "ready" : "quick_look";
+  return { lane, checks, evidence };
+}

@@ -18,6 +18,12 @@ Stops documents being posted twice, guessed at, or failing silently on the way t
   - An upload is answered as soon as the file arrives. The result reaches the app later, through `update-scan-progress` and the `document_uploads` table.
   - Uploaded photos go to OpenAI as pictures instead of through our own reader. PDFs, and photos found in Gmail, are read as before.
   - Uploads get a category from `upload-categories.json`, always keep the shop's name, and have day-first dates.
+- `patch-agent-record.cjs` is the fifth round (AgentAssist, stage 1), applied to copies of the live Worker and V4. Results go to `out/agent-record/`.
+  - The worker also returns each document's text, email id, sender and file name. V4 gets two steps after "A6 Record Documents".
+  - Only for accounts whose `agent_settings.mode` is `shadow`, those go to the `agent-record` function. It saves what was read (`documents`) and what the checks say (`agent_decisions`), with short quotes as evidence. The full text is not stored.
+  - Nothing is shown, held or approved because of it, and a failure there can't affect a scan.
+  - The checks are in `supabase/functions/_shared/agent-checks.ts`. The second reading doesn't exist yet, so nothing can be called ready.
+- `tests/checks.cjs` checks each of those checks on made-up documents.
 - `tests/uploads.cjs` runs the whole upload path: both real functions and the patched workflow behind a real n8n webhook.
 - `tests/worker.cjs` runs the patched worker in a local n8n on 14 kinds of email. `tests/attachments.cjs` checks the choice of files.
 - `tests/email.cjs` checks the email filter, the refund flag and which rows Analytics counts.
@@ -43,9 +49,12 @@ Third round: workflows only (Worker, V4, Sweep). No app, function or database ch
 
 Fourth round: push (migration, `upload-receipt`, `update-scan-progress`), then the app, then the workflow (V4), so the privacy wording is live before any photo goes to OpenAI. Until the last step, uploads are still filed but the app shows no result.
 
+Fifth round: push (migration, `agent-record`, `update-scan-progress`), then the workflows (Worker, V4), then set `mode` to `shadow` for the test account. `delete-account` needs its own deploy, but the tables empty themselves when an account goes.
+
 ## Not proven by the local tests
 
 - That QuickBooks honours `requestid` (Xero documents `Idempotency-Key`). If it doesn't, the lookup before posting still applies.
 - The live n8n version is newer than the local one used here.
 - How the real document reader and AI word things. The invoice/receipt matching was tested on made-up text.
+- How often the AgentAssist checks are right on real documents. That is what recording them is for.
 - How quickly and how well OpenAI reads real photos: the test uses a stand-in.

@@ -8,7 +8,7 @@ const realFetch = globalThis.fetch;
 globalThis.fetch = (u, o) => realFetch(String(u).replace("https://", `http://127.0.0.1:${PORT}/`), o);
 const fns = {};
 globalThis.Deno = { env: { get: (k) => ({ N8N_WEBHOOK_SECRET: "test", GOOGLE_CLIENT_ID: "a", GOOGLE_CLIENT_SECRET: "b", SUPABASE_URL: "x", SUPABASE_SERVICE_ROLE_KEY: "x", SUPABASE_ANON_KEY: "x" })[k] }, serve: (h) => { fns.next = h; } };
-for (const f of ["review-gate", "sync-ledger-log"]) { require(process.env.FN_DIR + "/" + f + ".cjs"); fns[f] = fns.next; }
+for (const f of ["review-gate", "sync-ledger-log", "agent-record"]) { require(process.env.FN_DIR + "/" + f + ".cjs"); fns[f] = fns.next; }
 
 http.createServer((q, r) => {
   const c = [];
@@ -23,7 +23,8 @@ async function handle(q, r, buf) {
   if (u === "/set") { Object.assign(st, j); return s({}); }
   if (u === "/feed") return s(st.feed);
   st.calls.push([q.method, u.slice(0, 200)]);
-  for (const f of ["review-gate", "sync-ledger-log"]) if (u.includes("/functions/v1/" + f)) {
+  for (const f of ["review-gate", "sync-ledger-log", "agent-record"]) if (u.includes("/functions/v1/" + f)) {
+    if (f === "agent-record") { st.agentCalls = (st.agentCalls || 0) + 1; if (st.fault.agent) return s({ error: "down" }, 500); }
     if (st.fault.gate) return s({ error: "down" }, 500);
     const res = await fns[f](new Request("http://x/", { method: "POST", headers: { "x-workflow-secret": "test", "content-type": "application/json" }, body: b || "{}" }));
     // The function hands the workflow QuickBooks' real address: keep the test on this machine.
@@ -39,7 +40,7 @@ async function handle(q, r, buf) {
       const known = await pool.query("select 1 from invoices where file_id = $1", [d.fileId]);
       if (!known.rowCount) await pool.query("insert into invoices (user_id, file_id, invoice_vendor, invoice_total, invoice_number, invoice_type) values ($1,$2,$3,$4,$5,$6)", v);
     }
-    return s({ success: true, limitReached: false });
+    return s({ success: true, limitReached: false, recordForAgent: (await pool.query("select 1 from agent_settings where user_id = $1 and mode = 'shadow'", [USER])).rowCount > 0 });
   }
   let m;
   if (u.includes("/upload/drive")) {
