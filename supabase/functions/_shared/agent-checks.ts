@@ -3,7 +3,7 @@
 import { type EntryType, firstWord, parseMoney, statedCurrency } from "./export-rules.ts";
 
 /** Raise this whenever a check changes, so old and new results are never mixed up when measuring. */
-export const RULES_VERSION = 1;
+export const RULES_VERSION = 2;
 
 export type Result = "pass" | "unclear" | "fail" | "not_run";
 export type Lane = "ready" | "quick_look" | "needs_you";
@@ -25,7 +25,8 @@ export interface ReadDocument {
   /** The document's text; empty for photos, which are read as pictures. */
   text: string;
 }
-export interface OtherDocument { fileId: string; vendor: string | null; number: string | null; amount: number | null; currency: string | null; date: string | null }
+/** `flow` is purchase, sale or refund; null when not known. */
+export interface OtherDocument { flow: string | null; fileId: string; vendor: string | null; number: string | null; amount: number | null; currency: string | null; date: string | null }
 export interface ApprovedEntry { vendor: string | null; amount: number; currency: string | null }
 
 const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
@@ -40,6 +41,8 @@ export function isoDate(raw: unknown): string | null {
   const iso = `${y}-${m.padStart(2, "0")}-${day.padStart(2, "0")}`, t = new Date(iso + "T00:00:00Z");
   return !isNaN(t.getTime()) && t.toISOString().slice(0, 10) === iso ? iso : null;
 }
+
+export const flowOf = (refund: boolean, type: EntryType | null) => (refund ? "refund" : type === "income" ? "sale" : type ? "purchase" : null);
 
 /** What the document calls itself, from its file name or its first lines. */
 export function kindOf(filename: string, text: string): string | null {
@@ -56,13 +59,13 @@ const quoteAt = (text: string, at: number, length: number) => {
   return text.slice(from, to).replace(/\s+/g, " ").trim().slice(0, 140);
 };
 
-interface Figure { value: number; at: number; length: number }
+interface Figure { value: number; at: number; length: number; money: boolean }
 /** Every figure printed in the text that can only mean one amount. */
 function figures(text: string): Figure[] {
   const found: Figure[] = [];
   for (const m of text.matchAll(/(?<![\p{L}\d.,/-])(?:[A-Z]{0,3}\s?[£$€¥₹]\s?)?\d(?:[\d.,'’]*\d)?(?![\d/])/gu)) {
     const value = parseMoney(m[0]);
-    if (value !== null) found.push({ value, at: m.index!, length: m[0].length });
+    if (value !== null) found.push({ value, at: m.index!, length: m[0].length, money: /[£$€¥₹]|[.,]\d{2}$/.test(m[0]) });
   }
   return found;
 }
@@ -115,7 +118,8 @@ export function runChecks(
 
   // Amount
   const hits = amount === null ? [] : printed.filter((f) => same(f.value, amount)), total = hits.find((f) => labelledTotal(text, f));
-  const rivals = printed.filter((f) => labelledTotal(text, f) && amount !== null && f.value > amount + 0.005);
+  // "Amount paid ... Mastercard - 6449": only something written like money can be a rival total.
+  const rivals = printed.filter((f) => f.money && labelledTotal(text, f) && amount !== null && f.value > amount + 0.005);
   note("amount", d.amountText, total ?? hits[0]);
   if (amount === null) add("amount", "fail", "No clear amount was read.");
   else if (noText) add("amount", "unclear", "This was read from a picture, so the amount can't be looked up in its text.");
@@ -127,7 +131,7 @@ export function runChecks(
   // Currency: a bare $ or ¥ belongs to several countries, so it needs a code somewhere in the document.
   const bare = /[$¥]/.test(d.amountText ?? "") && !/[A-Za-z]/.test(d.amountText ?? "");
   const code = currency ? new RegExp(`(?<![A-Za-z])${currency}(?![A-Za-z])`).exec(text) : null;
-  note("currency", currency, code ? { at: code.index, length: 3 } : total ?? hits[0]);
+  note("currency", currency, bare && code ? { at: code.index, length: 3 } : total ?? hits[0]);
   if (!currency) add("currency", "fail", "The document doesn't say which currency it is in.");
   else if (bare && !code) add("currency", "unclear", `The document shows only "${/¥/.test(d.amountText!) ? "¥" : "$"}", which several currencies use.`);
   else add("currency", "pass", "The currency is stated.");
@@ -172,11 +176,15 @@ export function runChecks(
   else add("kind", "pass", `This is ${d.kind === "invoice" ? "an invoice" : "a receipt"}.`);
 
   // Duplicates. The same file always has the same Drive id, so these are different files for what may be one purchase.
+  // A refund carries the number and amount of its purchase, and is not a copy of it.
+  const flow = flowOf(d.refund, d.type), possible = others.filter((o) => o.fileId !== d.fileId && (!o.flow || !flow || o.flow === flow));
   const vendorKey = firstWord(name), numberKey = plain(d.number);
-  const sameVendor = vendorKey ? others.filter((o) => o.fileId !== d.fileId && firstWord(o.vendor) === vendorKey) : [];
+  const sameVendor = vendorKey ? possible.filter((o) => firstWord(o.vendor) === vendorKey) : [];
   if (numberKey.length > 2 && /\d/.test(numberKey) && sameVendor.some((o) => plain(o.number) === numberKey)) add("duplicate", "fail", "Another document has the same supplier and number.");
   else if (amount !== null && sameVendor.some((o) => o.amount !== null && same(o.amount, amount) && (!o.currency || !currency || o.currency === currency) && (!o.date || !d.date || days(o.date, d.date) <= 7))) {
     add("duplicate", "unclear", "The same supplier and amount appear within a week of this one.");
+  } else if (amount !== null && d.date && possible.some((o) => !o.vendor && o.amount !== null && same(o.amount, amount) && o.date === d.date)) {
+    add("duplicate", "unclear", "A document without a supplier name has the same date and amount.");
   } else if (!vendorKey || amount === null) add("duplicate", "unclear", "Too little was read to look for duplicates.");
   else add("duplicate", "pass", "No other document matches this one.");
 

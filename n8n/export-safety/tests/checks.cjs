@@ -27,6 +27,8 @@ is("a subtotal that is smaller than the total", "amount", "unclear", { amountTex
 is("thousands and comma decimals", "amount", "pass", { amountText: "€1.234,56", taxText: null, ...swap("Total £120.00", "Total: 1.234,56 EUR") });
 is("amount paid, in a table", "amount", "pass", { amountText: "$12.96 USD", taxText: null, ...swap("Total £120.00", "| Amount paid | $12.96 |") });
 is("an unlabelled figure", "amount", "unclear", { amountText: "£45.00", taxText: null, ...swap("Total £120.00", "Widget £45.00") });
+is("a card number after Amount paid is not a larger total", "amount", "pass", swap("Total £120.00", "Total £120.00\nPayment method Date Amount paid Receipt number\nMastercard - 6449 February 28, 2026 £120.00"));
+is("a real larger total", "amount", "unclear", swap("Total £120.00", "Total £120.00\nAmount due £150.00"));
 is("a date is not an amount", "amount", "fail", { amountText: "£28.02", taxText: null, ...swap("Total £120.00", "Total 28.02.2026") });
 // Currency
 is("a bare dollar sign", "currency", "unclear", { amountText: "$12.96" });
@@ -59,12 +61,17 @@ for (const k of ["statement", "quote", "reminder", "credit"]) is(k, "kind", "fai
 is("no name for itself", "kind", "unclear", { kind: null });
 ok("kinds are recognised", kindOf("Quotation_12.pdf", "") === "quote" && kindOf("x.pdf", "Pro forma\nInvoice") === "quote" && kindOf("Receipt-1.pdf", "Invoice") === "receipt" && kindOf("photo.jpg", "") === null, [kindOf("Quotation_12.pdf", ""), kindOf("x.pdf", "Pro forma\nInvoice"), kindOf("Receipt-1.pdf", "Invoice")]);
 // Duplicates
-const other = (o) => ({ others: [{ fileId: "f0", vendor: "ACME", number: "X-1", amount: 120, currency: "GBP", date: "2026-02-27", ...o }] });
+const other = (o) => ({ others: [{ flow: "purchase", fileId: "f0", vendor: "ACME", number: "X-1", amount: 120, currency: "GBP", date: "2026-02-27", ...o }] });
 is("same supplier and number", "duplicate", "fail", {}, other({ number: "at 1001", amount: 5 }));
 is("same amount the day before", "duplicate", "unclear", {}, other());
 is("same amount a month before (a subscription)", "duplicate", "pass", {}, other({ date: "2026-01-28" }));
 is("same amount in another currency", "duplicate", "pass", {}, other({ currency: "USD" }));
 is("another supplier", "duplicate", "pass", {}, other({ vendor: "Other", number: "AT-1001" }));
+is("the refund of a purchase isn't a copy of it", "duplicate", "pass", { refund: true, type: "income" }, other({ number: "AT-1001" }));
+is("the same refund twice", "duplicate", "fail", { refund: true, type: "income" }, other({ flow: "refund", number: "AT-1001" }));
+is("older record, not known which way the money went", "duplicate", "fail", {}, other({ flow: null, number: "AT-1001" }));
+is("an earlier copy whose shop name wasn't read", "duplicate", "unclear", {}, other({ vendor: null, date: "2026-02-28" }));
+is("no shop name, another day", "duplicate", "pass", {}, other({ vendor: null }));
 is("the document itself", "duplicate", "pass", {}, other({ fileId: "f1", number: "AT-1001" }));
 // History
 is("new supplier", "history", "unclear", {}, { approved: [] });

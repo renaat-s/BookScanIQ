@@ -2,7 +2,7 @@
 // Called only by n8n, with the shared x-workflow-secret. It never files, approves or exports anything.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { corsHeadersFor } from "../_shared/cors.ts";
-import { type ApprovedEntry, isoDate, kindOf, type OtherDocument, RULES_VERSION, runChecks } from "../_shared/agent-checks.ts";
+import { type ApprovedEntry, flowOf, isoDate, kindOf, type OtherDocument, RULES_VERSION, runChecks } from "../_shared/agent-checks.ts";
 import { entryType, parseMoney, statedCurrency } from "../_shared/export-rules.ts";
 
 const MAX_DOCUMENTS = 500, MAX_TEXT = 20000;
@@ -59,8 +59,8 @@ Deno.serve(async (req) => {
     const { error: saveError } = await admin.from("documents").upsert(rows, { onConflict: "user_id,drive_file_id" });
     if (saveError) throw saveError;
     const [documents, invoices, ledger] = await Promise.all([
-      page("documents", "id, drive_file_id, vendor, invoice_number, amount, currency, document_date, created_at"),
-      page("invoices", "id, file_id, invoice_vendor, invoice_number, invoice_total, invoice_date"),
+      page("documents", "id, drive_file_id, vendor, invoice_number, amount, currency, document_date, entry_type, refund, created_at"),
+      page("invoices", "id, file_id, invoice_vendor, invoice_number, invoice_total, invoice_date, invoice_type"),
       page("ledger_entries", "id, vendor, amount, currency", (q) => q.eq("review_status", "approved").not("reviewed_at", "is", null)),
     ]);
     const known = new Map(documents.map((d) => [d.drive_file_id, d]));
@@ -70,7 +70,9 @@ Deno.serve(async (req) => {
     }
     // Documents filed before recording was switched on still count when looking for duplicates.
     const older: OtherDocument[] = invoices.filter((i) => i.file_id && !known.has(i.file_id)).map((i) => ({
-      fileId: i.file_id, vendor: i.invoice_vendor, number: i.invoice_number, amount: parseMoney(i.invoice_total),
+      // This older table doesn't say which income was really a refund.
+      flow: entryType(i.invoice_type) === "expense" ? "purchase" : null,
+      fileId: i.file_id, vendor: i.invoice_vendor === "Unknown Vendor" ? null : i.invoice_vendor, number: i.invoice_number, amount: parseMoney(i.invoice_total),
       currency: statedCurrency(i.invoice_total, defaultCurrency), date: isoDate(i.invoice_date),
     }));
     const approved: ApprovedEntry[] = ledger.map((l) => ({ vendor: l.vendor, amount: Number(l.amount), currency: l.currency }));
@@ -84,7 +86,7 @@ Deno.serve(async (req) => {
       const fileId = row.drive_file_id as string, me = known.get(fileId)!, d = raw.get(fileId)!;
       // Only the later of two matching documents is the possible duplicate.
       const earlier = documents.filter((o) => o.created_at < me.created_at || (o.created_at === me.created_at && o.id < me.id)).map((o) => ({
-        fileId: o.drive_file_id, vendor: o.vendor, number: o.invoice_number, amount: o.amount === null ? null : Number(o.amount), currency: o.currency, date: o.document_date,
+        flow: flowOf(o.refund, o.entry_type), fileId: o.drive_file_id, vendor: o.vendor, number: o.invoice_number, amount: o.amount === null ? null : Number(o.amount), currency: o.currency, date: o.document_date,
       }));
       const { lane, checks, evidence } = runChecks({
         fileId, vendor: row.vendor as string | null, number: row.invoice_number as string | null, amountText: text(d.amount), taxText: text(d.tax),
