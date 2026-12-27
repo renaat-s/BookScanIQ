@@ -2,7 +2,7 @@
 const http = require("http"), crypto = require("crypto");
 const { pool } = require("./supabase-shim.cjs");
 const PORT = +process.env.PORT, USER = process.env.TEST_USER;
-const st = { feed: [], files: [], raw: {}, sheet: [["Date", "Type", "Amount", "Vendor", "Invoice Number", "Link", "Folder"]], xero: [], bills: [], invs: [], names: {}, keys: {}, calls: [], uploads: 0, fault: {}, cred: 0 };
+const st = { feed: [], files: [], raw: {}, sheet: [["Date", "Type", "Amount", "Vendor", "Invoice Number", "Link", "Folder"]], xero: [], bills: [], invs: [], names: {}, keys: {}, calls: [], uploads: 0, uploadNames: [], fault: {}, cred: 0 };
 let id = 100;
 const realFetch = globalThis.fetch;
 globalThis.fetch = (u, o) => realFetch(String(u).replace("https://", `http://127.0.0.1:${PORT}/`), o);
@@ -89,7 +89,7 @@ async function handle(q, r, buf) {
     if (u.includes("from Account") || (u.includes("/query") && b.includes("Account"))) return s({ QueryResponse: { Account: [{ Id: "7", Name: "Uncategorized Expense", AccountType: "Expense", Active: true }, { Id: "8", Name: "Sales", AccountType: "Income", Active: true }] } });
     if ((m = u.match(/from (Bill|Invoice) where TxnDate = '([^']*)'/))) { const l = (m[1] === "Bill" ? st.bills : st.invs).filter((x) => x.TxnDate === m[2]); return s({ QueryResponse: l.length ? { [m[1]]: l } : {} }); }
     if (u.includes("/query")) return s({ QueryResponse: {} });
-    if (u.includes("/upload")) return st.uploads++, s({ AttachableResponse: [{ Attachable: { Id: "a" + ++id } }] });
+    if (u.includes("/upload")) return st.uploads++, st.uploadNames.push(/filename="([^"]*)"/.exec(b)?.[1]), s({ AttachableResponse: [{ Attachable: { Id: "a" + ++id } }] });
     if (u.includes("attachable")) return s({ Attachable: { Id: "1" } });
     if (u.includes("/vendor")) return party("Vendor");
     if (u.includes("/customer")) return party("Customer");

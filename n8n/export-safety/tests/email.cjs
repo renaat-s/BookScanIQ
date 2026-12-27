@@ -1,6 +1,6 @@
 // Checks the worker's email filter, its refund flag and the Analytics counting rule. No network. Usage: node email.cjs
 const fs = require("fs"), path = require("path");
-const wf = [].concat(JSON.parse(fs.readFileSync(path.join(__dirname, "../out/scan-fixes/Branch G Worker - scan fixes.json"), "utf8")))[0];
+const wf = [].concat(JSON.parse(fs.readFileSync(path.join(__dirname, "../out/attachments/Branch G Worker - attachments.json"), "utf8")))[0];
 const js = (n) => wf.nodes.find((x) => x.name === n).parameters.jsCode;
 let failed = 0;
 const ok = (n, c, i) => { console.log(c ? "PASS" : "FAIL", n, c ? "" : JSON.stringify(i)); if (!c) failed++; };
@@ -12,6 +12,8 @@ for (const [want, j] of [
   ["amount_in_email", { subject: "Your upgrade is confirmed", text: "You were charged $20.00 today" }],
   ["amount_in_email", { subject: "Thanks", text: "Order number: 8837261\nItems\nTotal: 12.00 EUR" }],
   ["amount_in_email", { subject: "All done", text: "Amount paid £1,200.00" }],
+  ["payment_confirmed", { subject: "Your upgrade is confirmed", text: "Your payment went through and your new plan is ready." }],
+  ["no_match", { subject: "Action needed", text: "Your payment did not go through. Update your card." }],
   ["no_match", { subject: "Winter Sale", html: "<p>£10 off everything. Free delivery on orders over £40.</p>" }],
   ["no_match", { subject: "Price update", text: "Plans start at $20/month" }],
   ["no_match", { subject: "Photo", fileNames: ["holiday.jpg", "logo.png"], text: "See you soon" }],

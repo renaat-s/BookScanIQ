@@ -1,6 +1,6 @@
 // Runs both patched workflows in a local n8n against stand-in services and a throwaway database.
 // Needs: PostgreSQL tools, n8n installed globally, and TOOLS = a node_modules folder with esbuild.
-// Usage: node run.cjs     (after ../patch-scan-fixes.cjs). Runs the three parts side by side; "node run.cjs scan" runs one.
+// Usage: node run.cjs     (after ../patch-attachments.cjs). Runs the three parts side by side; "node run.cjs scan" runs one.
 const { execFileSync, spawn, spawnSync } = require("child_process");
 const fs = require("fs"), path = require("path");
 const build = require("./build.cjs");
@@ -65,8 +65,8 @@ const set = (o) => fetch(base + "/set", { method: "POST", body: JSON.stringify(o
       p.stdout.on("data", (d) => (o += d)); p.stderr.on("data", (d) => (o += d));
       p.on("close", (code) => { fs.appendFileSync(T + "/n8n.log", `\n### ${a}\n${o}`); res({ code, o }); });
     });
-    for (const [w, f] of [["v4", "Invoice IQ V4 - scan fixes.json"], ["sweep", "InvoiceIQ Approved Export Sweep - scan fixes.json"]]) {
-      fs.writeFileSync(`${T}/${w}.json`, build(w, path.join(__dirname, "../out/scan-fixes", f), PORT, USER));
+    for (const [w, f] of [["v4", "Invoice IQ V4 - attachments.json"], ["sweep", "InvoiceIQ Approved Export Sweep - attachments.json"]]) {
+      fs.writeFileSync(`${T}/${w}.json`, build(w, path.join(__dirname, "../out/attachments", f), PORT, USER));
       await n8n("import:workflow", `--input=${T}/${w}.json`);
     }
     const doc = (v, n, a, t, d = "10/12/2026") => ({ json: { "Invoice Vendor": v, "Invoice Number": n, "Invoice Total": a, "Invoice Date": d, "Invoice Type": t, "Invoice Category": "c", year: 2026, monthNumber: "12", monthName: "December", monthFolder: "12_December" },
@@ -91,6 +91,7 @@ const set = (o) => fetch(base + "/set", { method: "POST", body: JSON.stringify(o
     if (PART === "scan") {
       s = await scan(first, { lost: "xero" });
       ok("scan posts the two clear documents once each, although Xero's first answer was lost", size(s) === "2,1,1", [size(s), s.xero]);
+      ok("QuickBooks files are named after the invoice", s.uploadNames.length === 2 && s.uploadNames.includes("INV-001.pdf") && s.uploadNames.includes("AC-77.pdf"), s.uploadNames);
       ok("unreadable document still goes to the Uncategorized folder", s.files.some((f) => f.parents?.includes("uncat")), s.files);
       ok("same invoice read both ways is held", (await sql(`select 1 from accounting_exports where vendor='Resend' and status='held' and reason='income_or_expense'`)).length === 4, await all());
       ok("no currency shown is held", (await rec("xero", "MyClaw"))?.reason === "currency" && (await rec("quickbooks", "MyClaw"))?.reason === "currency", await all());

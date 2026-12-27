@@ -9,6 +9,12 @@ Stops documents being posted twice, guessed at, or failing silently on the way t
   - QuickBooks: no supplier means no bill, no bill means no PDF upload, and the real reason is kept.
   - Receipts whose subject has no money word are found by attachment name or by an amount paid in the email (`email-filter.js`). No email is sent to an AI to decide this.
   - Gmail's Updates tab is included in the search.
+- `patch-attachments.cjs` is the third round, applied to copies of what is live after the second. Results go to `out/attachments/`.
+  - Every PDF and photo in an email is read, not only the first (`worker-attachments.js`). Logos and small pasted pictures are skipped.
+  - An invoice and its receipt count once; so do a part payment and a statement that lists an attached invoice (`worker-packaging.js`). Two invoices with different numbers both count, even for the same amount.
+  - The first attachment stays the main one, because earlier scans recorded it under that number.
+  - Emails saying a payment went through, without an amount, are kept. QuickBooks files are named after the invoice.
+- `tests/worker.cjs` runs the patched worker in a local n8n on 14 kinds of email. `tests/attachments.cjs` checks the choice of files.
 - `tests/email.cjs` checks the email filter, the refund flag and which rows Analytics counts.
 - `tests/rules.cjs` checks the amount, currency and reference rules.
 - `tests/run.cjs` runs both patched workflows in a local n8n against stand-in services and a throwaway database.
@@ -28,7 +34,10 @@ Export the live workflows again first and patch those copies, so later layout ch
 
 To go back: import the backups from step 4. The table and functions can stay: the calls the old workflows make are still supported (checked by reading, not by a test).
 
+Third round: workflows only (Worker, V4, Sweep). No app, function or database change.
+
 ## Not proven by the local tests
 
 - That QuickBooks honours `requestid` (Xero documents `Idempotency-Key`). If it doesn't, the lookup before posting still applies.
 - The live n8n version is newer than the local one used here.
+- How the real document reader and AI word things. The invoice/receipt matching was tested on made-up text.
