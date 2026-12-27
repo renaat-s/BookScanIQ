@@ -4,6 +4,7 @@ import { Menu, LogOut, Trash2, ChevronDown, Settings, LayoutDashboard, Brain, Sc
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import logoImage from "@/assets/InvoiceIQ_Logo.png";
 import { useAuth } from "@/contexts/AuthContext";
+import { useAgentAssist } from "@/contexts/AgentAssistContext";
 import { useLowCogMode } from "@/contexts/LowCogModeContext";
 import {
   AlertDialog,
@@ -23,6 +24,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { AgentButton, AgentLine } from "@/components/agent/AgentParts";
 import ThemeToggle from "@/components/ThemeToggle";
 import { toast } from "sonner";
 
@@ -38,6 +40,7 @@ const Header = () => {
   const navigate = useNavigate();
   const { user, signInWithGoogle, signOut, deleteAccount, loading } = useAuth();
   const { lowCog, toggleLowCog } = useLowCogMode();
+  const { available: agent } = useAgentAssist();
   const [deleting, setDeleting] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
 
@@ -74,7 +77,7 @@ const Header = () => {
 
   const isActive = (path: string) => location.pathname === path;
   const navLink = (path: string) =>
-    `rounded-md px-3 py-2 text-[15px] font-medium transition-colors hover:bg-accent hover:text-accent-foreground ${
+    `whitespace-nowrap rounded-md px-1.5 py-2 text-[15px] xl:px-2.5 font-medium transition-colors hover:bg-accent hover:text-accent-foreground ${
       isActive(path) ? "text-primary" : "text-foreground"
     }`;
   const sheetItem =
@@ -83,13 +86,13 @@ const Header = () => {
   return (
     <header className="sticky top-0 z-50 border-b bg-background">
       <nav aria-label="Main" className="container mx-auto max-w-6xl px-4 sm:px-6">
-        <div className="flex h-16 items-center gap-6">
-          <Link to="/" className="flex min-w-0 shrink-0 items-center gap-2.5">
+        <div className="flex h-16 items-center gap-3 sm:gap-4">
+          <Link to="/" aria-label="BookScanIQ" className="flex min-w-0 shrink-0 items-center gap-2.5">
             <img src={logoImage} alt="" className="h-8 w-8 shrink-0 rounded-md" />
-            <span className="text-lg font-semibold tracking-tight">BookScanIQ</span>
+            <span className={`text-lg font-semibold tracking-tight ${agent ? "max-[360px]:hidden max-[430px]:[.low-cog_&]:hidden lg:max-xl:[.low-cog_&]:hidden" : ""}`}>BookScanIQ</span>
           </Link>
 
-          <div className="hidden flex-1 items-center gap-1 lg:flex">
+          <div className="hidden flex-1 items-center lg:flex">
             {user && (
               <Link
                 to="/dashboard"
@@ -119,7 +122,8 @@ const Header = () => {
             ))}
           </div>
 
-          <div className="ml-auto hidden items-center gap-1 lg:flex">
+          <AgentButton className="ml-auto lg:ml-0" />
+          <div className="hidden items-center gap-1 lg:flex">
             <Button
               variant="ghost"
               size="icon"
@@ -170,7 +174,7 @@ const Header = () => {
 
           <Sheet>
             <SheetTrigger asChild>
-              <Button variant="ghost" size="icon" className="-mr-2 ml-auto lg:hidden" aria-label="Open menu">
+              <Button variant="ghost" size="icon" className={`-mr-2 shrink-0 lg:hidden ${agent ? "" : "ml-auto"}`} aria-label="Open menu">
                 <Menu className="!size-6" />
               </Button>
             </SheetTrigger>
@@ -241,6 +245,7 @@ const Header = () => {
           </Sheet>
         </div>
       </nav>
+      <AgentLine />
 
       <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
         <AlertDialogContent>

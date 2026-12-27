@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { Helmet } from "react-helmet-async";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useExportIssues } from "@/hooks/useExportIssues";
@@ -27,6 +27,7 @@ import WorkspacesTab from "@/components/WorkspacesTab";
 import AuditLogTab from "@/components/AuditLogTab";
 // Charts (recharts) are heavy, so the Analytics tab loads on demand.
 const AnalyticsTab = lazy(() => import("@/components/analytics/AnalyticsTab"));
+import { AgentBriefing, AgentLanes } from "@/components/agent/AgentLanes";
 import ScanStatus from "@/components/ScanStatus";
 import SavingsWidget from "@/components/SavingsWidget";
 import TipsCard from "@/components/TipsCard";
@@ -136,6 +137,14 @@ const Dashboard = () => {
       /* storage unavailable */
     }
   };
+
+  // A link to a tab also works when the dashboard is already open.
+  const { key: visit, search: linked } = useLocation();
+  useEffect(() => {
+    const tab = new URLSearchParams(linked).get("tab");
+    if (tab && (DASHBOARD_TABS as readonly string[]).includes(tab)) setActiveTab(tab);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visit]);
 
   useEffect(() => {
     if (!authLoading && !user) navigate("/");
@@ -466,6 +475,7 @@ const Dashboard = () => {
 
         <div className="container mx-auto max-w-6xl px-4 sm:px-6 py-6 sm:py-8 space-y-6 sm:space-y-8">
           {user && <ScanStatus userId={user.id} onFinished={handleRefresh} />}
+          <AgentBriefing />
           <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border shadow-card lg:grid-cols-4">
             <Stat
               label="Documents"
@@ -726,6 +736,7 @@ const Dashboard = () => {
                 }
               >
                 <ExportIssues {...exportIssues} />
+                <AgentLanes />
                 <ReviewQueueTab />
               </Suspense>
             </TabsContent>

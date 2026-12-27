@@ -25,6 +25,8 @@ import {
   XCircle,
 
 } from "lucide-react";
+import { AgentMark } from "@/components/agent/AgentParts";
+import { useAgentAssist } from "@/contexts/AgentAssistContext";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { useReviewQueue, type ReviewEntry } from "@/hooks/useReviewQueue";
@@ -82,6 +84,8 @@ function EntryRow({
 }) {
 
   const { lowCog } = useLowCogMode();
+  const { showing, items } = useAgentAssist();
+  const checked = showing && entry.drive_file_id ? items.find((i) => i.doc.drive_file_id === entry.drive_file_id) : undefined;
   const isIncome = entry.type === "income";
   const isUncategorized = entry.type === "uncategorized";
 
@@ -130,6 +134,7 @@ function EntryRow({
           
           {entry.review_note ? ` · Note: ${entry.review_note}` : ""}
         </p>
+        {checked && <AgentMark item={checked} />}
       </div>
 
       <div className="mr-auto font-semibold tabular-nums sm:mr-0 sm:text-right">{formatMoney(entry.amount, entry.currency)}</div>

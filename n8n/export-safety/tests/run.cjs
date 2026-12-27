@@ -45,7 +45,7 @@ const set = (o) => fetch(base + "/set", { method: "POST", body: JSON.stringify(o
     for (const f of fs.readdirSync(dir).sort()) {
       try { await sql(fs.readFileSync(path.join(dir, f), "utf8").replace(/CREATE EXTENSION IF NOT EXISTS pg_(cron|net)[^;]*;/gi, "")); } catch (e) { skipped.push(f + ": " + e.message); }
     }
-    ok("new migration applies on top of the existing ones", !skipped.some((s) => s.startsWith("20261224")), skipped);
+    ok("new migration applies on top of the existing ones", !skipped.some((s) => s.startsWith("202612")), skipped);
     await sql(`insert into auth.users (id, email) values ($1,'a@test'), ($2,'b@test')`, [USER, OTHER]);
     await sql(`insert into profiles (user_id) values ($1),($2) on conflict do nothing`, [USER, OTHER]);
     await sql(`insert into user_credentials (user_id, google_refresh_token, user_spreadsheet_id, xero_refresh_token, xero_tenant_id, quickbooks_refresh_token, qb_realm_id)
@@ -142,9 +142,28 @@ const set = (o) => fetch(base + "/set", { method: "POST", body: JSON.stringify(o
       await scan([good(), bad()]);
       ok("scanning again adds no second document and no repeated result", (await sql("select 1 from documents")).length === 2 && (await sql("select 1 from agent_decisions")).length === 2, "");
       ok("the document's text itself is not stored", !(await sql("select row_to_json(d)::text || coalesce((select string_agg(a.checks::text, '') from agent_decisions a where a.document_id = d.id), '') t from documents d")).some((x) => /Total £/.test(x.t)), "");
-      await sql("update agent_settings set mode = 'off'");
+      // The user's own switch and answers.
+      const goodId = (await sql("select id from documents where vendor = 'Goodco'"))[0].id;
+      // Straight to the function: the workflow in front of it is covered above.
+      const record = (...docs) => fetch(base + "/functions/v1/agent-record", { method: "POST", body: JSON.stringify({ userId: USER, source: "email", documents: docs.map(({ json: d }, i) => ({ fileId: files[i], vendor: d["Invoice Vendor"], number: d["Invoice Number"], amount: d["Invoice Total"], date: d["Invoice Date"], type: d["Invoice Type"], ...d.agentSource })) }) }).then((r) => r.json());
+      const files = ["Goodco", "Badco"]; for (const i in files) files[i] = (await sql("select drive_file_id from documents where vendor = $1", [files[i]]))[0].drive_file_id;
+      const say = (who, id, a = "yes") => as("authenticated", who, `insert into agent_answers (document_id, question, answer, about) values ('${id}', 'correct', '${a}', 'x')`);
+      ok("an account without a row can't switch itself on", Boolean((await as("authenticated", OTHER, `insert into agent_settings (user_id, mode) values ('${OTHER}', 'on')`)).error) && (await as("authenticated", OTHER, "update agent_settings set mode = 'on'")).rowCount === 0, "");
+      ok("the user can't choose the silent setting", Boolean((await as("authenticated", USER, "update agent_settings set mode = 'shadow'")).error), "");
+      ok("the user can switch it on", (await as("authenticated", USER, "update agent_settings set mode = 'on'")).rowCount === 1, "");
+      ok("nobody can answer about someone else's document", Boolean((await say(OTHER, goodId)).error), "");
+      ok("the user can answer, but not change or remove an answer", (await say(USER, goodId)).rowCount === 1 && Boolean((await as("authenticated", USER, "update agent_answers set answer = 'no'")).error) && Boolean((await as("authenticated", USER, "delete from agent_answers")).error), "");
+      ok("others see no answers", (await as("authenticated", OTHER, "select * from agent_answers")).rowCount === 0, "");
+      await record(good(), bad()); b = await boxes();
+      ok("after \"that's right\", the supplier counts as known", b.Goodco.by.history === "pass" && b.Badco.by.history === "unclear", b);
+      await say(USER, goodId, "undone"); await record(good(), bad()); b = await boxes();
+      ok("taking the answer back undoes that", b.Goodco.by.history === "unclear", b.Goodco);
+      const before = (await sql("select 1 from agent_decisions")).length; const other = good(); other.json["Invoice Date"] = "11/12/2026"; await record(other, bad());
+      ok("a different reading is recorded even when the checks come out the same", (await sql("select 1 from agent_decisions")).length > before, before);
+      s = await get("/state");
+      await as("authenticated", USER, "update agent_settings set mode = 'off'");
       const calls = s.agentCalls; s = await scan([good()]);
-      ok("switched off again, nothing more is sent", s.agentCalls === calls + 1, [calls, s.agentCalls]);
+      ok("switched off again, nothing more is sent", s.agentCalls === calls, [calls, s.agentCalls]);
     }
 
     if (PART === "queue") {

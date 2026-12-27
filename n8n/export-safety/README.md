@@ -28,6 +28,7 @@ Stops documents being posted twice, guessed at, or failing silently on the way t
 - `tests/worker.cjs` runs the patched worker in a local n8n on 14 kinds of email. `tests/attachments.cjs` checks the choice of files.
 - `tests/email.cjs` checks the email filter, the refund flag and which rows Analytics counts.
 - `tests/rules.cjs` checks the amount, currency and reference rules.
+- `tests/agent-screen.cjs` checks what AgentAssist shows: lanes, questions, wording and text contrast in both themes.
 - `tests/run.cjs` runs both patched workflows in a local n8n against stand-in services and a throwaway database.
 
 ## Installing (each step needs the owner's go-ahead)

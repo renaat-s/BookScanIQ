@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { AGENT_KEY, EXPORT_ANSWERED } from "@/contexts/AgentAssistContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
@@ -47,6 +49,7 @@ export function groupIssues(open: ExportRecord[], sent: Pick<ExportRecord, "doc_
 /** Documents that have not reached Xero / QuickBooks, and why. */
 export function useExportIssues() {
   const { user } = useAuth();
+  const client = useQueryClient();
   const [issues, setIssues] = useState<ExportIssue[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -83,6 +86,9 @@ export function useExportIssues() {
 
   useEffect(() => {
     refetch();
+    // AgentAssist can answer the same currency question.
+    window.addEventListener(EXPORT_ANSWERED, refetch);
+    return () => window.removeEventListener(EXPORT_ANSWERED, refetch);
   }, [refetch]);
 
   /** Saves the user's answer for the given records. The next nightly export acts on it. */
@@ -102,10 +108,11 @@ export function useExportIssues() {
         if (saveError || (data ?? []).length !== ids.length) failed = true;
       }
       await refetch();
+      void client.invalidateQueries({ queryKey: [AGENT_KEY] });
       if (failed) setError("Your answer wasn't saved. Please try again.");
       setSaving(false);
     },
-    [user, refetch],
+    [user, refetch, client],
   );
 
   const waiting = useMemo(() => issues.filter((i) => !i.answered).length, [issues]);

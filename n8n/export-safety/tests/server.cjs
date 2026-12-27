@@ -40,7 +40,7 @@ async function handle(q, r, buf) {
       const known = await pool.query("select 1 from invoices where file_id = $1", [d.fileId]);
       if (!known.rowCount) await pool.query("insert into invoices (user_id, file_id, invoice_vendor, invoice_total, invoice_number, invoice_type) values ($1,$2,$3,$4,$5,$6)", v);
     }
-    return s({ success: true, limitReached: false, recordForAgent: (await pool.query("select 1 from agent_settings where user_id = $1 and mode = 'shadow'", [USER])).rowCount > 0 });
+    return s({ success: true, limitReached: false, recordForAgent: (await pool.query("select 1 from agent_settings where user_id = $1 and mode in ('shadow', 'on')", [USER])).rowCount > 0 });
   }
   let m;
   if (u.includes("/upload/drive")) {

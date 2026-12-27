@@ -94,7 +94,7 @@ Deno.serve(async (req) => {
     // ON DELETE CASCADE to auth.users (ledger_entries orphaned 59 rows in Q17). Children first.
     const failed: string[] = [];
     for (const table of [
-      "agent_decisions", "documents", "agent_settings", "accounting_exports", "document_uploads", "ledger_entries", "invoices", "audit_events", "scan_schedules", "scan_jobs",
+      "agent_answers", "agent_decisions", "documents", "agent_settings", "accounting_exports", "document_uploads", "ledger_entries", "invoices", "audit_events", "scan_schedules", "scan_jobs",
       "alert_dismissals", "feedback", "vendor_logos", "assistant_usage", "user_credentials", "profiles",
     ]) {
       const { error } = await admin.from(table).delete().eq("user_id", user.id);

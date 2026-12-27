@@ -5,6 +5,9 @@ import { type EntryType, firstWord, parseMoney, statedCurrency } from "./export-
 /** Raise this whenever a check changes, so old and new results are never mixed up when measuring. */
 export const RULES_VERSION = 2;
 
+/** AgentAssist settings under which documents are recorded: silently, or shown to the user. */
+export const RECORDS = (mode: unknown) => mode === "shadow" || mode === "on";
+
 export type Result = "pass" | "unclear" | "fail" | "not_run";
 export type Lane = "ready" | "quick_look" | "needs_you";
 export interface Check { id: string; result: Result; reason: string }
@@ -198,7 +201,7 @@ export function runChecks(
   else add("instructions", "pass", "No text aimed at an AI was found.");
 
   // Until a second model reads each file, nothing may be called ready.
-  add("second_read", "not_run", "The second reading isn't built yet.");
+  add("second_read", "not_run", "A second reading isn't available yet.");
 
   const lane: Lane = checks.some((c) => c.result === "fail") ? "needs_you" : checks.every((c) => c.result === "pass") ? "ready" : "quick_look";
   return { lane, checks, evidence };

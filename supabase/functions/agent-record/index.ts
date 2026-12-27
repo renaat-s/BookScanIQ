@@ -2,7 +2,7 @@
 // Called only by n8n, with the shared x-workflow-secret. It never files, approves or exports anything.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { corsHeadersFor } from "../_shared/cors.ts";
-import { type ApprovedEntry, flowOf, isoDate, kindOf, type OtherDocument, RULES_VERSION, runChecks } from "../_shared/agent-checks.ts";
+import { type ApprovedEntry, flowOf, isoDate, kindOf, type OtherDocument, RECORDS, RULES_VERSION, runChecks } from "../_shared/agent-checks.ts";
 import { entryType, parseMoney, statedCurrency } from "../_shared/export-rules.ts";
 
 const MAX_DOCUMENTS = 500, MAX_TEXT = 20000;
@@ -23,7 +23,7 @@ Deno.serve(async (req) => {
     // Asked again here: the switch may have been turned off while the scan was running.
     const { data: setting, error: settingError } = await admin.from("agent_settings").select("mode").eq("user_id", userId).maybeSingle();
     if (settingError) throw settingError;
-    if (setting?.mode !== "shadow") return json({ recorded: 0, off: true });
+    if (!RECORDS(setting?.mode)) return json({ recorded: 0, off: true });
 
     const { data: creds, error: credsError } = await admin.from("user_credentials").select("default_currency").eq("user_id", userId).maybeSingle();
     if (credsError) throw credsError;
@@ -58,15 +58,16 @@ Deno.serve(async (req) => {
     };
     const { error: saveError } = await admin.from("documents").upsert(rows, { onConflict: "user_id,drive_file_id" });
     if (saveError) throw saveError;
-    const [documents, invoices, ledger] = await Promise.all([
+    const [documents, invoices, ledger, answers] = await Promise.all([
       page("documents", "id, drive_file_id, vendor, invoice_number, amount, currency, document_date, entry_type, refund, created_at"),
       page("invoices", "id, file_id, invoice_vendor, invoice_number, invoice_total, invoice_date, invoice_type"),
       page("ledger_entries", "id, vendor, amount, currency", (q) => q.eq("review_status", "approved").not("reviewed_at", "is", null)),
+      page("agent_answers", "id, document_id, answer, created_at", (q) => q.eq("question", "correct")),
     ]);
     const known = new Map(documents.map((d) => [d.drive_file_id, d]));
     const ids = rows.map((r) => known.get(r.drive_file_id as string)!.id), past: Record<string, any>[] = [];
     for (let i = 0; i < ids.length; i += 100) {
-      past.push(...(await page("agent_decisions", "id, document_id, mode, rules_version, checks, created_at", (q) => q.in("document_id", ids.slice(i, i + 100)))));
+      past.push(...(await page("agent_decisions", "id, document_id, mode, rules_version, checks, evidence, created_at", (q) => q.in("document_id", ids.slice(i, i + 100)))));
     }
     // Documents filed before recording was switched on still count when looking for duplicates.
     const older: OtherDocument[] = invoices.filter((i) => i.file_id && !known.has(i.file_id)).map((i) => ({
@@ -76,10 +77,17 @@ Deno.serve(async (req) => {
       currency: statedCurrency(i.invoice_total, defaultCurrency), date: isoDate(i.invoice_date),
     }));
     const approved: ApprovedEntry[] = ledger.map((l) => ({ vendor: l.vendor, amount: Number(l.amount), currency: l.currency }));
-    const latest = new Map<string, Record<string, any>>();
-    for (const p of past) if (!(latest.get(p.document_id)?.created_at > p.created_at)) latest.set(p.document_id, p);
-    const signature = (mode: string, version: number, checks: { id: string; result: string }[]) =>
-      `${mode}|${version}|` + checks.map((c) => `${c.id}=${c.result}`).sort().join();
+    const newest = (list: Record<string, any>[]) => {
+      const by = new Map<string, Record<string, any>>();
+      for (const p of list) if (!(by.get(p.document_id)?.created_at > p.created_at)) by.set(p.document_id, p);
+      return by;
+    };
+    // "That's right" about a document is as good as approving it.
+    const answered = newest(answers);
+    for (const d of documents) if (answered.get(d.id)?.answer === "yes" && d.amount !== null) approved.push({ vendor: d.vendor, amount: Number(d.amount), currency: d.currency });
+    const latest = newest(past);
+    const signature = (mode: string, version: number, checks: { id: string; result: string }[], evidence: Record<string, { value: string }>) =>
+      `${mode}|${version}|` + [...checks.map((c) => `${c.id}=${c.result}`), ...Object.entries(evidence).map(([k, e]) => `${k}:${e.value}`)].sort().join();
 
     const lanes = { ready: 0, quick_look: 0, needs_you: 0 }, decisions: Record<string, unknown>[] = [];
     for (const row of rows) {
@@ -94,8 +102,8 @@ Deno.serve(async (req) => {
       }, { others: [...earlier, ...older], approved, defaultCurrency, today: now.slice(0, 10) });
       lanes[lane]++;
       const last = latest.get(me.id);
-      if (last && signature(last.mode, last.rules_version, last.checks) === signature(setting.mode, RULES_VERSION, checks)) continue;
-      decisions.push({ user_id: userId, document_id: me.id, mode: setting.mode, rules_version: RULES_VERSION, lane, checks, evidence });
+      if (last && signature(last.mode, last.rules_version, last.checks, last.evidence) === signature(setting!.mode, RULES_VERSION, checks, evidence)) continue;
+      decisions.push({ user_id: userId, document_id: me.id, mode: setting!.mode, rules_version: RULES_VERSION, lane, checks, evidence });
     }
     if (decisions.length) {
       const { error } = await admin.from("agent_decisions").insert(decisions);

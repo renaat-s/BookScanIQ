@@ -237,6 +237,12 @@
   .paper-button:hover { background: hsl(247 72% 35%) !important; }
   .paper-button:focus-visible { --ring: 247 72% 42%; --background: var(--paper-canary); }
 
+  /* AgentAssist. Text on canary is always the near-black ink, in both themes. */
+  .agent-canary { background-color: hsl(var(--paper-canary)); color: hsl(var(--paper-ink)); }
+  .agent-canary-button:hover { background-color: hsl(50 90% 62%); }
+  .agent-canary :focus-visible { --ring: 247 72% 42%; --background: var(--paper-canary); }
+  .agent-line { background-color: hsl(50 90% 58%); }
+
   /* Highlighter stroke: marks a value BookScanIQ has read. The resting
      state is fully drawn; the sweep only plays when motion is welcome. */
   .mark-read {

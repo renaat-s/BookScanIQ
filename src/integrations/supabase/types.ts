@@ -89,6 +89,90 @@ export type Database = {
         }
         Relationships: []
       }
+      agent_answers: {
+        Row: {
+          about: string
+          answer: string
+          created_at: string
+          document_id: string
+          id: string
+          question: string
+          user_id: string
+        }
+        Insert: {
+          about: string
+          answer: string
+          created_at?: string
+          document_id: string
+          id?: string
+          question: string
+          user_id?: string
+        }
+        Update: {
+          about?: string
+          answer?: string
+          created_at?: string
+          document_id?: string
+          id?: string
+          question?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      agent_decisions: {
+        Row: {
+          checks: Json
+          created_at: string
+          document_id: string
+          evidence: Json
+          id: string
+          lane: string
+          mode: string
+          rules_version: number
+          user_id: string
+        }
+        Insert: {
+          checks: Json
+          created_at?: string
+          document_id: string
+          evidence: Json
+          id?: string
+          lane: string
+          mode: string
+          rules_version: number
+          user_id: string
+        }
+        Update: {
+          checks?: Json
+          created_at?: string
+          document_id?: string
+          evidence?: Json
+          id?: string
+          lane?: string
+          mode?: string
+          rules_version?: number
+          user_id?: string
+        }
+        Relationships: []
+      }
+      agent_settings: {
+        Row: {
+          mode: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          mode?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          mode?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       alert_dismissals: {
         Row: {
           alert_key: string
@@ -160,6 +244,72 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      documents: {
+        Row: {
+          amount: number | null
+          category: string | null
+          created_at: string
+          currency: string | null
+          document_date: string | null
+          drive_file_id: string
+          entry_type: string | null
+          filename: string | null
+          gmail_message_id: string | null
+          id: string
+          invoice_number: string | null
+          kind: string | null
+          last_seen_at: string
+          refund: boolean
+          sender: string | null
+          source: string
+          tax_amount: number | null
+          user_id: string
+          vendor: string | null
+        }
+        Insert: {
+          amount?: number | null
+          category?: string | null
+          created_at?: string
+          currency?: string | null
+          document_date?: string | null
+          drive_file_id: string
+          entry_type?: string | null
+          filename?: string | null
+          gmail_message_id?: string | null
+          id?: string
+          invoice_number?: string | null
+          kind?: string | null
+          last_seen_at?: string
+          refund?: boolean
+          sender?: string | null
+          source: string
+          tax_amount?: number | null
+          user_id: string
+          vendor?: string | null
+        }
+        Update: {
+          amount?: number | null
+          category?: string | null
+          created_at?: string
+          currency?: string | null
+          document_date?: string | null
+          drive_file_id?: string
+          entry_type?: string | null
+          filename?: string | null
+          gmail_message_id?: string | null
+          id?: string
+          invoice_number?: string | null
+          kind?: string | null
+          last_seen_at?: string
+          refund?: boolean
+          sender?: string | null
+          source?: string
+          tax_amount?: number | null
+          user_id?: string
+          vendor?: string | null
+        }
+        Relationships: []
       }
       feedback: {
         Row: {

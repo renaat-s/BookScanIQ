@@ -277,7 +277,7 @@ Deno.serve(async (req) => {
       const { data: agent, error: agentError } = await supabaseClient
         .from('agent_settings').select('mode').eq('user_id', jobData.user_id).maybeSingle();
       if (agentError) console.error('Failed to read agent settings:', agentError.message);
-      recordForAgent = agent?.mode === 'shadow';
+      recordForAgent = agent?.mode === 'shadow' || agent?.mode === 'on';
     }
 
     console.log('Scan job updated successfully:', jobData);
