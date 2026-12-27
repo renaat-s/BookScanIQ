@@ -1,9 +1,9 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, type ReactNode } from "react";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Navigate, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Navigate, Routes, Route, useLocation } from "react-router-dom";
 import { HelmetProvider } from "react-helmet-async";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { LowCogModeProvider } from "@/contexts/LowCogModeContext";
@@ -13,6 +13,7 @@ import { Loader2 } from "lucide-react";
 
 // Eagerly load the landing page
 import Index from "./pages/Index";
+import ErrorBoundary from "./components/ErrorBoundary";
 import FeedbackWidget from "./components/FeedbackWidget";
 import ConsentDialog from "./components/ConsentDialog";
 
@@ -48,7 +49,13 @@ const PageLoader = () => (
   </div>
 );
 
+/** A page that fails says so, and the rest of the app keeps working. */
+const PageBoundary = ({ children }: { children: ReactNode }) => (
+  <ErrorBoundary resetKey={useLocation().pathname}>{children}</ErrorBoundary>
+);
+
 const App = () => (
+  <ErrorBoundary>
   <QueryClientProvider client={queryClient}>
     <HelmetProvider>
       <ThemeProvider attribute="class" defaultTheme="light" enableSystem={false} storageKey="invoiceiq-theme">
@@ -59,6 +66,7 @@ const App = () => (
             <Sonner />
             <BrowserRouter>
             <AgentAssistProvider>
+            <PageBoundary>
             <Suspense fallback={<PageLoader />}>
             <Routes>
               <Route path="/" element={<Index />} />
@@ -82,7 +90,8 @@ const App = () => (
               <Route path="*" element={<NotFound />} />
             </Routes>
             </Suspense>
-            <FeedbackWidget />
+            </PageBoundary>
+            <ErrorBoundary quiet><FeedbackWidget /></ErrorBoundary>
             <ConsentDialog />
             </AgentAssistProvider>
             </BrowserRouter>
@@ -92,6 +101,7 @@ const App = () => (
       </ThemeProvider>
     </HelmetProvider>
   </QueryClientProvider>
+  </ErrorBoundary>
 );
 
 export default App;

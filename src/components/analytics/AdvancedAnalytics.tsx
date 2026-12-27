@@ -179,11 +179,11 @@ const AdvancedAnalytics = ({ entries }: Props) => {
       const failed = t.includes("fail") || t.includes("error");
       if (t.includes("xero")) {
         if (!xeroLast) xeroLast = e.created_at;
-        failed ? xeroFail++ : xeroOk++;
+        if (failed) xeroFail++; else xeroOk++;
       }
       if (t.includes("quickbooks") || t.includes("qb")) {
         if (!qbLast) qbLast = e.created_at;
-        failed ? qbFail++ : qbOk++;
+        if (failed) qbFail++; else qbOk++;
       }
     });
     return { xeroOk, xeroFail, xeroLast, qbOk, qbFail, qbLast };
@@ -218,7 +218,7 @@ const AdvancedAnalytics = ({ entries }: Props) => {
                 <YAxis tickLine={false} axisLine={false} className="text-xs" tickFormatter={formatAxisMoney} />
                 <RTooltip
                   contentStyle={{ background: "hsl(var(--popover))", border: "1px solid hsl(var(--border))", borderRadius: 8, fontSize: 12 }}
-                  formatter={(v: number | string) => formatMoney(Number(v), currency)}
+                  formatter={(v) => formatMoney(Number(v), currency)}
                 />
                 <Line type="monotone" dataKey="income" stroke="hsl(var(--chart-income))" strokeWidth={2} dot={{ r: 3 }} />
                 <Line type="monotone" dataKey="expense" stroke="hsl(var(--chart-expense))" strokeWidth={2} dot={{ r: 3 }} />
@@ -246,7 +246,7 @@ const AdvancedAnalytics = ({ entries }: Props) => {
                   <YAxis dataKey="name" type="category" tickLine={false} axisLine={false} width={130} className="text-xs" tickFormatter={(v: string) => (v.length > 18 ? `${v.slice(0, 17)}…` : v)} />
                   <RTooltip
                     contentStyle={{ background: "hsl(var(--popover))", border: "1px solid hsl(var(--border))", borderRadius: 8, fontSize: 12 }}
-                    formatter={(v: number | string) => formatMoney(Number(v), currency)}
+                    formatter={(v) => formatMoney(Number(v), currency)}
                   />
                   <Bar dataKey="value" fill="hsl(var(--primary))" radius={[0, 4, 4, 0]} />
                 </BarChart>
@@ -280,7 +280,7 @@ const AdvancedAnalytics = ({ entries }: Props) => {
               <YAxis tickLine={false} axisLine={false} className="text-xs" tickFormatter={(v) => `${v}%`} domain={[0, 100]} />
               <RTooltip
                 contentStyle={{ background: "hsl(var(--popover))", border: "1px solid hsl(var(--border))", borderRadius: 8, fontSize: 12 }}
-                formatter={(v: number | string) => `${v}%`}
+                formatter={(v) => `${v}%`}
               />
               <Line type="monotone" dataKey="uncatRate" stroke="hsl(var(--primary))" strokeWidth={2} dot={{ r: 3 }} />
             </LineChart>

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
+import { fetchAll as readAll, inGroups } from "@/lib/fetch-all";
 
 export type ReviewStatus = "pending" | "approved" | "rejected";
 
@@ -38,22 +39,30 @@ export function useReviewQueue() {
   const fetchAll = useCallback(async () => {
     if (!user) return;
     setLoading(true);
-    const [{ data: rows }, { data: profile }] = await Promise.all([
-      supabase
-        .from("ledger_entries")
-        .select("*")
-        .eq("user_id", user.id)
-        .order("created_at", { ascending: false })
-        .limit(2000),
-      supabase
-        .from("profiles")
-        .select("review_queue_enabled")
-        .eq("user_id", user.id)
-        .maybeSingle(),
-    ]);
-    setEntries(((rows as unknown) as ReviewEntry[]) || []);
-    setQueueEnabled(Boolean(profile?.review_queue_enabled));
-    setLoading(false);
+    try {
+      const [rows, { data: profile, error }] = await Promise.all([
+        readAll<ReviewEntry>((from, to) => supabase
+          .from("ledger_entries")
+          .select("*")
+          .eq("user_id", user.id)
+          .order("created_at", { ascending: false })
+          .order("id")
+          .range(from, to)),
+        supabase
+          .from("profiles")
+          .select("review_queue_enabled")
+          .eq("user_id", user.id)
+          .maybeSingle(),
+      ]);
+      if (error) throw new Error(error.message);
+      setEntries(rows);
+      setQueueEnabled(Boolean(profile?.review_queue_enabled));
+    } catch (e) {
+      // Keep what is already shown: an empty queue, or a queue shown as off, would be wrong.
+      console.error("Couldn't load the review queue", e);
+    } finally {
+      setLoading(false);
+    }
   }, [user]);
 
   useEffect(() => {
@@ -86,15 +95,19 @@ export function useReviewQueue() {
         ),
       );
       const patch = { review_status: status, ...(note !== undefined ? { review_note: note } : {}) };
-      const { error } = await supabase
+      const results = await Promise.all(inGroups(ids).map((group) => supabase
         .from("ledger_entries")
         .update(patch)
         .eq("user_id", user.id)
-        .in("id", ids);
-      if (error) setEntries(previous);
+        .in("id", group)));
+      if (results.some((r) => r.error)) {
+        setEntries(previous);
+        // Some groups may have been saved: show what the database really holds.
+        if (results.length > 1) await fetchAll();
+      }
       setWorking(false);
     },
-    [user, entries],
+    [user, entries, fetchAll],
   );
 
   /** Re-classify an uncategorized entry as income or expense. */

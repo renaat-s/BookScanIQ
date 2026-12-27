@@ -19,6 +19,7 @@ interface ScheduleRow {
   hour_utc: number;
   lookback_weeks: number;
   timezone: string;
+  next_run_at: string;
 }
 
 /** Next UTC run time strictly after `from`. */
@@ -79,7 +80,7 @@ Deno.serve(async (req) => {
 
   const { data: due, error: dueError } = await supabase
     .from("scan_schedules")
-    .select("id, user_id, frequency, day_of_week, hour_utc, lookback_weeks, timezone")
+    .select("id, user_id, frequency, day_of_week, hour_utc, lookback_weeks, timezone, next_run_at")
     .eq("enabled", true)
     .lte("next_run_at", now.toISOString())
     .limit(200);
@@ -99,12 +100,17 @@ Deno.serve(async (req) => {
   let blocked = 0;
 
   for (const s of schedules) {
-    // Claim the slot immediately so a slow webhook can't cause a double-run.
+    // Claim the slot immediately so a slow webhook can't cause a double-run. If another run got here first, leave it.
     const nextRun = computeNextRun(s.frequency, s.day_of_week, s.hour_utc, now);
-    await supabase
+    const { data: claimed, error: claimError } = await supabase
       .from("scan_schedules")
       .update({ last_run_at: now.toISOString(), next_run_at: nextRun.toISOString(), last_status: "running", last_error: null })
-      .eq("id", s.id);
+      .eq("id", s.id)
+      .eq("enabled", true)
+      .eq("next_run_at", s.next_run_at)
+      .select("id");
+    if (claimError) console.error(`Couldn't claim schedule ${s.id}:`, claimError.message);
+    if (claimError || !claimed?.length) continue;
 
     try {
       const { data: account } = await supabase.auth.admin.getUserById(s.user_id);

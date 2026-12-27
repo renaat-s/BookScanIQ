@@ -11,6 +11,7 @@ class Query {
   delete() { this.op = "delete"; return this; }
   gte(c, v) { return this.cmp(c, ">=", v); }
   lt(c, v) { return this.cmp(c, "<", v); }
+  lte(c, v) { return this.cmp(c, "<=", v); }
   insert(v) { this.op = "insert"; this.values = [].concat(v); return this; }
   upsert(v, o) { this.op = "insert"; this.values = [].concat(v); this.conflict = o.onConflict; return this; }
   update(v) { this.op = "update"; this.values = v; return this; }
@@ -39,6 +40,8 @@ class Query {
   maybeSingle() { this.one = true; return this; }
   single() { this.one = true; return this; }
   async run() {
+    // Like the real service: never more than 1,000 rows per request.
+    if (this.op === "select" && !this.count && !/limit/.test(this.tail)) this.tail = " limit 1000";
     const t = `public.${q(this.table)}`;
     const filter = () => (this.where.length ? " where " + this.where.join(" and ") : "");
     let sql;
@@ -63,4 +66,4 @@ class Query {
   }
   then(a, b) { return this.run().then(a, b); }
 }
-module.exports = { pool, createClient: () => ({ from: (t) => new Query(t), auth: { getUser: async () => ({ data: { user: { id: process.env.TEST_USER } } }) } }) };
+module.exports = { pool, createClient: () => ({ from: (t) => new Query(t), auth: { admin: { getUserById: async (id) => ({ data: { user: { id, email: "someone@test" } } }) }, getUser: async () => ({ data: { user: { id: process.env.TEST_USER } } }) } }) };

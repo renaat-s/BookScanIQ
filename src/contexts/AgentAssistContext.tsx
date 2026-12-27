@@ -1,6 +1,7 @@
 import { createContext, lazy, Suspense, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
+import ErrorBoundary from "@/components/ErrorBoundary";
 import { supabase } from "@/integrations/supabase/client";
 import { afterAnswer, buildItems, readingOf, stateOf, type AgentItem, type AgentState, type Question } from "@/lib/agent-assist";
 
@@ -12,7 +13,7 @@ const STALLED_AFTER = 45 * 60_000;
 export const EXPORT_ANSWERED = "bookscaniq:export-answered";
 export const AGENT_KEY = "agent-assist";
 
-const unwrap = <T,>({ data, error }: { data: T | null; error: { message: string } | null }): T | null => {
+const unwrap = <R extends { data: unknown; error: { message: string } | null }>({ data, error }: R): R["data"] => {
   if (error) throw new Error(error.message);
   return data;
 };
@@ -128,7 +129,7 @@ export const AgentAssistProvider = ({ children }: { children: ReactNode }) => {
   return (
     <Context.Provider value={value}>
       {children}
-      {value.available && <Suspense fallback={null}><AgentPanel /></Suspense>}
+      {value.available && <ErrorBoundary quiet><Suspense fallback={null}><AgentPanel /></Suspense></ErrorBoundary>}
     </Context.Provider>
   );
 };

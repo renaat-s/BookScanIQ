@@ -44,6 +44,15 @@ export function parseMoney(raw: unknown): number | null {
   return Number.isFinite(value) && value > 0 ? value : null;
 }
 
+/** The size of an amount typed in the user's sheet, "12,50" included. 0 when it holds no figure. */
+export function sheetAmount(raw: unknown): number {
+  const s = String(raw ?? "");
+  return parseMoney(s.replace(/[-−()]/g, "")) ?? Math.abs(parseFloat(s.replace(/[^0-9.-]/g, "")) || 0);
+}
+
+/** A tab's cells as Google expects them in an address, whatever the tab is called. */
+export const sheetRange = (title: string, cells: string): string => encodeURIComponent(`'${title.replace(/'/g, "''")}'!${cells}`);
+
 export const entryType = (raw: unknown): EntryType | null => {
   const s = String(raw ?? "").toLowerCase();
   return s.includes("income") ? "income" : s.includes("expense") ? "expense" : null;

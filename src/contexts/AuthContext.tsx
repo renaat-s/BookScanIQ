@@ -190,8 +190,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       setProviderToken(data.session.provider_token);
     }
     if (data.session.provider_refresh_token && data.session.user) {
+      const refreshToken = data.session.provider_refresh_token;
       setTimeout(() => {
-        storeRefreshToken(data.session.provider_refresh_token!);
+        storeRefreshToken(refreshToken);
       }, 0);
     }
     return data.session;

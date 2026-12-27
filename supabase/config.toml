@@ -54,5 +54,11 @@ verify_jwt = false
 [functions.contact-support]
 verify_jwt = false
 
+[functions.sync-ledger-log]
+verify_jwt = true
+
+[functions.delete-account]
+verify_jwt = true
+
 [functions.agent-record]
 verify_jwt = false

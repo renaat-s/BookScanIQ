@@ -198,7 +198,7 @@ Deno.serve(async (req) => {
     // job completed even when there is no JSON payload to count items from.
     let emailsProcessed = 0;
     let invoicesFound = 0;
-    let scanCompleted = n8nResponse.ok; // 2xx => completed by default
+    const scanCompleted = n8nResponse.ok; // 2xx => completed by default
 
     const trimmed = responseText.trim();
     if (trimmed.length > 0) {

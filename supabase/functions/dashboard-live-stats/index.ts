@@ -4,6 +4,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 
 import { corsHeadersFor } from "../_shared/cors.ts";
 import { publicMessage, UserError } from "../_shared/errors.ts";
+import { sheetAmount, sheetRange } from "../_shared/export-rules.ts";
 
 // Per-request CORS headers; assigned at the top of each request handler.
 let corsHeaders: Record<string, string> = {};
@@ -79,13 +80,6 @@ async function countDriveFiles(accessToken: string, rootFolderId: string): Promi
   return count;
 }
 
-function parseNum(v: unknown): number {
-  if (v == null) return 0;
-  const s = String(v).replace(/[^0-9.\-]/g, "");
-  const n = parseFloat(s);
-  return isNaN(n) ? 0 : n;
-}
-
 function parseDate(v: unknown): Date | null {
   if (v == null || v === "") return null;
   const s = String(v).trim();
@@ -98,10 +92,10 @@ function parseDate(v: unknown): Date | null {
   }
 
   // Numeric DD/MM/YYYY, MM/DD/YYYY, DD-MM-YYYY, etc.
-  const m = s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})$/);
+  const m = s.match(/^(\d{1,2})[/\-.](\d{1,2})[/\-.](\d{2,4})$/);
   if (m) {
-    let [, a, b, y] = m;
-    if (y.length === 2) y = `20${y}`;
+    const [, a, b, shortYear] = m;
+    const y = shortYear.length === 2 ? `20${shortYear}` : shortYear;
     const na = parseInt(a, 10);
     const nb = parseInt(b, 10);
     // Disambiguate: >12 means it must be the day.
@@ -131,7 +125,7 @@ async function fetchSheetTotals(accessToken: string, spreadsheetId: string): Pro
   const meta = await metaRes.json();
   const title = meta.sheets?.[0]?.properties?.title ?? "Sheet1";
 
-  const range = `${title}!A1:Z10000`;
+  const range = sheetRange(title, "A1:Z10000");
   const valRes = await fetch(
     `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}/values/${range}`,
     { headers: { Authorization: `Bearer ${accessToken}` } },
@@ -175,7 +169,7 @@ async function fetchSheetTotals(accessToken: string, spreadsheetId: string): Pro
     if (r.some((c) => (c ?? "").toString().trim().toLowerCase() === "uncategorized")) continue;
 
     const typeRaw = (r[typeCol] || "").toString().toLowerCase();
-    const amt = parseNum(r[amountCol]);
+    const amt = sheetAmount(r[amountCol]);
     if (!amt) continue;
 
     const isIncome = typeRaw.includes("income") || typeRaw.includes("↗");
@@ -188,8 +182,8 @@ async function fetchSheetTotals(accessToken: string, spreadsheetId: string): Pro
 
     const sign = CURRENCY_SIGNS.find(([re]) => re.test(String(r[amountCol])))?.[1];
     if (sign) seen[sign] = (seen[sign] ?? 0) + 1;
-    if (isIncome) income += Math.abs(amt);
-    else expense += Math.abs(amt);
+    if (isIncome) income += amt;
+    else expense += amt;
   }
   const currency = Object.entries(seen).sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
   return { income, expense, currency };

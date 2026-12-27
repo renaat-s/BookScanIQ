@@ -4,6 +4,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { corsHeadersFor } from "../_shared/cors.ts";
 import { publicMessage, UserError } from "../_shared/errors.ts";
 import { settleLedger } from "../_shared/export-record.ts";
+import { sheetAmount, sheetRange } from "../_shared/export-rules.ts";
 
 const json = (b: unknown, headers: Record<string, string>, s = 200) =>
   new Response(JSON.stringify(b), { status: s, headers: { ...headers, "Content-Type": "application/json" } });
@@ -30,9 +31,10 @@ async function exchangeRefreshToken(refreshToken: string): Promise<string> {
   return data.access_token as string;
 }
 
+// Only identifies rows (see hashInput), so it must keep reading them the way it always has. Amounts use sheetAmount.
 function parseNum(v: unknown): number {
   if (v == null) return 0;
-  const s = String(v).replace(/[^0-9.\-]/g, "");
+  const s = String(v).replace(/[^0-9.-]/g, "");
   const n = parseFloat(s);
   return isNaN(n) ? 0 : n;
 }
@@ -67,10 +69,10 @@ function parseDate(v: unknown): Date | null {
   if (!s) return null;
   const iso = new Date(s);
   if (!isNaN(iso.getTime()) && (/[a-zA-Z]/.test(s) || /^\d{4}-\d{1,2}-\d{1,2}/.test(s))) return iso;
-  const m = s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})$/);
+  const m = s.match(/^(\d{1,2})[/\-.](\d{1,2})[/\-.](\d{2,4})$/);
   if (m) {
-    let [, a, b, y] = m;
-    if (y.length === 2) y = `20${y}`;
+    const [, a, b, shortYear] = m;
+    const y = shortYear.length === 2 ? `20${shortYear}` : shortYear;
     const na = parseInt(a, 10);
     const nb = parseInt(b, 10);
     const dayFirst = na > 12 || (nb <= 12 && na <= 12);
@@ -194,7 +196,7 @@ Deno.serve(async (req) => {
     const title = meta.sheets?.[0]?.properties?.title ?? "Sheet1";
 
     const valRes = await fetch(
-      `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}/values/${title}!A1:Z10000`,
+      `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}/values/${sheetRange(title, "A1:Z10000")}`,
       { headers: { Authorization: `Bearer ${accessToken}` } },
     );
     if (!valRes.ok) throw new Error(`Sheets values error: ${await valRes.text()}`);
@@ -226,20 +228,28 @@ Deno.serve(async (req) => {
     }
 
     // Review queue gate: when enabled, brand-new rows land as "pending".
-    const { data: profileRow } = await admin
+    const { data: profileRow, error: profileError } = await admin
       .from("profiles")
       .select("review_queue_enabled")
       .eq("user_id", user.id)
       .maybeSingle();
+    // Guessing "off" here would approve documents nobody has looked at.
+    if (profileError) throw new Error(`profile error: ${profileError.message}`);
     const gateEnabled = Boolean(profileRow?.review_queue_enabled);
 
-    const { data: existingRows } = await admin
-      .from("ledger_entries")
-      .select("sheet_row_hash")
-      .eq("user_id", user.id);
-    const existingHashes = new Set<string>(
-      (existingRows || []).map((e: { sheet_row_hash: string }) => e.sheet_row_hash),
-    );
+    // Every known row, page by page: one that is missed would be treated as new and lose the user's decision.
+    const existing = new Map<string, { type: string; original_type: string | null }>();
+    for (let from = 0; ; from += 1000) {
+      const { data: page, error } = await admin
+        .from("ledger_entries")
+        .select("sheet_row_hash, type, original_type")
+        .eq("user_id", user.id)
+        .order("id")
+        .range(from, from + 999);
+      if (error) throw new Error(`ledger read error: ${error.message}`);
+      for (const e of page ?? []) existing.set(e.sheet_row_hash, e);
+      if ((page ?? []).length < 1000) break;
+    }
 
     const seenHashes = new Set<string>();
     const upserts: Array<Record<string, unknown>> = [];
@@ -294,7 +304,7 @@ Deno.serve(async (req) => {
         entry_date: entryDate,
         month,
         type,
-        amount: Math.abs(amt),
+        amount: sheetAmount(amountRaw),
         vendor: vendor || null,
         currency,
         // The export holds these back until the user says which currency it was.
@@ -325,9 +335,13 @@ Deno.serve(async (req) => {
     // Upsert in batches. New rows carry a review_status; existing rows omit it
     // so a user's approve/reject decision is never overwritten by a re-sync.
     const freshRows = upserts
-      .filter((u) => !existingHashes.has(u.sheet_row_hash as string))
+      .filter((u) => !existing.has(u.sheet_row_hash as string))
       .map((u) => ({ ...u, review_status: gateEnabled ? "pending" : "approved" }));
-    const knownRows = upserts.filter((u) => existingHashes.has(u.sheet_row_hash as string));
+    const knownRows = upserts.flatMap((u) => {
+      const known = existing.get(u.sheet_row_hash as string);
+      // A type the user corrected in Review stays corrected.
+      return known ? [known.original_type ? { ...u, type: known.type } : u] : [];
+    });
 
     let synced = 0;
     for (const set of [freshRows, knownRows]) {
@@ -347,13 +361,15 @@ Deno.serve(async (req) => {
     // Mark rows not seen this run as no longer present in sheet (they're kept
     // in the log — the point of the permanent log — but flagged).
     if (seenHashes.size > 0) {
-      const missing = Array.from(existingHashes).filter((h) => !seenHashes.has(h));
-      if (missing.length > 0) {
-        await admin
+      const missing = [...existing.keys()].filter((h) => !seenHashes.has(h));
+      // In small groups: a long list doesn't fit in one request.
+      for (let i = 0; i < missing.length; i += 100) {
+        const { error } = await admin
           .from("ledger_entries")
           .update({ verified_present: false })
           .eq("user_id", user.id)
-          .in("sheet_row_hash", missing);
+          .in("sheet_row_hash", missing.slice(i, i + 100));
+        if (error) throw new Error(`missing rows error: ${error.message}`);
       }
     }
 

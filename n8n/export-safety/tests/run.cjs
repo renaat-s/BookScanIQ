@@ -1,10 +1,10 @@
 // Runs both patched workflows in a local n8n against stand-in services and a throwaway database.
 // Needs: PostgreSQL tools, n8n installed globally, and TOOLS = a node_modules folder with esbuild.
-// Usage: node run.cjs     (after ../patch-agent-record.cjs). Runs the four parts side by side; "node run.cjs scan" runs one.
+// Usage: node run.cjs     (after ../patch-agent-record.cjs). Runs the five parts side by side; "node run.cjs scan" runs one.
 const { execFileSync, spawn, spawnSync } = require("child_process");
 const fs = require("fs"), path = require("path");
 const build = require("./build.cjs");
-const PARTS = ["scan", "queue", "answers", "agent"], PART = process.argv[2];
+const PARTS = ["scan", "queue", "answers", "agent", "sync"], PART = process.argv[2];
 if (!PART) {
   Promise.all(PARTS.map((p) => new Promise((done) => {
     const c = spawn(process.execPath, [__filename, p], { env: process.env }); let o = "";
@@ -52,9 +52,9 @@ const set = (o) => fetch(base + "/set", { method: "POST", body: JSON.stringify(o
       values ($1,'g','sh','X','T','Q','R') on conflict (user_id) do update set google_refresh_token='g', user_spreadsheet_id='sh', xero_refresh_token='X', xero_tenant_id='T', quickbooks_refresh_token='Q', qb_realm_id='R'`, [USER]);
 
     const esbuild = require(path.join(TOOLS, "esbuild"));
-    for (const f of ["review-gate", "sync-ledger-log", "agent-record"]) {
+    for (const f of ["review-gate", "sync-ledger-log", "agent-record", "run-scheduled-scans"]) {
       await esbuild.build({ entryPoints: [path.join(repo, "supabase/functions", f, "index.ts")], outfile: `${T}/${f}.cjs`, bundle: true, platform: "node", format: "cjs", logLevel: "error",
-        plugins: [{ name: "shim", setup: (b) => b.onResolve({ filter: /supabase-js/ }, () => ({ path: path.join(__dirname, "supabase-shim.cjs"), external: true })) }] });
+        plugins: [{ name: "shim", setup: (b) => { b.onResolve({ filter: /supabase-js/ }, () => ({ path: path.join(__dirname, "supabase-shim.cjs"), external: true })); b.onResolve({ filter: /esm\.sh\/stripe/ }, () => ({ path: "fs", external: true })); } }] });
     }
     server = spawn(process.execPath, [path.join(__dirname, "server.cjs")], { env: { ...process.env, PORT, FN_DIR: T }, stdio: ["ignore", "pipe", "inherit"] });
     await new Promise((r) => server.stdout.once("data", r));
@@ -66,6 +66,7 @@ const set = (o) => fetch(base + "/set", { method: "POST", body: JSON.stringify(o
       p.on("close", (code) => { fs.appendFileSync(T + "/n8n.log", `\n### ${a}\n${o}`); res({ code, o }); });
     });
     for (const [w, f] of [["v4", "agent-record/Invoice IQ V4 - agent record.json"], ["sweep", "attachments/InvoiceIQ Approved Export Sweep - attachments.json"]]) {
+      if (PART === "sync") break; // needs no workflow
       fs.writeFileSync(`${T}/${w}.json`, build(w, path.join(__dirname, "../out", f), PORT, USER));
       await n8n("import:workflow", `--input=${T}/${w}.json`);
     }
@@ -245,6 +246,39 @@ const set = (o) => fetch(base + "/set", { method: "POST", body: JSON.stringify(o
       ok("a user cannot change a result", Boolean((await as("authenticated", USER, "update accounting_exports set status='posted'")).error), "");
       ok("a user cannot answer for someone else", (await as("authenticated", OTHER, "update accounting_exports set decision='send'")).rowCount === 0, "");
       await clean();
+    }
+    if (PART === "sync") {
+      const head = ["Date", "Type", "Amount", "Vendor", "Invoice Number", "Link", "Folder"];
+      const row = (n, amount = `£${n}.00`, type = "Expense") => ["2026-12-10", type, amount, `Shop ${n}`, `N-${n}`, `https://drive.google.com/file/d/file${n}/a.pdf`, "x"];
+      const many = Array.from({ length: 1205 }, (_, i) => row(i + 1));
+      await set({ sheet: [head, ...many, ["2026-12-10", "Uncategorized", "£3.00", "Mystery", "M-1", "https://drive.google.com/file/d/mystery/a.pdf", "x"], row(5000, "12,50 €")] });
+      await queue(true);
+      await sync();
+      const tally = async () => (await sql("select count(*)::int n, count(*) filter (where review_status='pending')::int pending, count(*) filter (where review_status='rejected')::int rejected, count(*) filter (where verified_present)::int present from ledger_entries"))[0];
+      ok("1,207 rows arrive, all waiting for review", JSON.stringify(await tally()) === '{"n":1207,"pending":1207,"rejected":0,"present":1207}', await tally());
+      ok("12,50 is read as 12.50, not 1,250", Number((await sql("select amount from ledger_entries where vendor='Shop 5000'"))[0].amount) === 12.5, "");
+      await sql("update ledger_entries set review_status='rejected' where vendor like 'Shop %' and vendor <> 'Shop 5000'");
+      await sql("update ledger_entries set type='income', original_type='uncategorized' where vendor='Mystery'");
+      await sync();
+      ok("syncing again keeps every decision, past 1,000 rows too", (await tally()).rejected === 1205 && (await tally()).n === 1207, await tally());
+      ok("a type corrected in Review stays corrected", (await sql("select type from ledger_entries where vendor='Mystery'"))[0].type === "income", "");
+      await sql("alter table profiles rename column review_queue_enabled to hidden_for_test");
+      await set({ sheet: [head, ...many, row(6000)] });
+      const failed = await sync();
+      await sql("alter table profiles rename column hidden_for_test to review_queue_enabled");
+      ok("if the queue setting can't be read, nothing is let through", Boolean(failed.error) && (await tally()).n === 1207, [failed, await tally()]);
+      await set({ sheet: [head, row(1)] });
+      await sync();
+      ok("more than 1,000 rows leaving the sheet are all marked as gone, and kept", (await tally()).present === 1 && (await tally()).n === 1207, await tally());
+
+      // Two timer runs at the same moment.
+      globalThis.Deno = { env: { get: (k) => ({ CRON_SECRET: "c", N8N_BACKFILL_WEBHOOK_URL: base + "/none" })[k] }, serve: (h) => { globalThis.timer = h; } };
+      require(T + "/run-scheduled-scans.cjs");
+      await sql("insert into scan_schedules (user_id, enabled, frequency, day_of_week, hour_utc, lookback_weeks, next_run_at) values ($1, true, 'daily', 1, 5, 4, '2026-01-01T05:00:00Z')", [USER]);
+      const tick = () => globalThis.timer(new Request("http://x/", { method: "POST", headers: { "x-cron-secret": "c" } })).then((r) => r.json());
+      const runs = await Promise.all([tick(), tick()]);
+      ok("two timer runs at once handle a schedule once", runs[0].due + runs[1].due >= 1 && runs[0].blocked + runs[1].blocked === 1 && (await sql("select 1 from audit_events where event_type='scan_blocked'")).length === 1, runs);
+      s = await get("/state");
     }
     fs.writeFileSync(T + "/state.json", JSON.stringify(s, null, 1));
   } catch (e) { console.error(e); failed++; }

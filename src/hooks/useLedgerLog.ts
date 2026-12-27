@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
+import { fetchAll } from "@/lib/fetch-all";
 
 export interface LedgerEntry {
   id: string;
@@ -33,15 +34,21 @@ export function useLedgerLog(opts: UseLedgerLogOptions = {}) {
   const fetchEntries = useCallback(async () => {
     if (!user) return;
     setLoading(true);
-    const { data } = await supabase
-      .from("ledger_entries")
-      .select("*")
-      .eq("user_id", user.id)
-      .order("entry_date", { ascending: false, nullsFirst: false })
-      .order("created_at", { ascending: false })
-      .limit(5000);
-    setEntries(((data as unknown) as LedgerEntry[]) || []);
-    setLoading(false);
+    try {
+      setEntries(await fetchAll<LedgerEntry>((from, to) => supabase
+        .from("ledger_entries")
+        .select("*")
+        .eq("user_id", user.id)
+        .order("entry_date", { ascending: false, nullsFirst: false })
+        .order("created_at", { ascending: false })
+        .order("id")
+        .range(from, to)));
+    } catch (e) {
+      // Keep what is already shown: an empty list would look as if everything had gone.
+      console.error("Couldn't load the ledger", e);
+    } finally {
+      setLoading(false);
+    }
   }, [user]);
 
   const sync = useCallback(

@@ -36,7 +36,8 @@ import { useLowCogMode } from "@/contexts/LowCogModeContext";
 import { CheckCircle2, AlertCircle, XCircle } from "lucide-react";
 import { useAlerts } from "@/hooks/useAlerts";
 import { canUseAdvancedAnalytics } from "@/lib/stripe-plans";
-import { currencyFromText, dominantCurrency, formatMoney as formatCurrency } from "@/lib/currency";
+import { fetchAll } from "@/lib/fetch-all";
+import { currencyFromText, dominantCurrency, currencySymbol, formatMoney as formatCurrency } from "@/lib/currency";
 const AlertsTab = lazy(() => import("@/components/alerts/AlertsTab"));
 const ExportIssues = lazy(() =>
   import("@/components/review/ExportIssues").then((m) => ({ default: m.ExportIssues })),
@@ -152,12 +153,17 @@ const Dashboard = () => {
 
   const loadInvoices = async () => {
     if (!user) return;
-    const { data } = await supabase
-      .from("invoices")
-      .select("*")
-      .eq("user_id", user.id)
-      .order("created_at", { ascending: false });
-    setInvoices((data as Invoice[]) || []);
+    try {
+      setInvoices(await fetchAll<Invoice>((from, to) => supabase
+        .from("invoices")
+        .select("*")
+        .eq("user_id", user.id)
+        .order("created_at", { ascending: false })
+        .order("id")
+        .range(from, to)));
+    } catch (e) {
+      console.error("Couldn't load the documents", e);
+    }
   };
 
   const loadLiveStats = async () => {
@@ -580,7 +586,7 @@ const Dashboard = () => {
                             <AreaChart data={cashflow} margin={{ top: 10, right: 8, bottom: 0, left: -10 }}>
                               <CartesianGrid strokeDasharray="3 3" className="stroke-border/60" vertical={false} />
                               <XAxis dataKey="label" tickLine={false} axisLine={false} className="text-xs" />
-                              <YAxis tickLine={false} axisLine={false} className="text-xs" tickFormatter={(v) => `$${Number((v / 1000).toFixed(1))}k`} />
+                              <YAxis tickLine={false} axisLine={false} className="text-xs" tickFormatter={(v) => `${currencySymbol(currency)}${Number((v / 1000).toFixed(1))}k`} />
                               <RTooltip
                                 contentStyle={{
                                   background: "hsl(var(--popover))",
@@ -588,7 +594,7 @@ const Dashboard = () => {
                                   borderRadius: 8,
                                   fontSize: 12,
                                 }}
-                                formatter={(v: number | string) => formatMoneyFull(Number(v))}
+                                formatter={(v) => formatMoneyFull(Number(v))}
                               />
                               <Area type="monotone" dataKey="income" name="Income" stroke="hsl(var(--chart-income))" strokeWidth={2} fill="hsl(var(--chart-income))" fillOpacity={0.1} />
                               <Area type="monotone" dataKey="expense" name="Expense" stroke="hsl(var(--chart-expense))" strokeWidth={2} fill="hsl(var(--chart-expense))" fillOpacity={0.1} />
