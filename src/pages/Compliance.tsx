@@ -36,7 +36,7 @@ const sections = [
     title: "Hosting and providers",
     intro: "Our database is in Ireland and our document-processing server is in London.",
     points: [
-      "Document text is read by OpenAI, which may process it in the United States",
+      "Document text, and any photo you upload, is read by OpenAI, which may process it in the United States",
       "Our AI assistants use Google Gemini",
       "The Privacy Policy lists every provider and what each one receives",
     ],

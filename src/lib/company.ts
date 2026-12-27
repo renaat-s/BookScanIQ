@@ -14,4 +14,4 @@ export const companyDetails = [
 
 /** Change this whenever the Terms or Privacy Policy change in a way people must agree to again. */
 export const TERMS_VERSION = "2026-12-24";
-export const TERMS_DATE = "24 December 2026";
+export const TERMS_DATE = "27 December 2026";

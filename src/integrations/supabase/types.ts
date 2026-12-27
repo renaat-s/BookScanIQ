@@ -197,6 +197,54 @@ export type Database = {
         }
         Relationships: []
       }
+      document_uploads: {
+        Row: {
+          already_filed: boolean
+          category: string | null
+          created_at: string
+          file_hash: string
+          filename: string
+          finished_at: string | null
+          id: string
+          invoice_date: string | null
+          status: string
+          total: string | null
+          user_id: string
+          vendor: string | null
+          web_view_link: string | null
+        }
+        Insert: {
+          already_filed?: boolean
+          category?: string | null
+          created_at?: string
+          file_hash: string
+          filename: string
+          finished_at?: string | null
+          id?: string
+          invoice_date?: string | null
+          status?: string
+          total?: string | null
+          user_id: string
+          vendor?: string | null
+          web_view_link?: string | null
+        }
+        Update: {
+          already_filed?: boolean
+          category?: string | null
+          created_at?: string
+          file_hash?: string
+          filename?: string
+          finished_at?: string | null
+          id?: string
+          invoice_date?: string | null
+          status?: string
+          total?: string | null
+          user_id?: string
+          vendor?: string | null
+          web_view_link?: string | null
+        }
+        Relationships: []
+      }
       invoices: {
         Row: {
           created_at: string

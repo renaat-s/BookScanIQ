@@ -14,6 +14,11 @@ Stops documents being posted twice, guessed at, or failing silently on the way t
   - An invoice and its receipt count once; so do a part payment and a statement that lists an attached invoice (`worker-packaging.js`). Two invoices with different numbers both count, even for the same amount.
   - The first attachment stays the main one, because earlier scans recorded it under that number.
   - Emails saying a payment went through, without an amount, are kept. QuickBooks files are named after the invoice.
+- `patch-uploads.cjs` is the fourth round, for "Invoice IQ V4" only, applied to a copy of what is live after the third. Results go to `out/uploads/`.
+  - An upload is answered as soon as the file arrives. The result reaches the app later, through `update-scan-progress` and the `document_uploads` table.
+  - Uploaded photos go to OpenAI as pictures instead of through our own reader. PDFs, and photos found in Gmail, are read as before.
+  - Uploads get a category from `upload-categories.json`, always keep the shop's name, and have day-first dates.
+- `tests/uploads.cjs` runs the whole upload path: both real functions and the patched workflow behind a real n8n webhook.
 - `tests/worker.cjs` runs the patched worker in a local n8n on 14 kinds of email. `tests/attachments.cjs` checks the choice of files.
 - `tests/email.cjs` checks the email filter, the refund flag and which rows Analytics counts.
 - `tests/rules.cjs` checks the amount, currency and reference rules.
@@ -36,8 +41,11 @@ To go back: import the backups from step 4. The table and functions can stay: th
 
 Third round: workflows only (Worker, V4, Sweep). No app, function or database change.
 
+Fourth round: push (migration, `upload-receipt`, `update-scan-progress`), then the app, then the workflow (V4), so the privacy wording is live before any photo goes to OpenAI. Until the last step, uploads are still filed but the app shows no result.
+
 ## Not proven by the local tests
 
 - That QuickBooks honours `requestid` (Xero documents `Idempotency-Key`). If it doesn't, the lookup before posting still applies.
 - The live n8n version is newer than the local one used here.
 - How the real document reader and AI word things. The invoice/receipt matching was tested on made-up text.
+- How quickly and how well OpenAI reads real photos: the test uses a stand-in.

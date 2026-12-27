@@ -7,22 +7,33 @@ import { Camera, Upload, X, Send, Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
-import ChatDialog from "@/components/ChatDialog";
-import { N8nUploadResponse } from "@/types/document-capture";
+import SetupGuardCard from "@/components/SetupGuardCard";
+import UploadResult from "@/components/UploadResult";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import { useDirectoryGuard } from "@/hooks/useDirectoryGuard";
 import { useScanUsage } from "@/hooks/useScanUsage";
+import { functionMessage } from "@/lib/function-error";
+import { fingerprint, prepareForUpload } from "@/lib/upload";
+
+/** What the server says about a file it has seen before. */
+interface EarlierUpload {
+  vendor: string | null;
+  total: string | null;
+  uploadedAt: string;
+  reading: boolean;
+}
 
 const DocumentCapture = () => {
   const { user, loading, subscription } = useAuth();
   const navigate = useNavigate();
   const usage = useScanUsage();
+  const guard = useDirectoryGuard();
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const [file, setFile] = useState<File | null>(null);
-  const [showChatDialog, setShowChatDialog] = useState(false);
-  const [userName, setUserName] = useState("there");
-  const [receiptData, setReceiptData] = useState<Record<string, unknown> | undefined>(undefined);
+  const [uploadId, setUploadId] = useState<string | null>(null);
+  const [earlier, setEarlier] = useState<EarlierUpload | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
@@ -57,7 +68,7 @@ const DocumentCapture = () => {
       if (file.size > 10 * 1024 * 1024) {
         toast({
           title: "File too large",
-          description: "Please select an image under 10MB",
+          description: "Please choose a file under 10MB",
           variant: "destructive",
         });
         return;
@@ -75,11 +86,12 @@ const DocumentCapture = () => {
   const handleClearImage = () => {
     setSelectedImage(null);
     setFile(null);
+    setEarlier(null);
     if (fileInputRef.current) fileInputRef.current.value = "";
     if (cameraInputRef.current) cameraInputRef.current.value = "";
   };
 
-  const handleUpload = async () => {
+  const handleUpload = async (force = false) => {
     if (!file) return;
 
     // Subscription gate.
@@ -113,50 +125,33 @@ const DocumentCapture = () => {
 
     setIsUploading(true);
     try {
+      const ready = await prepareForUpload(file);
       const formData = new FormData();
-      formData.append("file", file);
-      formData.append("filename", file.name);
+      formData.append("file", ready);
+      formData.append("filename", ready.name);
+      formData.append("fileHash", await fingerprint(file));
       formData.append("timestamp", new Date().toISOString());
+      if (force) formData.append("force", "true");
 
       const { data, error } = await supabase.functions.invoke("upload-receipt", {
         body: formData,
       });
 
       if (error) {
-        throw new Error(error.message || "Upload failed");
+        throw new Error(await functionMessage(error, "We couldn't upload your file. Please try again."));
       }
-
-      const result: N8nUploadResponse = data;
-      
-      // Validate response structure
-      if (typeof result !== 'object' || result === null) {
-        throw new Error("Invalid response format from server");
+      if (data?.duplicate) {
+        setEarlier(data as EarlierUpload);
+        return;
       }
-      
-      // Check if categorization failed
-      if (result.categorizationFailed || result.needsMoreInfo) {
-        // Store receipt data for chat dialog
-        if (result.receiptData) {
-          setReceiptData(result.receiptData as Record<string, unknown>);
-        }
-        setShowChatDialog(true);
-        if (result.userName) {
-          setUserName(result.userName);
-        }
-      } else if (result.success !== false) {
-        toast({
-          title: "Success!",
-          description: result.message || "Your invoice has been uploaded and categorized successfully",
-        });
-        handleClearImage();
-      } else {
-        throw new Error(result.message || "Upload processing failed");
-      }
+      if (!data?.uploadId) throw new Error("We couldn't upload your file. Please try again.");
+      handleClearImage();
+      setUploadId(data.uploadId);
     } catch (error) {
       console.error("Upload error:", error);
       toast({
         title: "Upload failed",
-        description: error instanceof Error ? error.message : "There was an error uploading your invoice. Please try again.",
+        description: error instanceof Error ? error.message : "We couldn't upload your file. Please try again.",
         variant: "destructive",
       });
     } finally {
@@ -178,9 +173,14 @@ const DocumentCapture = () => {
           <div className="mx-auto max-w-2xl">
             <h1 className="text-3xl font-semibold sm:text-4xl">Capture an invoice or receipt</h1>
             <p className="mb-8 mt-2 text-muted-foreground">Upload an image or PDF from your device.</p>
+            {guard.status !== "ready" ? (
+              <SetupGuardCard status={guard.status} spreadsheetId={guard.spreadsheetId} onTriggerSetup={guard.triggerSetup} />
+            ) : (
             <Card>
               <CardContent className="space-y-6 pt-6">
-                {!selectedImage ? (
+                {uploadId ? (
+                  <UploadResult key={uploadId} uploadId={uploadId} onReset={() => setUploadId(null)} />
+                ) : !selectedImage ? (
                   <div className="space-y-4">
                     {/* File Upload - Desktop Optimized */}
                     <Button
@@ -203,7 +203,7 @@ const DocumentCapture = () => {
                     />
 
                     <p className="text-sm text-muted-foreground">
-                      Supported formats: PDF, JPG, PNG, HEIC (max 10MB)
+                      PDF, JPG, PNG or WEBP, up to 10MB. HEIC photos work on an iPhone or in Safari.
                     </p>
 
                     {/* Camera Capture - Coming Soon */}
@@ -267,6 +267,18 @@ const DocumentCapture = () => {
                       </Button>
                     </div>
 
+                    {earlier && (
+                      <div role="alert" className="space-y-1 rounded-lg border border-foreground p-4">
+                        <p className="font-semibold">You've already uploaded this file</p>
+                        <p>
+                          {earlier.reading
+                            ? "We're still reading the first copy."
+                            : `We filed it on ${new Date(earlier.uploadedAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}` +
+                              `${earlier.vendor ? `, from ${earlier.vendor}` : ""}${earlier.total ? ` for ${earlier.total}` : ""}.`}
+                        </p>
+                      </div>
+                    )}
+
                     {/* Upload Actions */}
                     <div className="flex gap-3">
                       <Button
@@ -281,11 +293,11 @@ const DocumentCapture = () => {
                       <Button
                         variant="hero"
                         className="flex-1"
-                        onClick={handleUpload}
+                        onClick={() => handleUpload(Boolean(earlier))}
                         disabled={isUploading}
                       >
                         <Send className="mr-2" size={18} />
-                        {isUploading ? "Uploading..." : "Upload"}
+                        {isUploading ? "Uploading..." : earlier ? "Upload anyway" : "Upload"}
                       </Button>
                     </div>
 
@@ -296,6 +308,7 @@ const DocumentCapture = () => {
                 )}
               </CardContent>
             </Card>
+            )}
 
             {/* Tips Card */}
             <Card className="mt-6">
@@ -315,22 +328,6 @@ const DocumentCapture = () => {
         </main>
 
         <Footer />
-
-        <ChatDialog
-          open={showChatDialog}
-          onOpenChange={setShowChatDialog}
-          userName={userName}
-          receiptData={receiptData}
-          onCategorize={(category) => {
-            toast({
-              title: "Categorized!",
-              description: `Receipt categorized as: ${category}`,
-            });
-            handleClearImage();
-            setReceiptData(undefined);
-            setShowChatDialog(false);
-          }}
-        />
       </div>
     </>
   );

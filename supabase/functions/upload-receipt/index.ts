@@ -3,7 +3,11 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { corsHeadersFor } from "../_shared/cors.ts";
 import { getScanAllowance } from "../_shared/scan-allowance.ts";
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
-const ALLOWED_TYPES = ["application/pdf", "image/jpeg", "image/png", "image/heic", "image/heif", "image/webp", "image/gif"];
+/** The workflow answers as soon as it has the file. */
+const WAIT_FOR_RECEIPT_MS = 60_000;
+/** After this long without a result, the same file may be uploaded again. */
+const STILL_READING_MS = 10 * 60_000;
+const ALLOWED_TYPES = ["application/pdf", "image/jpeg", "image/png", "image/webp", "image/gif"];
 
 // Magic bytes for file detection
 const IMAGE_SIGNATURES: { [key: string]: number[] } = {
@@ -18,10 +22,6 @@ function isValidFileSignature(bytes: Uint8Array): boolean {
     if (signature.every((byte, i) => bytes[i] === byte)) {
       return true;
     }
-  }
-  // HEIC/HEIF files have 'ftyp' at offset 4
-  if (bytes[4] === 0x66 && bytes[5] === 0x74 && bytes[6] === 0x79 && bytes[7] === 0x70) {
-    return true;
   }
   // PDF: starts with %PDF = 0x25 0x50 0x44 0x46
   if (bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46) return true;
@@ -69,10 +69,8 @@ Deno.serve(async (req) => {
     console.log("Authenticated user:", user.id);
 
     // The app checks the plan before calling; this stops the check being skipped.
-    const allowance = await getScanAllowance(
-      createClient(Deno.env.get("SUPABASE_URL") ?? "", Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? ""),
-      user.id,
-    );
+    const admin = createClient(Deno.env.get("SUPABASE_URL") ?? "", Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "");
+    const allowance = await getScanAllowance(admin, user.id);
     if (allowance.atCap) {
       return new Response(
         JSON.stringify({ error: allowance.cap ? "Monthly scan limit reached" : "Subscription required" }),
@@ -117,7 +115,7 @@ Deno.serve(async (req) => {
     if (!ALLOWED_TYPES.includes(file.type)) {
       console.error("Invalid file type:", file.type);
       return new Response(
-        JSON.stringify({ error: "Invalid file type. Only PDFs and images are allowed (PDF, JPEG, PNG, HEIC, HEIF, WebP, GIF)" }),
+        JSON.stringify({ error: "Invalid file type. Please upload a PDF, JPG, PNG, WEBP or GIF" }),
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
@@ -145,6 +143,39 @@ Deno.serve(async (req) => {
       userId: user.id 
     });
 
+    const json = (body: unknown, status = 200) =>
+      new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+
+    // The app sends the fingerprint of the original file, because photos are resized before they are sent.
+    const sentHash = String(formData.get("fileHash") ?? "");
+    const fileHash = /^[0-9a-f]{64}$/.test(sentHash)
+      ? sentHash
+      : [...new Uint8Array(await crypto.subtle.digest("SHA-256", buffer))].map((b) => b.toString(16).padStart(2, "0")).join("");
+
+    if (formData.get("force") !== "true") {
+      const { data: earlier, error: earlierError } = await admin
+        .from("document_uploads")
+        .select("id, status, vendor, total, created_at")
+        .eq("user_id", user.id)
+        .eq("file_hash", fileHash)
+        .in("status", ["reading", "done"])
+        .order("created_at", { ascending: false })
+        .limit(1);
+      if (earlierError) throw earlierError;
+      const same = earlier?.[0];
+      // An upload that never finished must not stop the user trying again.
+      if (same && (same.status === "done" || Date.now() - Date.parse(same.created_at) < STILL_READING_MS)) {
+        return json({ duplicate: true, vendor: same.vendor, total: same.total, uploadedAt: same.created_at, reading: same.status === "reading" });
+      }
+    }
+
+    const { data: upload, error: uploadError } = await admin
+      .from("document_uploads")
+      .insert({ user_id: user.id, file_hash: fileHash, filename: sanitizedFilename.slice(0, 200) })
+      .select("id")
+      .single();
+    if (uploadError || !upload) throw uploadError ?? new Error("The upload could not be recorded");
+
     // Forward the file to n8n webhook - recreate the file from buffer
     const n8nFormData = new FormData();
     const newFile = new File([buffer], sanitizedFilename, { type: file.type });
@@ -152,30 +183,31 @@ Deno.serve(async (req) => {
     n8nFormData.append("filename", sanitizedFilename);
     n8nFormData.append("timestamp", timestamp);
     n8nFormData.append("userId", user.id);
+    n8nFormData.append("uploadId", upload.id);
 
     const n8nSecret = Deno.env.get("N8N_WEBHOOK_SECRET") ?? "";
-    const webhookResponse = await fetch(N8N_WEBHOOK_URL, {
-      method: "POST",
-      headers: n8nSecret ? { "x-workflow-secret": n8nSecret } : {},
-      body: n8nFormData,
-    });
-
-    if (!webhookResponse.ok) {
-      const errorText = await webhookResponse.text();
-      console.error("n8n webhook error:", webhookResponse.status, errorText);
-      return new Response(
-        JSON.stringify({ error: "Failed to process receipt" }),
-        { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
+    let refused: string | null = null;
+    try {
+      const webhookResponse = await fetch(N8N_WEBHOOK_URL, {
+        method: "POST",
+        headers: n8nSecret ? { "x-workflow-secret": n8nSecret } : {},
+        body: n8nFormData,
+        signal: AbortSignal.timeout(WAIT_FOR_RECEIPT_MS),
+      });
+      if (!webhookResponse.ok) refused = `${webhookResponse.status} ${await webhookResponse.text()}`;
+      else await webhookResponse.body?.cancel();
+    } catch (err) {
+      // No answer in time does not mean no delivery: the app keeps waiting for the result, and says so if none comes.
+      if (!(err instanceof DOMException && err.name === "TimeoutError")) refused = String(err);
     }
 
-    const webhookData = await webhookResponse.json().catch(() => ({}));
-    console.log("n8n webhook response:", webhookData);
+    if (refused) {
+      console.error("n8n webhook error:", refused);
+      await admin.from("document_uploads").update({ status: "failed", finished_at: new Date().toISOString() }).eq("id", upload.id);
+      return json({ error: "Your file didn't reach our document reader, so nothing was filed. Please try again." }, 502);
+    }
 
-    return new Response(
-      JSON.stringify(webhookData),
-      { headers: { ...corsHeaders, "Content-Type": "application/json" } }
-    );
+    return json({ received: true, uploadId: upload.id });
   } catch (error) {
     console.error("Error in upload-receipt function:", error);
     return new Response(

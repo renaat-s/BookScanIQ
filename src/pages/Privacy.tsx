@@ -60,7 +60,7 @@ const Privacy = () => {
 
                 <h2>5. How we use AI</h2>
                 <ul>
-                  <li><strong>Reading documents:</strong> the text of an invoice or receipt is sent to OpenAI, which picks out details such as the vendor, date, amount and category.</li>
+                  <li><strong>Reading documents:</strong> the text of an invoice or receipt is sent to OpenAI, which picks out details such as the vendor, date, amount and category. When you upload a photo, the photo itself is sent.</li>
                   <li><strong>AI assistants, including AgentAssist:</strong> what you type, and the entries or documents you ask about, are sent to Google Gemini to write a reply.</li>
                 </ul>
                 <p>
@@ -75,7 +75,7 @@ const Privacy = () => {
                   <li><strong>Supabase:</strong> our database and sign-in, stored in Ireland</li>
                   <li><strong>Oracle Cloud:</strong> our document-processing server, in London</li>
                   <li><strong>Render:</strong> hosts this website</li>
-                  <li><strong>OpenAI:</strong> reads the text of your documents</li>
+                  <li><strong>OpenAI:</strong> reads the text of your documents, and the photos you upload</li>
                   <li><strong>Google:</strong> sign-in, Gmail, Drive, Sheets, and Gemini for our AI assistants</li>
                   <li><strong>Stripe:</strong> payments and subscriptions</li>
                   <li><strong>Resend:</strong> delivers support and feedback messages to us</li>

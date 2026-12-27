@@ -3,7 +3,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Navigate, Routes, Route } from "react-router-dom";
 import { HelmetProvider } from "react-helmet-async";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { LowCogModeProvider } from "@/contexts/LowCogModeContext";
@@ -26,7 +26,6 @@ const EULA = lazy(() => import("./pages/EULA"));
 const Support = lazy(() => import("./pages/Support"));
 const DocumentCapture = lazy(() => import("./pages/DocumentCapture"));
 const DetectInvoices = lazy(() => import("./pages/DetectInvoices"));
-const FileInvoices = lazy(() => import("./pages/FileInvoices"));
 const Pricing = lazy(() => import("./pages/Pricing"));
 const Settings = lazy(() => import("./pages/Settings"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
@@ -71,7 +70,7 @@ const App = () => (
               <Route path="/support" element={<Support />} />
               <Route path="/capture-invoices" element={<DocumentCapture />} />
               <Route path="/detect-invoices" element={<DetectInvoices />} />
-              <Route path="/file-invoices" element={<FileInvoices />} />
+              <Route path="/file-invoices" element={<Navigate to="/capture-invoices" replace />} />
               <Route path="/pricing" element={<Pricing />} />
               <Route path="/settings" element={<Settings />} />
               <Route path="/dashboard" element={<Dashboard />} />

@@ -1,6 +1,6 @@
 // Runs both patched workflows in a local n8n against stand-in services and a throwaway database.
 // Needs: PostgreSQL tools, n8n installed globally, and TOOLS = a node_modules folder with esbuild.
-// Usage: node run.cjs     (after ../patch-attachments.cjs). Runs the three parts side by side; "node run.cjs scan" runs one.
+// Usage: node run.cjs     (after ../patch-uploads.cjs). Runs the three parts side by side; "node run.cjs scan" runs one.
 const { execFileSync, spawn, spawnSync } = require("child_process");
 const fs = require("fs"), path = require("path");
 const build = require("./build.cjs");
@@ -65,8 +65,8 @@ const set = (o) => fetch(base + "/set", { method: "POST", body: JSON.stringify(o
       p.stdout.on("data", (d) => (o += d)); p.stderr.on("data", (d) => (o += d));
       p.on("close", (code) => { fs.appendFileSync(T + "/n8n.log", `\n### ${a}\n${o}`); res({ code, o }); });
     });
-    for (const [w, f] of [["v4", "Invoice IQ V4 - attachments.json"], ["sweep", "InvoiceIQ Approved Export Sweep - attachments.json"]]) {
-      fs.writeFileSync(`${T}/${w}.json`, build(w, path.join(__dirname, "../out/attachments", f), PORT, USER));
+    for (const [w, f] of [["v4", "uploads/Invoice IQ V4 - uploads.json"], ["sweep", "attachments/InvoiceIQ Approved Export Sweep - attachments.json"]]) {
+      fs.writeFileSync(`${T}/${w}.json`, build(w, path.join(__dirname, "../out", f), PORT, USER));
       await n8n("import:workflow", `--input=${T}/${w}.json`);
     }
     const doc = (v, n, a, t, d = "10/12/2026") => ({ json: { "Invoice Vendor": v, "Invoice Number": n, "Invoice Total": a, "Invoice Date": d, "Invoice Type": t, "Invoice Category": "c", year: 2026, monthNumber: "12", monthName: "December", monthFolder: "12_December" },

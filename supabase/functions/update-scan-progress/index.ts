@@ -19,6 +19,10 @@ interface ProgressUpdate {
   /** Omitted for manual uploads, which send userId instead (workflow caller only). */
   jobId?: string;
   userId?: string;
+  /** The document_uploads row to finish, for a file sent from the upload page. */
+  uploadId?: string;
+  /** The uploaded document was already in the user's sheet. */
+  alreadyFiled?: boolean;
   status?: 'pending' | 'running' | 'completed' | 'failed';
   totalEmails?: number;
   processedEmails?: number;
@@ -243,6 +247,29 @@ Deno.serve(async (req) => {
       }
     }
 
+
+    // Tell the upload page what was read. The user's id is part of the match, so a wrong id can't touch another account.
+    if (uploadUserId && typeof body.uploadId === 'string' && invoices?.length) {
+      const doc = invoices[0];
+      const amount = Number(String(doc['Invoice Total'] ?? '').replace(/[^0-9.]/g, '')) || 0;
+      const vendor = doc['Invoice Vendor'] === 'Unknown Vendor' ? null : doc['Invoice Vendor'] ?? null;
+      const unread = !vendor && amount === 0;
+      const { error: uploadError } = await supabaseClient
+        .from('document_uploads')
+        .update({
+          status: unread ? 'unread' : 'done',
+          already_filed: !unread && body.alreadyFiled === true,
+          vendor,
+          total: amount ? doc['Invoice Total'] ?? null : null,
+          invoice_date: doc['Invoice Date'] ?? null,
+          category: doc['Invoice Category'] ?? null,
+          web_view_link: doc.fileId ? doc.webViewLink ?? null : null,
+          finished_at: new Date().toISOString(),
+        })
+        .eq('id', body.uploadId)
+        .eq('user_id', uploadUserId);
+      if (uploadError) console.error('Failed to finish upload:', uploadError);
+    }
 
     console.log('Scan job updated successfully:', jobData);
 

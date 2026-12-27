@@ -30,7 +30,7 @@ const faqs = [
   },
   {
     question: "What file formats can I upload?",
-    answer: "BookScanIQ accepts PDF, JPG, PNG, WEBP and HEIC files, plus invoices written in the body of an email. Clear scans and photos give the best results."
+    answer: "You can upload PDF, JPG, PNG and WEBP files. HEIC photos can be uploaded from an iPhone or in Safari. Scans also read invoices written in the body of an email. Clear scans and photos give the best results."
   },
   {
     question: "How does the AI extraction work?",
