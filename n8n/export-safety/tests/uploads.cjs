@@ -1,6 +1,6 @@
 // The whole upload path: the real upload-receipt function, the patched "Invoice IQ V4" behind a real n8n webhook, and the
 // real update-scan-progress function, on a throwaway database. Google, OpenAI and the PDF reader are stand-ins; no live key is used.
-// Usage: node uploads.cjs   (after ../patch-agent-record.cjs). Same needs as run.cjs.
+// Usage: node uploads.cjs   (after ../patch-reader-model.cjs). Same needs as run.cjs.
 const http = require("http"), fs = require("fs"), path = require("path"), crypto = require("crypto"), { execFileSync, spawn, spawnSync } = require("child_process");
 const repo = path.join(__dirname, "../../.."), T = path.join(__dirname, "t", "uploads");
 const PG = process.env.PG_BIN || "C:/Program Files/PostgreSQL/17/bin", N8N = process.env.N8N_DIR || path.join(process.env.APPDATA || "", "npm/node_modules/n8n");
@@ -80,7 +80,7 @@ const server = http.createServer((q, r) => {
     await new Promise((r) => server.listen(PORT, "127.0.0.1", r));
 
     // The upload branch only, with its real webhook. Exports to Xero and QuickBooks are covered by run.cjs.
-    const w = [].concat(JSON.parse(fs.readFileSync(path.join(__dirname, "../out/agent-record/Invoice IQ V4 - agent record.json"), "utf8")))[0], names = new Set(), todo = ["H0 Invoice Document Receiver"], nodes = [], connections = {};
+    const w = [].concat(JSON.parse(fs.readFileSync(path.join(__dirname, "../out/reader-model/Invoice IQ V4 - reader model.json"), "utf8")))[0], names = new Set(), todo = ["H0 Invoice Document Receiver"], nodes = [], connections = {};
     while (todo.length) {
       const n = todo.pop(); if (names.has(n) || /^[FI]-1/.test(n)) continue; names.add(n);
       const x = structuredClone(w.nodes.find((y) => y.name === n)); delete x.credentials; nodes.push(x);

@@ -1,5 +1,5 @@
 // Runs the patched "Branch G Worker" in a local n8n against stand-ins for Gmail, the document reader and the AI.
-// Usage: node worker.cjs   (after ../patch-agent-record.cjs). Needs n8n installed globally. No live key and no outside address is used.
+// Usage: node worker.cjs   (after ../patch-reader-model.cjs). Needs n8n installed globally. No live key and no outside address is used.
 const http = require("http"), fs = require("fs"), path = require("path"), { spawn } = require("child_process");
 const T = path.join(__dirname, "t", "worker"), PORT = 8941, N8N = process.env.N8N_DIR || path.join(process.env.APPDATA || "", "npm/node_modules/n8n");
 fs.rmSync(T, { recursive: true, force: true }); fs.mkdirSync(T, { recursive: true });
@@ -53,11 +53,12 @@ http.createServer((q, r) => {
       reads.push([d.key, j.document_url ? "pdf" : "image", url.slice(5, 25)]);
       return s({ pages: [{ index: 0, markdown: `${d.text || ""}\n${d.key}` }] });
     }
+    if (u.includes("openai") && JSON.parse(b).model !== "gpt-6-luna") return s({ error: { message: "This model has been shut down" } });
     if (u.includes("openai")) return s({ choices: [{ message: { content: JSON.stringify(byText(JSON.parse(b).messages[1].content).ai) } }] });
     s({});
   });
 }).listen(PORT, "127.0.0.1", async function () {
-  const raw = JSON.parse(fs.readFileSync(path.join(__dirname, "../out/agent-record/Branch G Worker - agent record.json"), "utf8")), w = [].concat(raw)[0];
+  const raw = JSON.parse(fs.readFileSync(path.join(__dirname, "../out/reader-model/Branch G Worker - reader model.json"), "utf8")), w = [].concat(raw)[0];
   const nodes = w.nodes.filter((n) => !/stickyNote|executeWorkflowTrigger/.test(n.type)).map((n) => structuredClone(n)), con = structuredClone(w.connections);
   for (const n of nodes) {
     delete n.credentials;

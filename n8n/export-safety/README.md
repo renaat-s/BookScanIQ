@@ -23,6 +23,8 @@ Stops documents being posted twice, guessed at, or failing silently on the way t
   - Only for accounts whose `agent_settings.mode` is `shadow`, those go to the `agent-record` function. It saves what was read (`documents`) and what the checks say (`agent_decisions`), with short quotes as evidence. The full text is not stored.
   - Nothing is shown, held or approved because of it, and a failure there can't affect a scan.
   - The checks are in `supabase/functions/_shared/agent-checks.ts`. The second reading doesn't exist yet, so nothing can be called ready.
+- `patch-reader-model.cjs` (sixth round) replaces the AI model that reads documents, because OpenAI shuts down `gpt-4o` on 14 January 2027. Only the model settings change.
+- `tests/compare-models.cjs` compares the old and new model on documents with known answers. It calls the real OpenAI, costs a few cents and asks for a key.
 - `tests/checks.cjs` checks each of those checks on made-up documents.
 - `tests/uploads.cjs` runs the whole upload path: both real functions and the patched workflow behind a real n8n webhook.
 - `tests/worker.cjs` runs the patched worker in a local n8n on 14 kinds of email. `tests/attachments.cjs` checks the choice of files.
@@ -52,6 +54,8 @@ Third round: workflows only (Worker, V4, Sweep). No app, function or database ch
 Fourth round: push (migration, `upload-receipt`, `update-scan-progress`), then the app, then the workflow (V4), so the privacy wording is live before any photo goes to OpenAI. Until the last step, uploads are still filed but the app shows no result.
 
 Fifth round: push (migration, `agent-record`, `update-scan-progress`), then the workflows (Worker, V4), then set `mode` to `shadow` for the test account. `delete-account` needs its own deploy, but the tables empty themselves when an account goes.
+
+Sixth round: workflows only (Worker, V4), before 14 January 2027. Compare the models first.
 
 ## Not proven by the local tests
 

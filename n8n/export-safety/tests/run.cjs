@@ -1,6 +1,7 @@
 // Runs both patched workflows in a local n8n against stand-in services and a throwaway database.
 // Needs: PostgreSQL tools, n8n installed globally, and TOOLS = a node_modules folder with esbuild.
-// Usage: node run.cjs     (after ../patch-agent-record.cjs). Runs the five parts side by side; "node run.cjs scan" runs one.
+// TEST_DIR = where temporary files go. Set it outside the project if a dev server is watching this folder, or it slows the run to a crawl.
+// Usage: node run.cjs     (after ../patch-reader-model.cjs). Runs the five parts side by side; "node run.cjs scan" runs one.
 const { execFileSync, spawn, spawnSync } = require("child_process");
 const fs = require("fs"), path = require("path");
 const build = require("./build.cjs");
@@ -14,7 +15,7 @@ if (!PART) {
   return;
 }
 const N = PARTS.indexOf(PART);
-const repo = path.join(__dirname, "../../.."), T = path.join(__dirname, "t", PART);
+const repo = path.join(__dirname, "../../.."), T = path.join(process.env.TEST_DIR || path.join(__dirname, "t"), PART);
 const PG = process.env.PG_BIN || "C:/Program Files/PostgreSQL/17/bin";
 const N8N = process.env.N8N_DIR || path.join(process.env.APPDATA || "", "npm/node_modules/n8n");
 const TOOLS = process.env.TOOLS || path.join(repo, "node_modules");
@@ -65,7 +66,7 @@ const set = (o) => fetch(base + "/set", { method: "POST", body: JSON.stringify(o
       p.stdout.on("data", (d) => (o += d)); p.stderr.on("data", (d) => (o += d));
       p.on("close", (code) => { fs.appendFileSync(T + "/n8n.log", `\n### ${a}\n${o}`); res({ code, o }); });
     });
-    for (const [w, f] of [["v4", "agent-record/Invoice IQ V4 - agent record.json"], ["sweep", "attachments/InvoiceIQ Approved Export Sweep - attachments.json"]]) {
+    for (const [w, f] of [["v4", "reader-model/Invoice IQ V4 - reader model.json"], ["sweep", "attachments/InvoiceIQ Approved Export Sweep - attachments.json"]]) {
       if (PART === "sync") break; // needs no workflow
       fs.writeFileSync(`${T}/${w}.json`, build(w, path.join(__dirname, "../out", f), PORT, USER));
       await n8n("import:workflow", `--input=${T}/${w}.json`);
