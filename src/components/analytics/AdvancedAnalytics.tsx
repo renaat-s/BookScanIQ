@@ -12,7 +12,8 @@ import { AlertTriangle, TrendingUp, PieChart as PieIcon, RefreshCcw, ScanLine, C
 import type { LedgerEntry } from "@/hooks/useLedgerLog";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
-import { currencySymbol, dominantCurrency, formatMoney } from "@/lib/currency";
+import { Button } from "@/components/ui/button";
+import { currencySymbol, dominantCurrency, formatMoney, normalise, totalsByCurrency } from "@/lib/currency";
 
 
 // Smart axis tick: pick unit + precision based on magnitude so small values
@@ -59,8 +60,15 @@ interface AuditRow {
 
 const AdvancedAnalytics = ({ entries }: Props) => {
   const { user } = useAuth();
-  // Charts and totals use the currency the underlying ledger entries carry.
-  const currency = useMemo(() => dominantCurrency(entries), [entries]);
+  // A chart shows one currency at a time: amounts in different currencies can't be added together.
+  const currencies = useMemo(() => {
+    const now = new Date();
+    const first = new Date(now.getFullYear(), now.getMonth() - 5, 1);
+    const from = `${first.getFullYear()}-${String(first.getMonth() + 1).padStart(2, "0")}`;
+    return totalsByCurrency(entries.filter((e) => e.month >= from && e.month !== "unknown")).map((t) => t.currency);
+  }, [entries]);
+  const [chosen, setChosen] = useState<string | null>(null);
+  const currency = chosen && currencies.includes(chosen) ? chosen : currencies[0] ?? dominantCurrency(entries);
   const formatAxisMoney = useMemo(() => makeAxisFormatter(currency), [currency]);
   const [scanJobs, setScanJobs] = useState<ScanJobRow[]>([]);
   const [syncEvents, setSyncEvents] = useState<AuditRow[]>([]);
@@ -140,16 +148,14 @@ const AdvancedAnalytics = ({ entries }: Props) => {
       const i = idx.get(e.month);
       if (i == null) return;
       buckets[i].total += 1;
-      if (e.type === "income") buckets[i].income += e.amount;
-      else if (e.type === "expense") buckets[i].expense += e.amount;
-      else buckets[i].uncat += 1;
+      if (e.type === "uncategorized") buckets[i].uncat += 1;
+      else if (normalise(e.currency) === currency) buckets[i][e.type] += e.amount;
     });
     return buckets.map((b) => ({
       ...b,
-      net: b.income - b.expense,
       uncatRate: b.total ? Math.round((b.uncat / b.total) * 100) : 0,
     }));
-  }, [entries]);
+  }, [entries, currency]);
 
   const nowMonth = last6[last6.length - 1]?.key;
 
@@ -158,7 +164,7 @@ const AdvancedAnalytics = ({ entries }: Props) => {
     const map = new Map<string, number>();
     entries.forEach((e) => {
       if (e.month !== nowMonth) return;
-      if (e.type !== "expense") return;
+      if (e.type !== "expense" || normalise(e.currency) !== currency) return;
       const key = e.vendor?.trim() || "Unknown vendor";
       map.set(key, (map.get(key) ?? 0) + e.amount);
     });
@@ -166,7 +172,7 @@ const AdvancedAnalytics = ({ entries }: Props) => {
       .map(([name, value]) => ({ name, value }))
       .sort((a, b) => b.value - a.value)
       .slice(0, 10);
-  }, [entries, nowMonth]);
+  }, [entries, nowMonth, currency]);
 
   const currentUncatRate = last6[last6.length - 1]?.uncatRate ?? 0;
 
@@ -201,6 +207,16 @@ const AdvancedAnalytics = ({ entries }: Props) => {
 
   return (
     <div className="space-y-4">
+      {currencies.length > 1 && (
+        <div role="group" aria-label="Currency shown in the charts" className="flex flex-wrap items-center gap-2">
+          <span className="text-sm">Show charts in</span>
+          {currencies.map((c) => (
+            <Button key={c} size="sm" variant={c === currency ? "default" : "outline"} aria-pressed={c === currency} onClick={() => setChosen(c)}>
+              {c}
+            </Button>
+          ))}
+        </div>
+      )}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {/* 6-month trend */}
         <Card className="border-border/60">
@@ -208,14 +224,14 @@ const AdvancedAnalytics = ({ entries }: Props) => {
             <CardTitle className="text-base flex items-center gap-2">
               <TrendingUp className="w-4 h-4 text-primary" /> Trends
             </CardTitle>
-            <CardDescription>Income vs expense · last 6 months</CardDescription>
+            <CardDescription>Income vs expense in {currency} · last 6 months</CardDescription>
           </CardHeader>
           <CardContent className="h-[260px]">
             <ResponsiveContainer>
               <LineChart data={last6} margin={{ top: 6, right: 12, bottom: 0, left: -10 }}>
                 <CartesianGrid strokeDasharray="3 3" className="stroke-border/60" vertical={false} />
                 <XAxis dataKey="label" tickLine={false} axisLine={false} className="text-xs" />
-                <YAxis tickLine={false} axisLine={false} className="text-xs" tickFormatter={formatAxisMoney} />
+                <YAxis width={78} tickLine={false} axisLine={false} className="text-xs" tickFormatter={formatAxisMoney} />
                 <RTooltip
                   contentStyle={{ background: "hsl(var(--popover))", border: "1px solid hsl(var(--border))", borderRadius: 8, fontSize: 12 }}
                   formatter={(v) => formatMoney(Number(v), currency)}
@@ -233,11 +249,11 @@ const AdvancedAnalytics = ({ entries }: Props) => {
             <CardTitle className="text-base flex items-center gap-2">
               <PieIcon className="w-4 h-4 text-primary" /> Vendor spend
             </CardTitle>
-            <CardDescription>Top expenses this month by vendor</CardDescription>
+            <CardDescription>Top expenses in {currency} this month by vendor</CardDescription>
           </CardHeader>
           <CardContent className="h-[260px]">
             {topVendors.length === 0 ? (
-              <p className="text-sm text-muted-foreground text-center py-12">No expenses this month.</p>
+              <p className="text-sm text-muted-foreground text-center py-12">No expenses in {currency} this month.</p>
             ) : (
               <ResponsiveContainer>
                 <BarChart data={topVendors} layout="vertical" margin={{ left: 8, right: 12, top: 6, bottom: 0 }}>

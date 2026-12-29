@@ -8,7 +8,7 @@
 
 const FALLBACK_CURRENCY = "USD";
 
-const normalise = (currency?: string | null): string => {
+export const normalise = (currency?: string | null): string => {
   const c = (currency || "").trim().toUpperCase();
   return /^[A-Z]{3}$/.test(c) ? c : FALLBACK_CURRENCY;
 };
@@ -64,14 +64,36 @@ export function dominantCurrency(
   return best;
 }
 
-/** True when entries span more than one currency (totals are then approximate). */
-export function hasMixedCurrencies(entries: Array<{ currency?: string | null }>): boolean {
-  const seen = new Set<string>();
+/** Adding decimals leaves tiny remainders, which could show nothing as "-£0.00". */
+const tidy = (n: number) => Math.round(n * 1000) / 1000 || 0;
+
+export interface CurrencyTotals {
+  currency: string;
+  /** Null when there was none, which isn't the same as a total of zero. */
+  income: number | null;
+  expense: number | null;
+  net: number;
+}
+
+/**
+ * Income and expenses added up separately for each currency, the most used first.
+ * Amounts in different currencies must never be added together.
+ */
+export function totalsByCurrency(entries: Array<{ type: string; amount: number; currency?: string | null }>): CurrencyTotals[] {
+  const found = new Map<string, CurrencyTotals & { count: number }>();
   for (const e of entries) {
-    const c = (e.currency || "").trim().toUpperCase();
-    if (/^[A-Z]{3}$/.test(c)) seen.add(c);
+    if (e.type !== "income" && e.type !== "expense") continue;
+    const currency = normalise(e.currency);
+    const t = found.get(currency) ?? { currency, income: null, expense: null, net: 0, count: 0 };
+    const amount = Number(e.amount) || 0;
+    t[e.type] = (t[e.type] ?? 0) + amount;
+    t.net += e.type === "income" ? amount : -amount;
+    t.count += 1;
+    found.set(currency, t);
   }
-  return seen.size > 1;
+  return [...found.values()]
+    .sort((a, b) => b.count - a.count || a.currency.localeCompare(b.currency))
+    .map(({ currency, income, expense, net }) => ({ currency, income: income && tidy(income), expense: expense && tidy(expense), net: tidy(net) }));
 }
 
 /** Currency of an amount as printed on a document ("£6.66" -> GBP); null when it doesn't say. */
