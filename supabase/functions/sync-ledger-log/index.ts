@@ -150,8 +150,11 @@ async function readAll(what: string, query: () => any): Promise<any[]> {
   }
 }
 
-/** Currencies the user gave for documents that don't state one, by Drive file: in AgentAssist, or in the list of documents not exported. */
-async function answeredCurrencies(admin: any, userId: string): Promise<Map<string, string>> {
+/**
+ * Currencies the user gave for documents that don't state one, by Drive file: in AgentAssist, or in the list of documents not exported.
+ * An answer that was taken back, or "not sure", gives the usual currency.
+ */
+async function answeredCurrencies(admin: any, userId: string, usual: string): Promise<Map<string, string>> {
   const [exports, answers] = await Promise.all([
     readAll("export answers", () => admin.from("accounting_exports").select("id, drive_file_id, decision_currency").eq("user_id", userId).not("decision_currency", "is", null)),
     readAll("answers", () => admin.from("agent_answers").select("id, document_id, answer, created_at").eq("user_id", userId).eq("question", "currency")),
@@ -163,8 +166,8 @@ async function answeredCurrencies(admin: any, userId: string): Promise<Map<strin
   const documents = await readAll("documents", () => admin.from("documents").select("id, drive_file_id").eq("user_id", userId));
   for (const d of documents) {
     const answer = latest.get(d.id)?.answer;
-    // "Not sure" and an answer taken back say nothing about the currency.
     if (/^[A-Z]{3}$/.test(answer ?? "")) found.set(d.drive_file_id, answer);
+    else if (answer && !found.has(d.drive_file_id)) found.set(d.drive_file_id, usual);
   }
   return found;
 }
@@ -281,7 +284,7 @@ Deno.serve(async (req) => {
       if ((page ?? []).length < 1000) break;
     }
 
-    const answered = await answeredCurrencies(admin, user.id);
+    const answered = await answeredCurrencies(admin, user.id, defaultCurrency);
     const seenHashes = new Set<string>();
     const upserts: Array<Record<string, unknown>> = [];
 
@@ -383,6 +386,21 @@ Deno.serve(async (req) => {
           .upsert(chunk, { onConflict: "user_id,sheet_row_hash" });
         if (error) throw new Error(`upsert error: ${error.message}`);
         synced += chunk.length;
+      }
+    }
+
+    // Entries that have left the sheet stay in the log, so an answer has to reach them too.
+    const byCurrency = new Map<string, string[]>();
+    for (const [file, code] of answered) byCurrency.set(code, [...(byCurrency.get(code) ?? []), file]);
+    for (const [code, files] of byCurrency) {
+      for (let i = 0; i < files.length; i += 100) {
+        const { error } = await admin
+          .from("ledger_entries")
+          .update({ currency: code })
+          .eq("user_id", user.id)
+          .eq("currency_assumed", true)
+          .in("drive_file_id", files.slice(i, i + 100));
+        if (error) throw new Error(`answered currency error: ${error.message}`);
       }
     }
 

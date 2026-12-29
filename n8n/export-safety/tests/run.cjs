@@ -310,6 +310,15 @@ const set = (o) => fetch(base + "/set", { method: "POST", body: JSON.stringify(o
       await give(one, "USD"); await sync(); await sql("alter table agent_answers rename to answers_hidden"); const unread = await sync(); await sql("alter table answers_hidden rename to agent_answers");
       ok("if answers can't be read, nothing is overwritten", Boolean(unread.error) && (await money()).includes("7001USD"), [unread, await money()]);
 
+      // The same for entries that have left the sheet but stay in the log.
+      const gone = async (n) => (await sql("select currency from ledger_entries where not verified_present and vendor = $1", ["Shop " + n]))[0]?.currency;
+      await sql("insert into ledger_entries (user_id, month, type, amount, vendor, currency, drive_file_id, sheet_row_hash, verified_present) values ($1, 'unknown', 'expense', 1, 'Shop 7004', 'EUR', 'file7004', 'old', false)", [USER]);
+      await set({ sheet: [head, row(1)] });
+      await sync(); ok("an answer survives the row leaving the sheet", (await gone(7001)) === "USD" && (await gone(7002)) === "CAD", [await gone(7001), await gone(7002)]);
+      await give(await agentDoc(7003), "EUR"); await give(await agentDoc(2), "EUR");
+      await sync(); ok("an answer given after the row left reaches it, but not one whose currency was printed", (await gone(7003)) === "EUR" && (await gone(2)) === "GBP", [await gone(7003), await gone(2)]);
+      await give(one, "undone"); await sync(); ok("taking it back works there too, and entries nobody answered about are left alone", (await gone(7001)) === "GBP" && (await gone(7004)) === "EUR", [await gone(7001), await gone(7004)]);
+
       // Two timer runs at the same moment.
       globalThis.Deno = { env: { get: (k) => ({ CRON_SECRET: "c", N8N_BACKFILL_WEBHOOK_URL: base + "/none" })[k] }, serve: (h) => { globalThis.timer = h; } };
       require(T + "/run-scheduled-scans.cjs");
