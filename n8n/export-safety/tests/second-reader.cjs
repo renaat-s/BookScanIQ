@@ -4,7 +4,7 @@ const http = require("http"), path = require("path"), repo = path.join(__dirname
 const Anthropic = require(path.join(__dirname, "../out/sdk/node_modules/@anthropic-ai/sdk"));
 const { outputFiles } = esbuild.buildSync({ entryPoints: [path.join(repo, "supabase/functions/_shared/second-reader.ts")], bundle: true, write: false, format: "cjs", platform: "node" });
 const m = { exports: {} }; new Function("module", "exports", outputFiles[0].text)(m, m.exports);
-const { requestFor, readingFrom, readAll, fingerprint } = m.exports;
+const { requestFor, photoRequestFor, readingFrom, readAll, fingerprint } = m.exports;
 let failed = 0, n = 0, reply, seen = [], busy = 0, most = 0;
 const ok = (name, pass, got) => { n++; if (!pass) failed++; console.log(pass ? "PASS" : "FAIL", name, pass ? "" : JSON.stringify(got)); };
 const GOOD = { supplier: "Acme", amount: 12, currency: "GBP", date: "2026-12-10", kind: "invoice" };
@@ -25,6 +25,18 @@ server.listen(0, "127.0.0.1", async () => {
   ok("it asks Haiku 5.5, with settings that model accepts", b.model === "claude-haiku-5-5" && b.output_config.format.type === "json_schema" && !("temperature" in b) && !("tools" in b) && b.messages.at(-1).role === "user", b);
   ok("it is never told what the first AI read", requestFor("a").system === requestFor("b").system && b.messages.length === 1 && b.messages[0].content === "<document>\nTotal £12.00 secret0\n</document>", b.messages);
   ok("every detail may be missing, and nothing is optional", b.output_config.format.schema.required.length === 5 && ["supplier", "amount", "currency", "date"].every((k) => b.output_config.format.schema.properties[k].type.includes("null")), b.output_config.format.schema);
+  // Photos
+  seen = []; reply = () => say({ ...GOOD, date_printed: "10/12/2026", tax: 2, text_for_ai: false });
+  let loads = 0; const pic = (mark, load) => ({ mark, load: load ?? (async () => (loads++, { type: "image/jpeg", data: "/9j/AAAA" })) });
+  r = (await readAll(new Map([["p", pic("m1")]]), ask)).get("p"); const pb = seen[0].body;
+  ok("a photo is sent as a picture, with the question after it", pb.messages.length === 1 && pb.messages[0].content[0].source.data === "/9j/AAAA" && pb.messages[0].content[0].source.media_type === "image/jpeg" && pb.messages[0].content[1].type === "text", pb.messages);
+  ok("and comes back with what the checks can't look up", r.amount === 12 && r.photo.datePrinted === "10/12/2026" && r.photo.tax === 2 && r.photo.forAi === false, r);
+  ok("only photos are asked for that", b.system !== pb.system && /photo of an invoice/.test(pb.system) && pb.output_config.format.schema.required.length === 8 && !("photo" in readingFrom(say(GOOD))), pb.system);
+  ok("a missing answer about AI text counts as a yes", readingFrom(say({ ...GOOD, date_printed: null, tax: null, text_for_ai: null })).photo.forAi === true, "");
+  r = await readAll(new Map([["bad", pic("m2", async () => { throw new Error("secret file"); })], ["good", pic("m3")]]), ask);
+  ok("a photo that can't be fetched doesn't stop the next", r.get("bad") === "failed" && r.get("good").amount === 12, [...r]);
+  loads = 0; r = await readAll(new Map([["p", pic("m1")]]), null); ok("without a key no photo is fetched", loads === 0 && r.get("p") === "off", [...r]);
+  ok("the same photo has the same fingerprint, unlike a text or another photo", (await fingerprint(pic("m1"))) === (await fingerprint(pic("m1"))) && new Set([await fingerprint(pic("m1")), await fingerprint(pic("m2")), await fingerprint("m1")]).size === 3, "");
   // Answers that can't be trusted
   const read = (o, stop) => readingFrom(say(o, stop));
   ok("a cut-off or refused answer is not a reading", ["max_tokens", "refusal", "tool_use"].every((s) => read(GOOD, s) === null) && read("{\"supplier\":") === null && read("null") === null && readingFrom({ stop_reason: "end_turn", content: [] }) === null, "");

@@ -62,7 +62,7 @@ const Privacy = () => {
                 <h2>5. How we use AI</h2>
                 <ul>
                   <li><strong>Reading documents:</strong> the text of an invoice or receipt is sent to OpenAI, which picks out details such as the vendor, date, amount and category. When you upload a photo, the photo itself is sent.</li>
-                  <li><strong>AgentAssist:</strong> if you turn it on, the text of each document is also sent to Anthropic, whose AI reads it a second time so we can compare the two readings and ask you when they differ.</li>
+                  <li><strong>AgentAssist:</strong> if you turn it on, the text of each document, or the photo itself if you uploaded one, is also sent to Anthropic, whose AI reads it a second time so we can compare the two readings and ask you when they differ.</li>
                   <li><strong>AI assistants:</strong> what you type, and the entries or documents you ask about, are sent to Google Gemini to write a reply.</li>
                 </ul>
                 <p>
@@ -78,7 +78,7 @@ const Privacy = () => {
                   <li><strong>Oracle Cloud:</strong> our document-processing server, in London</li>
                   <li><strong>Render:</strong> hosts this website</li>
                   <li><strong>OpenAI:</strong> reads the text of your documents, and the photos you upload</li>
-                  <li><strong>Anthropic:</strong> reads the text of your documents a second time, only if you turn on AgentAssist</li>
+                  <li><strong>Anthropic:</strong> reads the text of your documents, and the photos you upload, a second time, only if you turn on AgentAssist</li>
                   <li><strong>Google:</strong> sign-in, Gmail, Drive, Sheets, and Gemini for our AI assistants</li>
                   <li><strong>Stripe:</strong> payments and subscriptions</li>
                   <li><strong>Resend:</strong> delivers support and feedback messages to us</li>

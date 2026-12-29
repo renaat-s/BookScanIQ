@@ -109,7 +109,32 @@ two("no currency read by the second one", "pass", { currency: null });
 two("no currency read by either", "pass", { currency: null }, { amountText: "120.00" });
 two("three differences, in one sentence", "fail", { amount: 1, currency: "EUR", date: "2025-01-01", kind: "quote" }, {}, {}, /€1\.00, not £120\.00, and the currency is EUR, not GBP, and the date is 1 January 2025, not 28 February 2026\.$/);
 for (const [why, text] of [["failed", /next scan tries again/], ["off", /isn't available yet/], ["too_long", /too long/]]) ok(`${why}: never Ready`, two(why, "not_run", why, {}, {}, text).lane === "quick_look", why);
-two("a photo", "not_run", "off", { text: "" }, {}, /picture/);
+// A photo: two agreeing readings take the place of searching its text
+const P = { datePrinted: "28/02/2026", tax: 20, forAi: false }, shot = { text: "", kind: null };
+const photo = (name, id, want, second = {}, more = {}, d = {}, o) => { const r = run({ ...shot, second: { ...S, kind: "receipt", ...second, photo: { ...P, ...more } }, ...d }, o), c = r.checks.find((x) => x.id === id); ok(`photo, ${id} ${want}: ${name}`, c.result === want, c); if (want !== "pass") ok(`photo never Ready: ${name}`, r.lane !== "ready", r.checks); return r; };
+r = photo("read the same twice", "amount", "pass"); ok("a photo read the same twice, from a known supplier, is Ready", r.lane === "ready" && r.checks.every((c) => c.result === "pass"), r.checks);
+ok("and shows no made-up quotes", Object.values(r.evidence).every((e) => e.quote === null), r.evidence);
+r = photo("from a new supplier", "history", "unclear", {}, {}, {}, { approved: [] }); ok("which is a quick look", r.lane === "quick_look", r.lane);
+r = photo("another total", "amount", "unclear", { amount: 100 }); ok("a photo read differently needs the user", r.by.second_read === "fail" && r.lane === "needs_you", r.checks);
+photo("no total the second time", "amount", "unclear", { amount: null });
+photo("another currency", "currency", "unclear", { currency: "EUR" });
+photo("a currency only the first reading saw", "currency", "unclear", { currency: null });
+photo("a dollar sign both read as US dollars", "currency", "pass", { currency: "USD" }, {}, { amountText: "$120.00" });
+photo("another day", "date", "unclear", { date: "2026-02-27" });
+photo("a printed date that means another day", "date", "unclear", {}, { datePrinted: "27/02/2026" });
+photo("no printed date given", "date", "unclear", {}, { datePrinted: null });
+photo("03/04 could be March or April", "date", "unclear", { date: "2026-04-03" }, { datePrinted: "03/04/2026" }, { date: "2026-04-03" }, { today: "2026-04-10", approved: APPROVED });
+photo("in the future", "date", "fail", {}, {}, {}, { today: "2026-02-01", approved: APPROVED });
+photo("another name", "supplier", "unclear", { supplier: "Harbour Coffee" });
+photo("no name the second time", "supplier", "unclear", { supplier: null });
+photo("other tax", "tax", "unclear", {}, { tax: 2 });
+photo("tax only once", "tax", "unclear", {}, { tax: null });
+photo("not a receipt", "kind", "unclear", { kind: "other" });
+photo("a quote", "second_read", "fail", { kind: "quote" });
+r = photo("text aimed at an AI", "instructions", "fail", {}, { forAi: true }); ok("which always needs the user", r.lane === "needs_you", r.lane);
+photo("a copy", "duplicate", "unclear", {}, {}, {}, { approved: APPROVED, ...other() });
+r = run({ second: { ...S, photo: P }, text: TEXT.replace("Total £120.00", "Total £12.00") }); ok("a document that has text is still checked against that text", r.by.amount === "fail", r.checks);
+for (const [why, text] of [["off", /isn't available yet/], ["failed", /next scan tries again/], ["too_large", /too large/], ["no_text", /no text in it/]]) ok(`photo ${why}: never Ready`, two("photo " + why, "not_run", why, shot, {}, text).lane === "quick_look", why);
 ok("an odd currency code can't break the checks", two("odd code", "fail", { currency: "ZZZ", amount: 5 }).lane === "needs_you", "");
 
 // Payment confirmations: an email without an amount, sent next to the invoice itself

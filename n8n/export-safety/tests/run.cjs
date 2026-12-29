@@ -180,8 +180,22 @@ const set = (o) => fetch(base + "/set", { method: "POST", body: JSON.stringify(o
       ok("the next scan reads it, and an agreeing reading passes", made.recorded === 1 && (await asked()) === 2 && b.by.second_read === "pass" && b.evidence.second_read.reading.amount === 30 && !/Total £30/.test(JSON.stringify(b.evidence.second_read)), b);
       await record(twin("£30.00")); await record(twin("£13.00")); b = await latest("Twinco");
       ok("the same text is never paid for twice, yet a new first reading is compared again", (await asked()) === 2 && b.by.second_read === "fail" && /£30\.00, not £13\.00/.test(b.checks.find((c) => c.id === "second_read").reason), [await asked(), b]);
-      files.splice(0, 9, "photo"); await record(told(doc("Photoco", "PH-1", "£5.00", "Expense"), ""));
-      ok("a photo isn't sent", (await asked()) === 2 && (await latest("Photoco")).by.second_read === "not_run", await asked());
+      // Photos: fetched from the user's Drive, only when needed.
+      const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from("made-up photo")]).toString("base64"), drive = async (list) => { const now = await get("/state"); await set({ files: [...now.files, ...list.map(([id, mimeType, md5Checksum, , size = "17"]) => ({ id, mimeType, md5Checksum, size }))], raw: { ...now.raw, ...Object.fromEntries(list.map(([id, , , data]) => [id, data])) } }); };
+      await drive([["photo", "image/jpeg", "md5-1", jpeg], ["scan-pdf", "application/pdf", "md5-2", ""], ["huge", "image/jpeg", "md5-3", jpeg, "9000000"], ["liar", "image/jpeg", "md5-4", Buffer.from("<html>").toString("base64")]]);
+      const shot = (vendor, n) => { const d = told(doc(vendor, n, "£5.00", "Expense"), "", { messageId: null, sender: null, filename: "IMG_1.jpg" }); return d; };
+      await set({ claude: { supplier: "Photoco", amount: 5, currency: "GBP", date: "2026-12-10", kind: "receipt", date_printed: "10 Dec 2026", tax: null, text_for_ai: false } });
+      files.splice(0, 9, "photo"); await record(shot("Photoco", "PH-1")); b = await latest("Photoco"); s = await get("/state");
+      ok("a photo is fetched from Drive and read as a picture", (await asked()) === 3 && s.asked.at(-1)[0].source.data === jpeg && b.by.second_read === "pass" && b.by.amount === "pass" && b.lane === "quick_look", [await asked(), b]);
+      ok("the photo itself is not stored", !JSON.stringify(b).includes(jpeg.slice(0, 20)), "");
+      await record(shot("Photoco", "PH-1")); ok("the same photo is never paid for twice", (await asked()) === 3, await asked());
+      await say(USER, (await sql("select id from documents where vendor = 'Photoco'"))[0].id); await record(shot("Photoco", "PH-1"));
+      ok("once its supplier is confirmed, a photo can be Ready", (await latest("Photoco")).lane === "ready" && (await asked()) === 3, await latest("Photoco"));
+      files.splice(0, 9, "scan-pdf", "huge", "liar", "gone"); const names = ["Scanco", "Hugeco", "Liarco", "Goneco"]; await record(...names.map((v, i) => shot(v, "PX-" + i))); b = await boxes();
+      ok("files that can't be read as a photo are never sent, and say why", (await asked()) === 3 && names.every((v) => b[v].by.second_read === "not_run" && b[v].lane !== "ready") && /no text/.test(JSON.stringify(b.Scanco.checks)) && /too large/.test(JSON.stringify(b.Hugeco.checks)), [await asked(), b]);
+      await set({ claudeKey: null }); const looked = (await get("/state")).calls.length; files.splice(0, 9, "photo"); await record(shot("Photoco", "PH-1"));
+      ok("without a key, Drive isn't touched either", (await get("/state")).calls.slice(looked).every((c) => !/drive/.test(c[1])), "");
+      await set({ claudeKey: "test" });
       s = await get("/state");
       await as("authenticated", USER, "update agent_settings set mode = 'off'");
       const calls = s.agentCalls; s = await scan([good()]);

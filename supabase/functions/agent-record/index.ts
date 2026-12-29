@@ -5,6 +5,7 @@ import Anthropic from "npm:@anthropic-ai/sdk@1.25.0";
 import { corsHeadersFor } from "../_shared/cors.ts";
 import { type ApprovedEntry, flowOf, isoDate, kindOf, type OtherDocument, type Purchase, receivedAt, RECORDS, RULES_VERSION, runChecks } from "../_shared/agent-checks.ts";
 import { entryType, parseMoney, statedCurrency } from "../_shared/export-rules.ts";
+import { findPhotos, type PhotoFile, type PhotoResult } from "../_shared/drive-photos.ts";
 import { fingerprint, readAll, type SecondResult } from "../_shared/second-reader.ts";
 
 const MAX_DOCUMENTS = 500, MAX_TEXT = 20000;
@@ -27,7 +28,7 @@ Deno.serve(async (req) => {
     if (settingError) throw settingError;
     if (!RECORDS(setting?.mode)) return json({ recorded: 0, off: true });
 
-    const { data: creds, error: credsError } = await admin.from("user_credentials").select("default_currency").eq("user_id", userId).maybeSingle();
+    const { data: creds, error: credsError } = await admin.from("user_credentials").select("default_currency, google_refresh_token").eq("user_id", userId).maybeSingle();
     if (credsError) throw credsError;
     const defaultCurrency = (creds?.default_currency || "GBP").toUpperCase(), now = new Date().toISOString();
 
@@ -97,18 +98,25 @@ Deno.serve(async (req) => {
     const signature = (mode: string, version: number, checks: { id: string; result: string }[], evidence: Record<string, { value: string }>) =>
       `${mode}|${version}|` + [...checks.map((c) => `${c.id}=${c.result}`), ...Object.entries(evidence).map(([k, e]) => `${k}:${e.value}`)].sort().join();
 
-    // The second reading. One that was already made for the same text is used again, so scanning again costs nothing.
-    const second = new Map<string, SecondResult>(), prints = new Map<string, string>(), unread = new Map<string, string>();
+    // The second reading. One that was already made for the same text or photo is used again, so scanning again costs nothing.
+    const second = new Map<string, SecondResult>(), prints = new Map<string, string>(), unread = new Map<string, string>(), photos = new Map<string, PhotoFile>();
+    const key = Deno.env.get("ANTHROPIC_API_KEY"), claude = key ? new Anthropic({ apiKey: key, maxRetries: 1, timeout: 25000 }) : null;
+    // A document without text is usually a photo. Without a key nothing is looked up in Drive either.
+    const files = claude ? await findPhotos([...raw.keys()].filter((id) => !texts.get(id)), creds?.google_refresh_token) : new Map<string, PhotoResult>();
     for (const [fileId, d] of raw) {
-      const whole = String(d.text ?? "").trim();
-      if (!whole) continue;
-      const print = await fingerprint(whole), saved = latest.get(known.get(fileId)!.id)?.evidence?.second_read;
+      const words = String(d.text ?? "").trim(), file = words ? undefined : files.get(fileId);
+      if (typeof file === "string") second.set(fileId, file === "not_photo" ? "no_text" : file);
+      const source = words || (typeof file === "object" ? file : null);
+      if (!source) continue;
+      const print = await fingerprint(source), saved = latest.get(known.get(fileId)!.id)?.evidence?.second_read;
       prints.set(fileId, print);
       if (saved?.value === print && saved.reading) second.set(fileId, saved.reading);
-      else unread.set(fileId, whole);
+      else if (typeof source === "string") unread.set(fileId, source);
+      else photos.set(fileId, source);
     }
-    const key = Deno.env.get("ANTHROPIC_API_KEY"), claude = key ? new Anthropic({ apiKey: key, maxRetries: 1, timeout: 25000 }) : null;
-    for (const [fileId, result] of await readAll(unread, claude && ((request, options) => claude.messages.create(request, options)))) second.set(fileId, result);
+    const ask = claude && ((request: Anthropic.MessageCreateParamsNonStreaming, options: { signal: AbortSignal }) => claude.messages.create(request, options));
+    // Photos are large, so only a few are held in memory at once.
+    for (const results of await Promise.all([readAll(unread, ask), readAll(photos, ask, { together: 3 })])) for (const [fileId, result] of results) second.set(fileId, result);
 
     const lanes = { ready: 0, quick_look: 0, needs_you: 0 }, decisions: Record<string, unknown>[] = [];
     for (const row of rows) {

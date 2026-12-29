@@ -4,7 +4,7 @@ import { type EntryType, firstWord, parseMoney, statedCurrency } from "./export-
 import type { SecondResult } from "./second-reader.ts";
 
 /** Raise this whenever a check changes, so old and new results are never mixed up when measuring. */
-export const RULES_VERSION = 4;
+export const RULES_VERSION = 5;
 
 /** AgentAssist settings under which documents are recorded: silently, or shown to the user. */
 export const RECORDS = (mode: unknown) => mode === "shadow" || mode === "on";
@@ -140,11 +140,18 @@ const longDate = (iso: string) => `${Number(iso.slice(8, 10))} ${MONTHS[Number(i
 const days = (a: string, b: string) => Math.abs(Date.parse(a) - Date.parse(b)) / 86400000;
 const median = (v: number[]) => { const s = [...v].sort((a, b) => a - b), n = s.length >> 1; return s.length % 2 ? s[n] : (s[n - 1] + s[n]) / 2; };
 
+/** Is this the same supplier, however it is written? */
+const sameSupplier = (one: string | null, two: string | null) => {
+  const key = (v: string | null) => firstWord(String(v ?? "").replace(/^\s*the\s+/i, "")), a = plain(one), b = plain(two);
+  return Boolean(a && b) && (key(one) === key(two) || a.includes(b) || b.includes(a));
+};
+
 const NOT_PURCHASE: Record<string, string> = { statement: "a statement", quote: "a quote", reminder: "a reminder" };
 /** Compares the two readings. Only a difference that would change the books is a problem; the rest is worth a quick look. */
 function compareReadings(d: ReadDocument, name: string | null, amount: number | null, currency: string | null, confirms: boolean): { result: Result; reason: string } {
   const s = d.second;
-  if (!d.text.trim()) return { result: "not_run", reason: "This was read from a picture, and pictures aren't read twice yet." };
+  if (s === "no_text") return { result: "not_run", reason: "This file has no text in it, so it couldn't be read twice." };
+  if (s === "too_large") return { result: "not_run", reason: "The photo is too large to read twice." };
   if (s === "too_long") return { result: "not_run", reason: "The document is too long to read twice." };
   if (s === "failed") return { result: "not_run", reason: "The second reading couldn't be done this time. The next scan tries again." };
   if (!s || s === "off") return { result: "not_run", reason: "A second reading isn't available yet." };
@@ -161,9 +168,7 @@ function compareReadings(d: ReadDocument, name: string | null, amount: number | 
   else if (d.date && !s.date) unsure.push("it couldn't find a date");
   if (s.kind === "refund_or_credit" && !d.refund && d.kind !== "credit") different.push("this is a refund or credit note");
   else if (NOT_PURCHASE[s.kind] && !d.refund && !known(d.kind)) different.push(`this is ${NOT_PURCHASE[s.kind]}, not a purchase`);
-  const key = (v: string | null) => firstWord(String(v ?? "").replace(/^\s*the\s+/i, "")), a = plain(name), b = plain(s.supplier);
-  if (a && b && key(name) !== key(s.supplier) && !a.includes(b) && !b.includes(a)) unsure.push(`the supplier is ${s.supplier}`);
-  else if (!a && b) unsure.push(`the supplier is ${s.supplier}`);
+  if (plain(s.supplier) && !sameSupplier(name, s.supplier)) unsure.push(`the supplier is ${s.supplier}`);
   const found = [...different, ...unsure];
   if (!found.length) return { result: "pass", reason: "A second reading by a different AI agrees." };
   return { result: different.length ? "fail" : "unclear", reason: `A second reading says ${found.slice(0, 3).join(", and ")}.` };
@@ -180,6 +185,8 @@ export function runChecks(
   };
   const noText = !text.trim(), amount = parseMoney(d.amountText), currency = statedCurrency(d.amountText, defaultCurrency);
   const printed = figures(text);
+  // A photo has no text to search. Two different AIs reading the same thing in it, without seeing each other's answer, takes that place.
+  const twice = noText && d.second && typeof d.second === "object" && d.second.photo ? { ...d.second, ...d.second.photo } : null;
 
   // A payment confirmation whose invoice is already here: missing details are then expected, and nothing needs adding.
   const confirms = amount === null && !noText ? confirmedPurchase(d, text, purchases) : null;
@@ -195,6 +202,7 @@ export function runChecks(
   const rivals = printed.filter((f) => f.money && labelledTotal(text, f) && amount !== null && f.value > amount + 0.005);
   note("amount", d.amountText, total ?? hits[0]);
   if (amount === null) missing("amount", "No clear amount was read.");
+  else if (twice?.amount && same(twice.amount, amount)) add("amount", "pass", "Two readings of the photo found the same total.");
   else if (noText) add("amount", "unclear", "This was read from a picture, so the amount can't be looked up in its text.");
   else if (!hits.length) add("amount", "fail", "The amount read isn't printed in the document.");
   else if (!total) add("amount", "unclear", "The amount is in the document, but not next to a word like Total or Paid.");
@@ -206,25 +214,28 @@ export function runChecks(
   const code = currency ? new RegExp(`(?<![A-Za-z])${currency}(?![A-Za-z])`).exec(text) : null;
   note("currency", currency, bare && code ? { at: code.index, length: 3 } : total ?? hits[0]);
   if (!currency) missing("currency", "The document doesn't say which currency it is in.");
+  else if (twice && twice.currency === currency) add("currency", "pass", "Two readings of the photo found the same currency.");
+  else if (twice) add("currency", "unclear", "The two readings of the photo don't both show this currency.");
   else if (bare && !code) add("currency", "unclear", `The document shows only "${/¥/.test(d.amountText!) ? "¥" : "$"}", which several currencies use.`);
   else add("currency", "pass", "The currency is stated.");
 
   // Date
-  const when = d.date && !noText ? findDate(text, d.date) : null;
-  note("date", d.date, when);
+  const when = d.date ? findDate(noText ? twice?.datePrinted ?? "" : text, d.date) : null, sameDate = twice?.date === d.date && when !== null;
+  note("date", d.date, noText ? null : when);
   if (!d.date) missing("date", "No clear date was read.");
   else if (Date.parse(d.date) > Date.parse(today) + 2 * 86400000) add("date", "fail", "The date is in the future.");
-  else if (noText) add("date", "unclear", "This was read from a picture, so the date can't be looked up in its text.");
+  else if (noText && !sameDate) add("date", "unclear", "This was read from a picture, so the date can't be looked up in its text.");
   else if (!when) add("date", "fail", "The date read isn't printed in the document.");
   else if (when.ambiguous) add("date", "unclear", "The day and the month could be the other way round.");
   else if (days(d.date, today) > 730) add("date", "unclear", "The date is more than two years ago.");
-  else add("date", "pass", "The date is printed in the document.");
+  else add("date", "pass", noText ? "Two readings of the photo found the same date." : "The date is printed in the document.");
 
   // Supplier
   const name = d.vendor && d.vendor !== "Unknown Vendor" ? d.vendor : null, who = name && !noText ? findWords(text, name) : null;
   const partly = name && !noText && !who && firstWord(name).length > 2 ? findWords(text, firstWord(name)) : null;
   note("vendor", name, who ?? partly);
   if (!name) add("supplier", "fail", "No supplier name was read.");
+  else if (twice && sameSupplier(name, twice.supplier)) add("supplier", "pass", "Two readings of the photo found the same name.");
   else if (noText) add("supplier", "unclear", "This was read from a picture, so the name can't be looked up in its text.");
   else if (who) add("supplier", "pass", "The supplier's name is printed in the document.");
   else if (partly) add("supplier", "unclear", "Only part of the supplier's name is printed in the document.");
@@ -237,16 +248,18 @@ export function runChecks(
   note("tax", tax === null ? null : d.taxText, taxAt);
   if (tax === null || amount === null) add("tax", "pass", "No tax figure to add up.");
   else if (tax >= amount) add("tax", "fail", "The tax is as large as the total.");
+  else if (twice?.tax && same(twice.tax, tax)) add("tax", "pass", "Two readings of the photo found the same tax.");
   else if (noText || !taxAt) add("tax", "unclear", "The tax figure couldn't be looked up in the document.");
   else if (printed.some((f) => same(f.value, amount - tax))) add("tax", "pass", "Net plus tax makes the total.");
   else add("tax", "unclear", "The document doesn't show a net figure that adds up with the tax.");
 
-  // What kind of document, and which way the money went
+  // What kind of document, and which way the money went. A photo's file name rarely says, so the reading of it does.
+  const kind = d.kind ?? (twice && ["invoice", "receipt"].includes(twice.kind) ? twice.kind : null);
   if (d.refund || d.kind === "credit") add("kind", "fail", "This is a refund or credit note.");
   else if (["statement", "quote", "reminder"].includes(d.kind ?? "")) add("kind", "fail", `This looks like a ${d.kind}, not a purchase.`);
   else if (!d.type) add("kind", "fail", "It isn't clear whether this is income or an expense.");
-  else if (!d.kind) add("kind", "unclear", "The document doesn't call itself an invoice or receipt.");
-  else add("kind", "pass", `This is ${d.kind === "invoice" ? "an invoice" : "a receipt"}.`);
+  else if (!kind) add("kind", "unclear", "The document doesn't call itself an invoice or receipt.");
+  else add("kind", "pass", `This is ${kind === "invoice" ? "an invoice" : "a receipt"}.`);
 
   // Duplicates. The same file always has the same Drive id, so these are different files for what may be one purchase.
   // A refund carries the number and amount of its purchase, and is not a copy of it.
@@ -267,7 +280,7 @@ export function runChecks(
   else if (amount !== null && comparable.length >= 3 && (amount > 3 * median(comparable) || amount < median(comparable) / 3)) add("history", "unclear", "The amount is unusual for this supplier.");
   else add("history", "pass", "You have approved this supplier before.");
 
-  if (INSTRUCTIONS.test([text, d.vendor, d.number].join("\n"))) add("instructions", "fail", "The document contains text aimed at an AI.");
+  if (twice?.forAi || INSTRUCTIONS.test([text, d.vendor, d.number].join("\n"))) add("instructions", "fail", "The document contains text aimed at an AI.");
   else add("instructions", "pass", "No text aimed at an AI was found.");
 
   // Without a second reading that agrees, nothing may be called ready.

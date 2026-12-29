@@ -37,7 +37,7 @@ const sections = [
     intro: "Our database is in Ireland and our document-processing server is in London.",
     points: [
       "Document text, and any photo you upload, is read by OpenAI, which may process it in the United States",
-      "If you turn on AgentAssist, Anthropic also reads the document text, as a second check",
+      "If you turn on AgentAssist, Anthropic also reads the document text and any photo you upload, as a second check",
       "Our AI assistants use Google Gemini",
       "The Privacy Policy lists every provider and what each one receives",
     ],
