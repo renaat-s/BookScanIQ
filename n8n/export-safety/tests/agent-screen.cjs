@@ -51,6 +51,7 @@ ok("a figure without a currency is never given one", A.amountOf(item(...noCurren
 ok("the reason shown is the problem, not the smaller doubt", item({}, { history: "unclear", date: "fail" }).reason === "date reason" && item({}, { history: "unclear", tax: "unclear" }).reason === "tax reason", "");
 ok("a missing date is said, not invented", /couldn't find the date\. Is the rest right\?/.test(A.questionText(item({ document_date: null }, { date: "fail" }))), A.questionText(item({ document_date: null }, { date: "fail" })));
 ok("a refund is described as income", /a refund, counted as income\. Is that right\?/.test(A.questionText(item({ refund: true, entry_type: "income" }, { kind: "fail" }))), "");
+ok("a currency answer is said to reach Analytics, but not the sheet", [0, 2].every((n) => /in Analytics too/.test(A.afterAnswer(item(), "currency", "USD", n))) && /sheet hasn't been changed/.test(A.afterAnswer(item(), "currency", "USD", 0)), "");
 ok("only a real export change is promised", /nightly export/.test(A.afterAnswer(item(), "currency", "GBP", 2)) && !/export/.test(A.afterAnswer(item(), "currency", "GBP", 0)), "");
 const st = (o) => A.stateOf({ problem: false, mode: "on", scanning: false, questions: 0, ...o });
 ok("unreadable is a problem, never on", st({ problem: true }) === "problem" && st({ problem: true, mode: "off" }) === "problem", "");

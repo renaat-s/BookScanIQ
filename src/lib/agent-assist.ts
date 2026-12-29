@@ -121,8 +121,8 @@ export function questionText(item: AgentItem): string {
 export function afterAnswer(item: AgentItem, question: Question, answer: string, exportsUpdated: number): string {
   if (answer === "not_sure") return "Fine. I've left it where it is and won't keep asking.";
   if (question === "currency") return exportsUpdated
-    ? `Saved as ${answer}. It goes out with the next nightly export. If your review queue is on, approve it there first.`
-    : `Saved as ${answer} here. Your sheet hasn't been changed.`;
+    ? `Saved as ${answer}, in Analytics too. It goes out with the next nightly export. If your review queue is on, approve it there first.`
+    : `Saved as ${answer}, in Analytics too. Your sheet hasn't been changed.`;
   if (question === "duplicate") return answer === "same" ? "Noted. I haven't deleted anything, so remove the extra copy from your sheet yourself." : "Noted as a separate purchase.";
   if (question === "unreadable") return answer === "not_needed" ? "Fine. I won't ask about it again." : "Noted. Please add it to your sheet yourself.";
   if (answer === "yes") return item.doc.vendor ? `Thanks. I'll treat ${item.doc.vendor} as a supplier you know.` : "Thanks. Noted.";

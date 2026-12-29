@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { AGENT_KEY, EXPORT_ANSWERED } from "@/contexts/AgentAssistContext";
+import { updateLedgerSoon } from "@/lib/ledger-refresh";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
@@ -107,6 +108,7 @@ export function useExportIssues() {
           .select("id");
         if (saveError || (data ?? []).length !== ids.length) failed = true;
       }
+      if (updates.some((u) => u.patch.decision_currency)) updateLedgerSoon();
       await refetch();
       void client.invalidateQueries({ queryKey: [AGENT_KEY] });
       if (failed) setError("Your answer wasn't saved. Please try again.");

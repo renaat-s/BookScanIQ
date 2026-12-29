@@ -139,6 +139,36 @@ async function fileTypeFromDrive(fileId: string, accessToken: string): Promise<D
 }
 
 
+/** Every row a query finds, page by page. */
+async function readAll(what: string, query: () => any): Promise<any[]> {
+  const all = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await query().order("id").range(from, from + 999);
+    if (error) throw new Error(`${what} read error: ${error.message}`);
+    all.push(...(data ?? []));
+    if ((data ?? []).length < 1000) return all;
+  }
+}
+
+/** Currencies the user gave for documents that don't state one, by Drive file: in AgentAssist, or in the list of documents not exported. */
+async function answeredCurrencies(admin: any, userId: string): Promise<Map<string, string>> {
+  const [exports, answers] = await Promise.all([
+    readAll("export answers", () => admin.from("accounting_exports").select("id, drive_file_id, decision_currency").eq("user_id", userId).not("decision_currency", "is", null)),
+    readAll("answers", () => admin.from("agent_answers").select("id, document_id, answer, created_at").eq("user_id", userId).eq("question", "currency")),
+  ]);
+  const found = new Map<string, string>(exports.map((e) => [e.drive_file_id, e.decision_currency]));
+  if (!answers.length) return found;
+  const latest = new Map<string, any>();
+  for (const a of answers) if (!(new Date(latest.get(a.document_id)?.created_at ?? 0) > new Date(a.created_at))) latest.set(a.document_id, a);
+  const documents = await readAll("documents", () => admin.from("documents").select("id, drive_file_id").eq("user_id", userId));
+  for (const d of documents) {
+    const answer = latest.get(d.id)?.answer;
+    // "Not sure" and an answer taken back say nothing about the currency.
+    if (/^[A-Z]{3}$/.test(answer ?? "")) found.set(d.drive_file_id, answer);
+  }
+  return found;
+}
+
 Deno.serve(async (req) => {
   const corsHeaders = corsHeadersFor(req);
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
@@ -251,6 +281,7 @@ Deno.serve(async (req) => {
       if ((page ?? []).length < 1000) break;
     }
 
+    const answered = await answeredCurrencies(admin, user.id);
     const seenHashes = new Set<string>();
     const upserts: Array<Record<string, unknown>> = [];
 
@@ -261,12 +292,12 @@ Deno.serve(async (req) => {
       const typeRaw = (r[colIdx.type] ?? "").toString().toLowerCase();
       const amountRaw = r[colIdx.amount];
       const amt = parseNum(amountRaw);
-      // Currency comes from the raw amount string; fall back to the user default.
       const statedCurrency = detectCurrency(amountRaw);
-      const currency = statedCurrency ?? defaultCurrency;
       const vendor = colIdx.vendor >= 0 ? String(r[colIdx.vendor] ?? "").trim() : "";
       const link = colIdx.link >= 0 ? r[colIdx.link] : null;
       const fileId = extractDriveFileId(link);
+      // Currency comes from the raw amount string, then from the user's own answer; fall back to the user default.
+      const currency = statedCurrency ?? answered.get(fileId ?? "") ?? defaultCurrency;
 
       const isUncategorized = r.some((c) => (c ?? "").toString().trim().toLowerCase() === "uncategorized");
       let type: "income" | "expense" | "uncategorized" = "uncategorized";
@@ -307,7 +338,7 @@ Deno.serve(async (req) => {
         amount: sheetAmount(amountRaw),
         vendor: vendor || null,
         currency,
-        // The export holds these back until the user says which currency it was.
+        // The sheet doesn't say, whatever the user answered: the export has its own record of that answer.
         currency_assumed: statedCurrency === null,
         invoice_number: colIdx.number >= 0 ? String(r[colIdx.number] ?? "").trim() || null : null,
         document_type: fileTypeFromRow(r),

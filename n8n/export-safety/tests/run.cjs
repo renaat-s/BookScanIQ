@@ -292,6 +292,24 @@ const set = (o) => fetch(base + "/set", { method: "POST", body: JSON.stringify(o
       await sync();
       ok("more than 1,000 rows leaving the sheet are all marked as gone, and kept", (await tally()).present === 1 && (await tally()).n === 1207, await tally());
 
+      // A currency the user gave for a sheet row that doesn't state one.
+      const money = async () => (await sql("select vendor, currency, currency_assumed, review_status from ledger_entries where verified_present and vendor in ('Shop 1', 'Shop 7001', 'Shop 7002', 'Shop 7003') order by vendor")).map((e) => e.vendor.slice(5) + e.currency + (e.currency_assumed ? "?" : "")).join();
+      const agentDoc = async (n) => (await sql("insert into documents (user_id, drive_file_id, source, amount) values ($1, $2, 'email', 10) returning id", [USER, "file" + n]))[0].id;
+      const give = async (id, a) => { const r = await as("authenticated", USER, "insert into agent_answers (document_id, question, answer, about) values ('" + id + "', 'currency', '" + a + "', 'x')"); if (r.error) throw new Error(r.error); };
+      await sql("insert into agent_settings (user_id, mode) values ($1, 'on')", [USER]);
+      await set({ sheet: [head, row(1), row(7001, "10.12"), row(7002, "20.00"), row(7003, "30.00")] });
+      await sync(); ok("without an answer, the usual currency is assumed", (await money()) === "1GBP,7001GBP?,7002GBP?,7003GBP?", await money());
+      const one = await agentDoc(7001), stated = await agentDoc(1);
+      await give(one, "USD"); await give(stated, "EUR");
+      await sql("insert into accounting_exports (user_id, drive_file_id, doc_key, export_ref, platform, status, reason, decision_currency) values ($1, 'file7002', 'k', 'r', 'xero', 'held', 'currency', 'CAD')", [USER]);
+      await sync(); ok("answers from both places reach the ledger, and a currency printed in the sheet still wins", (await money()) === "1GBP,7001USD?,7002CAD?,7003GBP?", await money());
+      await sync(); ok("and stay there on the next update", (await money()) === "1GBP,7001USD?,7002CAD?,7003GBP?", await money());
+      await give(one, "EUR"); await sync(); ok("the latest answer counts", (await money()).includes("7001EUR"), await money());
+      await give(one, "not_sure"); await sync(); ok("not sure means the usual currency again", (await money()).includes("7001GBP"), await money());
+      await give(one, "USD"); await give(one, "undone"); await sync(); ok("so does taking the answer back", (await money()).includes("7001GBP"), await money());
+      await give(one, "USD"); await sync(); await sql("alter table agent_answers rename to answers_hidden"); const unread = await sync(); await sql("alter table answers_hidden rename to agent_answers");
+      ok("if answers can't be read, nothing is overwritten", Boolean(unread.error) && (await money()).includes("7001USD"), [unread, await money()]);
+
       // Two timer runs at the same moment.
       globalThis.Deno = { env: { get: (k) => ({ CRON_SECRET: "c", N8N_BACKFILL_WEBHOOK_URL: base + "/none" })[k] }, serve: (h) => { globalThis.timer = h; } };
       require(T + "/run-scheduled-scans.cjs");

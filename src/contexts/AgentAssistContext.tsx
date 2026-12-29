@@ -1,6 +1,7 @@
 import { createContext, lazy, Suspense, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
+import { updateLedgerSoon } from "@/lib/ledger-refresh";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import { supabase } from "@/integrations/supabase/client";
 import { afterAnswer, buildItems, readingOf, stateOf, type AgentItem, type AgentState, type Question } from "@/lib/agent-assist";
@@ -96,6 +97,7 @@ export const AgentAssistProvider = ({ children }: { children: ReactNode }) => {
     }
     const { error } = await supabase.from("agent_answers").insert({ document_id: item.doc.id, question, answer: value, about: readingOf(item.doc) });
     if (updated) window.dispatchEvent(new Event(EXPORT_ANSWERED));
+    if (currency !== undefined && !error) updateLedgerSoon();
     await refresh();
     return error ? null : updated;
   }, [userId, refresh]);

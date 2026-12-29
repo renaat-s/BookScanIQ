@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchAll as readAll, inGroups } from "@/lib/fetch-all";
+import { LEDGER_UPDATED } from "@/lib/ledger-refresh";
 
 export type ReviewStatus = "pending" | "approved" | "rejected";
 
@@ -67,6 +68,8 @@ export function useReviewQueue() {
 
   useEffect(() => {
     fetchAll();
+    window.addEventListener(LEDGER_UPDATED, fetchAll);
+    return () => window.removeEventListener(LEDGER_UPDATED, fetchAll);
   }, [fetchAll]);
 
   const pending = useMemo(

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchAll } from "@/lib/fetch-all";
+import { LEDGER_UPDATED } from "@/lib/ledger-refresh";
 
 export interface LedgerEntry {
   id: string;
@@ -76,6 +77,11 @@ export function useLedgerLog(opts: UseLedgerLogOptions = {}) {
       sync(false);
     }
   }, [user, autoSync, fetchEntries, sync]);
+
+  useEffect(() => {
+    window.addEventListener(LEDGER_UPDATED, fetchEntries);
+    return () => window.removeEventListener(LEDGER_UPDATED, fetchEntries);
+  }, [fetchEntries]);
 
   return { entries, loading, syncing, sync, refetch: fetchEntries };
 }
