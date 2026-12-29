@@ -65,7 +65,7 @@ export const AgentLanes = () => {
           </button>
         ))}
       </div>
-      <p className="text-sm text-foreground">{LANES[lane].about}{lane === "ready" && " A second reading isn't available yet, so nothing is called Ready for now."}</p>
+      <p className="text-sm text-foreground">{LANES[lane].about}</p>
       <p ref={status} role="status" tabIndex={-1} className={cn("text-sm outline-none", message && "rounded-md agent-canary p-3")}>{message}</p>
       {list.length === 0 ? <p className="py-6 text-center text-sm text-muted-foreground">Nothing here.</p>
         : list.slice(0, all ? undefined : SHOWN).map((i) => <LaneRow key={i.doc.id} item={i} onSaved={setMessage} />)}

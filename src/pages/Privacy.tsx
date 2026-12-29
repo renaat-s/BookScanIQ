@@ -31,6 +31,7 @@ const Privacy = () => {
                   <li><strong>Your account:</strong> your name, email address and profile picture from Google, your settings, and when you agreed to our terms and confirmed you are 18 or over.</li>
                   <li><strong>Connections:</strong> the access keys Google, Xero and QuickBooks give us when you connect them. We never see or store your passwords for those services.</li>
                   <li><strong>Documents:</strong> invoices and receipts found in your Gmail or uploaded by you, and what we read from them: vendor, dates, amounts, tax, invoice number and category.</li>
+                  <li><strong>AgentAssist, if you turn it on:</strong> what was read from each document, short quotes showing where, the results of our checks, and your answers to its questions.</li>
                   <li><strong>Activity:</strong> your scans, exports, review decisions and an activity log.</li>
                   <li><strong>Subscription:</strong> your plan and its status. Stripe takes your payment, so we never receive your full card number.</li>
                   <li><strong>Messages:</strong> support requests, feedback, and what you type to our AI assistants. With feedback we also store the page you were on and your browser type.</li>
@@ -61,6 +62,7 @@ const Privacy = () => {
                 <h2>5. How we use AI</h2>
                 <ul>
                   <li><strong>Reading documents:</strong> the text of an invoice or receipt is sent to OpenAI, which picks out details such as the vendor, date, amount and category. When you upload a photo, the photo itself is sent.</li>
+                  <li><strong>AgentAssist:</strong> if you turn it on, the text of each document is also sent to Anthropic, whose AI reads it a second time so we can compare the two readings and ask you when they differ.</li>
                   <li><strong>AI assistants:</strong> what you type, and the entries or documents you ask about, are sent to Google Gemini to write a reply.</li>
                 </ul>
                 <p>
@@ -76,6 +78,7 @@ const Privacy = () => {
                   <li><strong>Oracle Cloud:</strong> our document-processing server, in London</li>
                   <li><strong>Render:</strong> hosts this website</li>
                   <li><strong>OpenAI:</strong> reads the text of your documents, and the photos you upload</li>
+                  <li><strong>Anthropic:</strong> reads the text of your documents a second time, only if you turn on AgentAssist</li>
                   <li><strong>Google:</strong> sign-in, Gmail, Drive, Sheets, and Gemini for our AI assistants</li>
                   <li><strong>Stripe:</strong> payments and subscriptions</li>
                   <li><strong>Resend:</strong> delivers support and feedback messages to us</li>
@@ -85,14 +88,14 @@ const Privacy = () => {
 
                 <h2>7. Where your data goes</h2>
                 <p>
-                  Our database is in Ireland and our processing server is in the UK. Some providers above, including OpenAI, Google, Stripe, Render,
+                  Our database is in Ireland and our processing server is in the UK. Some providers above, including OpenAI, Anthropic, Google, Stripe, Render,
                   Resend and Intuit, may process data in the United States or other countries. Where the law requires it, those transfers rely on the
                   safeguards in our agreements with them, such as standard contractual clauses.
                 </p>
 
                 <h2>8. Security</h2>
                 <ul>
-                  <li>Your browser's connection to BookScanIQ is encrypted, as are our connections to our document-processing server, Google, Xero, QuickBooks, OpenAI and Stripe</li>
+                  <li>Your browser's connection to BookScanIQ is encrypted, as are our connections to our document-processing server, Google, Xero, QuickBooks, OpenAI, Anthropic and Stripe</li>
                   <li>Our database is encrypted at rest, and each account can only read its own records</li>
                   <li>Sign-in is through Google, so two-step verification on your Google account protects BookScanIQ too</li>
                 </ul>

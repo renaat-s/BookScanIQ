@@ -74,7 +74,7 @@ const server = http.createServer((q, r) => {
     const esbuild = require(path.join(process.env.TOOLS || path.join(repo, "node_modules"), "esbuild"));
     for (const [name, f] of [["upload", "upload-receipt"], ["progress", "update-scan-progress"], ["agent", "agent-record"]]) {
       await esbuild.build({ entryPoints: [path.join(repo, "supabase/functions", f, "index.ts")], outfile: `${T}/${f}.cjs`, bundle: true, platform: "node", format: "cjs", logLevel: "error",
-        plugins: [{ name: "shim", setup: (b) => { b.onResolve({ filter: /supabase-js/ }, () => ({ path: path.join(__dirname, "supabase-shim.cjs"), external: true })); b.onResolve({ filter: /esm\.sh\/stripe/ }, () => ({ path: "stripe", namespace: "none" })); b.onLoad({ filter: /.*/, namespace: "none" }, () => ({ contents: "export default class {}" })); } }] });
+        plugins: [{ name: "shim", setup: (b) => { b.onResolve({ filter: /anthropic-ai/ }, () => ({ path: path.join(__dirname, "anthropic-shim.cjs"), external: true })); b.onResolve({ filter: /supabase-js/ }, () => ({ path: path.join(__dirname, "supabase-shim.cjs"), external: true })); b.onResolve({ filter: /esm\.sh\/stripe/ }, () => ({ path: "stripe", namespace: "none" })); b.onLoad({ filter: /.*/, namespace: "none" }, () => ({ contents: "export default class {}" })); } }] });
       require(`${T}/${f}.cjs`); fns[name] = fns.next;
     }
     await new Promise((r) => server.listen(PORT, "127.0.0.1", r));

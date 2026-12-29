@@ -19,6 +19,9 @@ const is = (name, i, want) => ok(name, see(i) === want, [see(i), want]);
 
 is("everything passed", item(), "ready/correct/false");
 is("no second reading yet: never Ready", item({}, { second_read: "not_run" }), "quick_look/correct/false");
+is("the second reading differs: asked", item({}, { second_read: "fail" }), "needs_you/correct/true");
+ok("and the question says what it found", / second_read reason Is my reading right\?$/.test(A.questionText(item({}, { second_read: "fail" }))) && / I couldn't find the date\. second_read reason Is the rest right\?$/.test(A.questionText(item({ document_date: null }, { date: "fail", second_read: "unclear" }))) && /“Shop”\. second_read reason Is it a receipt/.test(A.questionText(item({ amount: null }, { amount: "fail", second_read: "unclear" }))) && !/second_read/.test(A.questionText(item({}, { second_read: "not_run" }))), A.questionText(item({}, { second_read: "fail" })));
+is("once answered, it is settled", item({}, { second_read: "fail" }, [["correct", "yes"]]), "done/null/false");
 is("unclear isn't asked about", item({}, { history: "unclear" }), "quick_look/correct/false");
 is("a missing date is asked about", item({ document_date: null }, { date: "fail" }), "needs_you/correct/true");
 const noCurrency = [{ currency: null }, { currency: "fail" }];

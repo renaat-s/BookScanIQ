@@ -22,7 +22,7 @@ const faqs = [
   },
   {
     question: "How secure is my data?",
-    answer: "Your connection to BookScanIQ is encrypted, our database is encrypted, and each account can only read its own records. Our database is in Ireland and our processing server is in London. We never sell your data. We do use other companies to run the service, including OpenAI to read documents, and our Privacy Policy lists them all."
+    answer: "Your connection to BookScanIQ is encrypted, our database is encrypted, and each account can only read its own records. Our database is in Ireland and our processing server is in London. We never sell your data. We do use other companies to run the service, including OpenAI and Anthropic to read documents, and our Privacy Policy lists them all."
   },
   {
     question: "Can I integrate BookScanIQ with my accounting software?",

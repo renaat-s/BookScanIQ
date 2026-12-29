@@ -8,7 +8,7 @@ const sections = [
     title: "Encryption",
     intro: "Your browser's connection to BookScanIQ is encrypted, and so is our database.",
     points: [
-      "Encrypted connections (TLS) to Google, Xero, QuickBooks, OpenAI and Stripe",
+      "Encrypted connections (TLS) to Google, Xero, QuickBooks, OpenAI, Anthropic and Stripe",
       "AES-256 encryption at rest for our database",
       "Card payments are taken by Stripe, so we never receive your full card number",
     ],
@@ -37,6 +37,7 @@ const sections = [
     intro: "Our database is in Ireland and our document-processing server is in London.",
     points: [
       "Document text, and any photo you upload, is read by OpenAI, which may process it in the United States",
+      "If you turn on AgentAssist, Anthropic also reads the document text, as a second check",
       "Our AI assistants use Google Gemini",
       "The Privacy Policy lists every provider and what each one receives",
     ],

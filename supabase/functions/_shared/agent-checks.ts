@@ -1,9 +1,10 @@
 // AgentAssist checks: does the document itself back up what was read from it? No network, no database, no AI.
 // Text from a document is only ever searched, never followed.
 import { type EntryType, firstWord, parseMoney, statedCurrency } from "./export-rules.ts";
+import type { SecondResult } from "./second-reader.ts";
 
 /** Raise this whenever a check changes, so old and new results are never mixed up when measuring. */
-export const RULES_VERSION = 3;
+export const RULES_VERSION = 4;
 
 /** AgentAssist settings under which documents are recorded: silently, or shown to the user. */
 export const RECORDS = (mode: unknown) => mode === "shadow" || mode === "on";
@@ -29,6 +30,8 @@ export interface ReadDocument {
   text: string;
   /** When its email arrived, in milliseconds; null for uploads. */
   receivedAt?: number | null;
+  /** What a different AI read in it, or why it didn't. */
+  second?: SecondResult;
 }
 /** `flow` is purchase, sale or refund; null when not known. */
 export interface OtherDocument { flow: string | null; fileId: string; vendor: string | null; number: string | null; amount: number | null; currency: string | null; date: string | null }
@@ -131,11 +134,40 @@ function confirmedPurchase(d: ReadDocument, text: string, purchases: Purchase[])
   const prices = figures(words).filter((f) => /[£$€¥₹]/.test(words.slice(f.at, f.at + f.length)));
   return prices.length && !prices.some((f) => same(f.value, near[0].amount)) ? null : near[0];
 }
-const money = (p: Purchase) => (p.currency ? new Intl.NumberFormat("en-GB", { style: "currency", currency: p.currency }).format(p.amount) : p.amount.toFixed(2));
+const money = (p: { amount: number; currency: string | null }) => (p.currency ? new Intl.NumberFormat("en-GB", { style: "currency", currency: p.currency }).format(p.amount) : p.amount.toFixed(2));
 const longDate = (iso: string) => `${Number(iso.slice(8, 10))} ${MONTHS[Number(iso.slice(5, 7)) - 1].replace(/^./, (c) => c.toUpperCase())} ${iso.slice(0, 4)}`;
 
 const days = (a: string, b: string) => Math.abs(Date.parse(a) - Date.parse(b)) / 86400000;
 const median = (v: number[]) => { const s = [...v].sort((a, b) => a - b), n = s.length >> 1; return s.length % 2 ? s[n] : (s[n - 1] + s[n]) / 2; };
+
+const NOT_PURCHASE: Record<string, string> = { statement: "a statement", quote: "a quote", reminder: "a reminder" };
+/** Compares the two readings. Only a difference that would change the books is a problem; the rest is worth a quick look. */
+function compareReadings(d: ReadDocument, name: string | null, amount: number | null, currency: string | null, confirms: boolean): { result: Result; reason: string } {
+  const s = d.second;
+  if (!d.text.trim()) return { result: "not_run", reason: "This was read from a picture, and pictures aren't read twice yet." };
+  if (s === "too_long") return { result: "not_run", reason: "The document is too long to read twice." };
+  if (s === "failed") return { result: "not_run", reason: "The second reading couldn't be done this time. The next scan tries again." };
+  if (!s || s === "off") return { result: "not_run", reason: "A second reading isn't available yet." };
+  // A confirmation has no figures of its own, so there is nothing to disagree about.
+  if (confirms && s.amount === null) return { result: "pass", reason: "A second reading found no amount either." };
+  const different: string[] = [], unsure: string[] = [], known = (k: string | null) => ["statement", "quote", "reminder", "credit"].includes(k ?? "");
+  if (amount !== null && s.amount !== null && !same(amount, s.amount)) different.push(`the total is ${money({ amount: s.amount, currency: s.currency ?? currency })}, not ${money({ amount, currency })}`);
+  else if (amount === null && s.amount !== null) unsure.push(`the total is ${money({ amount: s.amount, currency: s.currency })}`);
+  else if (amount !== null && s.amount === null) unsure.push("it couldn't find a total");
+  if (currency && s.currency && currency !== s.currency) different.push(`the currency is ${s.currency}, not ${currency}`);
+  // An invoice paid a day or two later prints two dates, and either can be right.
+  if (d.date && s.date && d.date !== s.date) (days(d.date, s.date) > 3 ? different : unsure).push(`the date is ${longDate(s.date)}, not ${longDate(d.date)}`);
+  else if (!d.date && s.date) unsure.push(`the date is ${longDate(s.date)}`);
+  else if (d.date && !s.date) unsure.push("it couldn't find a date");
+  if (s.kind === "refund_or_credit" && !d.refund && d.kind !== "credit") different.push("this is a refund or credit note");
+  else if (NOT_PURCHASE[s.kind] && !d.refund && !known(d.kind)) different.push(`this is ${NOT_PURCHASE[s.kind]}, not a purchase`);
+  const key = (v: string | null) => firstWord(String(v ?? "").replace(/^\s*the\s+/i, "")), a = plain(name), b = plain(s.supplier);
+  if (a && b && key(name) !== key(s.supplier) && !a.includes(b) && !b.includes(a)) unsure.push(`the supplier is ${s.supplier}`);
+  else if (!a && b) unsure.push(`the supplier is ${s.supplier}`);
+  const found = [...different, ...unsure];
+  if (!found.length) return { result: "pass", reason: "A second reading by a different AI agrees." };
+  return { result: different.length ? "fail" : "unclear", reason: `A second reading says ${found.slice(0, 3).join(", and ")}.` };
+}
 
 export function runChecks(
   d: ReadDocument,
@@ -238,8 +270,9 @@ export function runChecks(
   if (INSTRUCTIONS.test([text, d.vendor, d.number].join("\n"))) add("instructions", "fail", "The document contains text aimed at an AI.");
   else add("instructions", "pass", "No text aimed at an AI was found.");
 
-  // Until a second model reads each file, nothing may be called ready.
-  add("second_read", "not_run", "A second reading isn't available yet.");
+  // Without a second reading that agrees, nothing may be called ready.
+  const compared = compareReadings(d, name, amount, currency, Boolean(confirms));
+  add("second_read", compared.result, compared.reason);
 
   const lane: Lane = checks.some((c) => c.result === "fail") ? "needs_you" : checks.every((c) => c.result === "pass") ? "ready" : "quick_look";
   return { lane, checks, evidence };

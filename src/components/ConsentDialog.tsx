@@ -60,8 +60,8 @@ const ConsentDialog = () => {
         <AlertDialogHeader>
           <AlertDialogTitle>Before you start</AlertDialogTitle>
           <AlertDialogDescription className="text-foreground">
-            BookScanIQ reads your Gmail to find invoices and receipts, and uses AI services from OpenAI and
-            Google to read them and answer questions. Nothing is scanned until you start a scan or turn on scheduled scans.
+            BookScanIQ reads your Gmail to find invoices and receipts, and uses AI services from OpenAI,
+            Anthropic and Google to read them and answer questions. Nothing is scanned until you start a scan or turn on scheduled scans.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <div className="space-y-4">

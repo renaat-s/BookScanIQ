@@ -22,11 +22,13 @@ Stops documents being posted twice, guessed at, or failing silently on the way t
   - The worker also returns each document's text, email id, sender and file name. V4 gets two steps after "A6 Record Documents".
   - Only for accounts whose `agent_settings.mode` is `shadow`, those go to the `agent-record` function. It saves what was read (`documents`) and what the checks say (`agent_decisions`), with short quotes as evidence. The full text is not stored.
   - Nothing is shown, held or approved because of it, and a failure there can't affect a scan.
-  - The checks are in `supabase/functions/_shared/agent-checks.ts`. The second reading doesn't exist yet, so nothing can be called ready.
+  - The checks are in `supabase/functions/_shared/agent-checks.ts`. Without a second reading that agrees, nothing is called ready.
 - `patch-reader-model.cjs` (sixth round) replaces the AI model that reads documents, because OpenAI shuts down `gpt-4o` on 14 January 2027. Only the model settings change.
 - Payment confirmations (rules v3): an email without an amount is matched to the one invoice from the same supplier that arrived within two days, so it is not asked about. Arrival times come from the Gmail message id, which is not a documented use: if that ever changes, nothing is matched and the user is asked as before.
 - `patch-reading-fixes.cjs` (seventh round) corrects two habits of that model right after it answers: the word "null" instead of an empty detail, and a receipt number where the receipt also prints its invoice number. Results go to `out/reading-fixes/`.
 - `tests/reading-fixes.cjs` checks those corrections on many ways of printing the numbers.
+- The second reading (rules v4) is in `supabase/functions/_shared/second-reader.ts`: Claude Haiku 5.5 reads each document's text without seeing the first reading, and the checks compare the two. It needs the secret `ANTHROPIC_API_KEY`; without it nothing is sent. The same text is never read twice, photos aren't sent, and it stops after 35 seconds because the workflow waits 60.
+- `tests/second-reader.cjs` checks it with the real Claude SDK against a stand-in. `tests/compare-second-reader.cjs` measures the real Claude on documents with known answers: it costs a few cents and asks for a key. Both need `npm install --prefix out/sdk @anthropic-ai/sdk@1.25.0` once.
 - `tests/compare-models.cjs` compares the old and new model on documents with known answers. It calls the real OpenAI, costs a few cents and asks for a key.
 - `tests/checks.cjs` checks each of those checks on made-up documents.
 - `tests/uploads.cjs` runs the whole upload path: both real functions and the patched workflow behind a real n8n webhook.

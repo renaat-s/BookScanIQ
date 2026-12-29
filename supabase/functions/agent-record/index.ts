@@ -1,9 +1,11 @@
 // The scan's last step for accounts with AgentAssist recording on: saves what was read from each document and what the checks say.
 // Called only by n8n, with the shared x-workflow-secret. It never files, approves or exports anything.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import Anthropic from "npm:@anthropic-ai/sdk@1.25.0";
 import { corsHeadersFor } from "../_shared/cors.ts";
 import { type ApprovedEntry, flowOf, isoDate, kindOf, type OtherDocument, type Purchase, receivedAt, RECORDS, RULES_VERSION, runChecks } from "../_shared/agent-checks.ts";
 import { entryType, parseMoney, statedCurrency } from "../_shared/export-rules.ts";
+import { fingerprint, readAll, type SecondResult } from "../_shared/second-reader.ts";
 
 const MAX_DOCUMENTS = 500, MAX_TEXT = 20000;
 const text = (v: unknown, max = 300): string | null => (v === null || v === undefined || v === "" ? null : String(v).slice(0, max));
@@ -95,6 +97,19 @@ Deno.serve(async (req) => {
     const signature = (mode: string, version: number, checks: { id: string; result: string }[], evidence: Record<string, { value: string }>) =>
       `${mode}|${version}|` + [...checks.map((c) => `${c.id}=${c.result}`), ...Object.entries(evidence).map(([k, e]) => `${k}:${e.value}`)].sort().join();
 
+    // The second reading. One that was already made for the same text is used again, so scanning again costs nothing.
+    const second = new Map<string, SecondResult>(), prints = new Map<string, string>(), unread = new Map<string, string>();
+    for (const [fileId, d] of raw) {
+      const whole = String(d.text ?? "").trim();
+      if (!whole) continue;
+      const print = await fingerprint(whole), saved = latest.get(known.get(fileId)!.id)?.evidence?.second_read;
+      prints.set(fileId, print);
+      if (saved?.value === print && saved.reading) second.set(fileId, saved.reading);
+      else unread.set(fileId, whole);
+    }
+    const key = Deno.env.get("ANTHROPIC_API_KEY"), claude = key ? new Anthropic({ apiKey: key, maxRetries: 1, timeout: 25000 }) : null;
+    for (const [fileId, result] of await readAll(unread, claude && ((request, options) => claude.messages.create(request, options)))) second.set(fileId, result);
+
     const lanes = { ready: 0, quick_look: 0, needs_you: 0 }, decisions: Record<string, unknown>[] = [];
     for (const row of rows) {
       const fileId = row.drive_file_id as string, me = known.get(fileId)!, d = raw.get(fileId)!;
@@ -104,12 +119,14 @@ Deno.serve(async (req) => {
       }));
       const { lane, checks, evidence } = runChecks({
         fileId, vendor: row.vendor as string | null, number: row.invoice_number as string | null, amountText: text(d.amount), taxText: text(d.tax),
-        date: row.document_date as string | null, type: entryType(d.type), refund: row.refund as boolean, kind: row.kind as string | null, text: texts.get(fileId)!, receivedAt: receivedAt(d.messageId),
+        date: row.document_date as string | null, type: entryType(d.type), refund: row.refund as boolean, kind: row.kind as string | null, text: texts.get(fileId)!, receivedAt: receivedAt(d.messageId), second: second.get(fileId),
       }, { others: [...earlier, ...older], purchases, approved, defaultCurrency, today: now.slice(0, 10) });
+      const reading = second.get(fileId);
+      const saved: Record<string, unknown> = reading && typeof reading === "object" ? { ...evidence, second_read: { value: prints.get(fileId), quote: null, reading } } : evidence;
       lanes[lane]++;
       const last = latest.get(me.id);
-      if (last && signature(last.mode, last.rules_version, last.checks, last.evidence) === signature(setting!.mode, RULES_VERSION, checks, evidence)) continue;
-      decisions.push({ user_id: userId, document_id: me.id, mode: setting!.mode, rules_version: RULES_VERSION, lane, checks, evidence });
+      if (last && signature(last.mode, last.rules_version, last.checks, last.evidence) === signature(setting!.mode, RULES_VERSION, checks, saved as typeof evidence)) continue;
+      decisions.push({ user_id: userId, document_id: me.id, mode: setting!.mode, rules_version: RULES_VERSION, lane, checks, evidence: saved });
     }
     if (decisions.length) {
       const { error } = await admin.from("agent_decisions").insert(decisions);

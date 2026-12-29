@@ -106,12 +106,15 @@ export function questionText(item: AgentItem): string {
   const { doc } = item, who = nameOf(doc), when = dateOf(doc.document_date);
   const confirmation = confirmationOf(item);
   if (item.question === "unreadable" && confirmation) return `${confirmation} Is that right?`;
-  if (item.question === "unreadable") return `I couldn't read an amount in “${who}”. Is it a receipt or invoice you need?`;
+  // What a different AI read, when that isn't the same.
+  const other = item.checks.find((c) => c.id === "second_read" && (c.result === "fail" || c.result === "unclear"))?.reason;
+  const also = other ? ` ${other}` : "";
+  if (item.question === "unreadable") return `I couldn't read an amount in “${who}”.${also} Is it a receipt or invoice you need?`;
   if (item.question === "currency") return `${who}, ${amountOf(item)}${when ? ` on ${when}` : ""}. Which currency was this in?`;
   if (item.question === "duplicate") return `${who}, ${amountOf(item)}${when ? ` on ${when}` : ""}. This may be a second copy of a document you already have. Is it?`;
   const missing = [!doc.vendor && "the supplier", !when && "the date"].filter(Boolean).join(" or ");
   const kind = doc.refund ? "a refund, counted as income" : doc.entry_type === "income" ? "income" : doc.entry_type === "expense" ? "an expense" : "of unknown type";
-  return `I read ${doc.vendor ? `${doc.vendor}, ` : ""}${amountOf(item)}${when ? ` on ${when}` : ""}, ${kind}.${missing ? ` I couldn't find ${missing}. Is the rest right?` : " Is that right?"}`;
+  return `I read ${doc.vendor ? `${doc.vendor}, ` : ""}${amountOf(item)}${when ? ` on ${when}` : ""}, ${kind}.${missing ? ` I couldn't find ${missing}.${also} Is the rest right?` : other ? `${also} Is my reading right?` : " Is that right?"}`;
 }
 
 /** What is said back after an answer: only what really happened. */

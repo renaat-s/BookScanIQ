@@ -7,7 +7,8 @@ let id = 100;
 const realFetch = globalThis.fetch;
 globalThis.fetch = (u, o) => realFetch(String(u).replace("https://", `http://127.0.0.1:${PORT}/`), o);
 const fns = {};
-globalThis.Deno = { env: { get: (k) => ({ N8N_WEBHOOK_SECRET: "test", GOOGLE_CLIENT_ID: "a", GOOGLE_CLIENT_SECRET: "b", SUPABASE_URL: "x", SUPABASE_SERVICE_ROLE_KEY: "x", SUPABASE_ANON_KEY: "x" })[k] }, serve: (h) => { fns.next = h; } };
+globalThis.testClaude = async (body) => { (st.asked ??= []).push(body.messages[0].content); if (st.claude === "down") throw new Error("down"); return { stop_reason: "end_turn", content: [{ type: "text", text: JSON.stringify(st.claude) }] }; };
+globalThis.Deno = { env: { get: (k) => ({ N8N_WEBHOOK_SECRET: "test", GOOGLE_CLIENT_ID: "a", GOOGLE_CLIENT_SECRET: "b", SUPABASE_URL: "x", SUPABASE_SERVICE_ROLE_KEY: "x", SUPABASE_ANON_KEY: "x", ANTHROPIC_API_KEY: st.claudeKey })[k] }, serve: (h) => { fns.next = h; } };
 for (const f of ["review-gate", "sync-ledger-log", "agent-record"]) { require(process.env.FN_DIR + "/" + f + ".cjs"); fns[f] = fns.next; }
 
 http.createServer((q, r) => {

@@ -55,7 +55,7 @@ const set = (o) => fetch(base + "/set", { method: "POST", body: JSON.stringify(o
     const esbuild = require(path.join(TOOLS, "esbuild"));
     for (const f of ["review-gate", "sync-ledger-log", "agent-record", "run-scheduled-scans"]) {
       await esbuild.build({ entryPoints: [path.join(repo, "supabase/functions", f, "index.ts")], outfile: `${T}/${f}.cjs`, bundle: true, platform: "node", format: "cjs", logLevel: "error",
-        plugins: [{ name: "shim", setup: (b) => { b.onResolve({ filter: /supabase-js/ }, () => ({ path: path.join(__dirname, "supabase-shim.cjs"), external: true })); b.onResolve({ filter: /esm\.sh\/stripe/ }, () => ({ path: "fs", external: true })); } }] });
+        plugins: [{ name: "shim", setup: (b) => { b.onResolve({ filter: /anthropic-ai/ }, () => ({ path: path.join(__dirname, "anthropic-shim.cjs"), external: true })); b.onResolve({ filter: /supabase-js/ }, () => ({ path: path.join(__dirname, "supabase-shim.cjs"), external: true })); b.onResolve({ filter: /esm\.sh\/stripe/ }, () => ({ path: "fs", external: true })); } }] });
     }
     server = spawn(process.execPath, [path.join(__dirname, "server.cjs")], { env: { ...process.env, PORT, FN_DIR: T }, stdio: ["ignore", "pipe", "inherit"] });
     await new Promise((r) => server.stdout.once("data", r));
@@ -168,6 +168,20 @@ const set = (o) => fetch(base + "/set", { method: "POST", body: JSON.stringify(o
       const thanks = told(doc("Paidco, PBC", null, null, "Expense"), "Your plan is confirmed\nPaidco, PBC\nYour payment method has been charged", { messageId: mailId(then) }); thanks.json["Invoice Date"] = null;
       files.splice(0, 2, "paid-mail", "paid-invoice"); await record(thanks, invoice); b = await boxes();
       ok("a payment confirmation is matched to its invoice from the same scan", b["Paidco, PBC"]?.lane === "quick_look" && b["Paidco, PBC"].evidence.confirms?.value === "paid-invoice" && /£18\.00 document from Paidco Ltd, dated 10 December 2026/.test(b["Paidco, PBC"].checks[0].reason) && !b["Paidco Ltd"]?.by.confirmation, b["Paidco, PBC"]);
+      // The second reading: only with a key, once per text, and never in the way.
+      const asked = async () => (await get("/state")).asked?.length ?? 0, latest = async (v) => { const all = await boxes(); return all[v]; };
+      const twin = (amount) => told(doc("Twinco", "TW-1", amount, "Expense"), "Invoice\nTwinco\nTW-1\n10 December 2026\nTotal £30.00");
+      files.splice(0, 9, "twin"); await record(twin("£30.00"));
+      ok("without a key nothing is sent to Claude", (await asked()) === 0 && (await latest("Twinco")).by.second_read === "not_run", await latest("Twinco"));
+      const answer = (o) => ({ supplier: "Twinco", amount: 30, currency: "GBP", date: "2026-12-10", kind: "invoice", ...o });
+      await set({ claudeKey: "test", claude: "down" }); await record(twin("£30.00"));
+      ok("Claude failing is only recorded as not checked", (await asked()) === 1 && (await latest("Twinco")).by.second_read === "not_run", await latest("Twinco"));
+      await set({ claude: answer() }); const made = await record(twin("£30.00")); b = await latest("Twinco");
+      ok("the next scan reads it, and an agreeing reading passes", made.recorded === 1 && (await asked()) === 2 && b.by.second_read === "pass" && b.evidence.second_read.reading.amount === 30 && !/Total £30/.test(JSON.stringify(b.evidence.second_read)), b);
+      await record(twin("£30.00")); await record(twin("£13.00")); b = await latest("Twinco");
+      ok("the same text is never paid for twice, yet a new first reading is compared again", (await asked()) === 2 && b.by.second_read === "fail" && /£30\.00, not £13\.00/.test(b.checks.find((c) => c.id === "second_read").reason), [await asked(), b]);
+      files.splice(0, 9, "photo"); await record(told(doc("Photoco", "PH-1", "£5.00", "Expense"), ""));
+      ok("a photo isn't sent", (await asked()) === 2 && (await latest("Photoco")).by.second_read === "not_run", await asked());
       s = await get("/state");
       await as("authenticated", USER, "update agent_settings set mode = 'off'");
       const calls = s.agentCalls; s = await scan([good()]);

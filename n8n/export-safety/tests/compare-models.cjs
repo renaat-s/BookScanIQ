@@ -57,10 +57,10 @@ async function ask(key, body) {
     return { read: JSON.parse(j.choices[0].message.content), usage: j.usage, ms: Date.now() - t };
   }
 }
-function askForKey() {
-  if (process.env.OPENAI_API_KEY) return process.env.OPENAI_API_KEY;
+function askForKey(name = "OpenAI") {
+  if (name === "OpenAI" && process.env.OPENAI_API_KEY) return process.env.OPENAI_API_KEY;
   if (!process.stdin.isTTY) throw new Error("Run this in a terminal, so it can ask for the key.");
-  process.stdout.write("Paste your OpenAI key and press Enter (it stays hidden): ");
+  process.stdout.write(`Paste your ${name} key and press Enter (it stays hidden): `);
   return new Promise((done) => {
     let typed = ""; process.stdin.setRawMode(true); process.stdin.setEncoding("utf8"); process.stdin.resume();
     process.stdin.on("data", function read(d) {
@@ -73,7 +73,8 @@ function askForKey() {
   });
 }
 const lines = [], say = (...a) => { console.log(...a); lines.push(a.join(" ")); };
-(async () => {
+module.exports = { DOCS, UPLOAD, askForKey };
+if (require.main === module) (async () => {
   const key = await askForKey();
   if (!/^sk-\S{20,}$/.test(key)) throw new Error("That doesn't look like an OpenAI key. Nothing was sent.");
   const photo = process.argv[2], times = Number(process.env.TIMES || 3), jobs = [];
