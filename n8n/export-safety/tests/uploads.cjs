@@ -1,6 +1,6 @@
 // The whole upload path: the real upload-receipt function, the patched "Invoice IQ V4" behind a real n8n webhook, and the
 // real update-scan-progress function, on a throwaway database. Google, OpenAI and the PDF reader are stand-ins; no live key is used.
-// Usage: node uploads.cjs   (after ../patch-reader-model.cjs). Same needs as run.cjs.
+// Usage: node uploads.cjs   (after ../patch-reading-fixes.cjs). Same needs as run.cjs.
 const http = require("http"), fs = require("fs"), path = require("path"), crypto = require("crypto"), { execFileSync, spawn, spawnSync } = require("child_process");
 const repo = path.join(__dirname, "../../.."), T = path.join(__dirname, "t", "uploads");
 const PG = process.env.PG_BIN || "C:/Program Files/PostgreSQL/17/bin", N8N = process.env.N8N_DIR || path.join(process.env.APPDATA || "", "npm/node_modules/n8n");
@@ -13,7 +13,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const { categories } = require("../upload-categories.json");
 
 const SLOW = 6000; // how long the stand-in AI takes over a photo
-const st = { ai: [], pdfReads: 0, drive: [], sheet: [["Date", "Type", "Amount", "Vendor", "Number", "Link", "Folder"]], answers: {}, hookDown: false };
+const st = { ai: [], pdfReads: 0, drive: [], sheet: [["Date", "Type", "Amount", "Vendor", "Number", "Link", "Folder"]], answers: {}, texts: {}, hookDown: false };
 const fns = {};
 console.info = () => {};
 const say = console.log, note = fs.createWriteStream(T + "/functions.log");
@@ -40,7 +40,7 @@ const server = http.createServer((q, r) => {
         const a = st.answers[key];
         return a ? s({ choices: [{ message: { content: JSON.stringify(a) } }] }) : s({ error: { message: "bad image" } }, 400);
       }
-      if (u.includes("mistral")) { st.pdfReads++; return s({ pages: [{ index: 0, markdown: Buffer.from(j.document.document_url.split(",")[1], "base64").toString("latin1").match(/KEY-\w+/)?.[0] }] }); }
+      if (u.includes("mistral")) { st.pdfReads++; const key = Buffer.from(j.document.document_url.split(",")[1], "base64").toString("latin1").match(/KEY-\w+/)?.[0]; return s({ pages: [{ index: 0, markdown: key + (st.texts[key] || "") }] }); }
       if (/oauth2|identity|oauth\.platform/.test(u)) return s({ access_token: "t", refresh_token: "n" });
       if (u.includes("user_credentials")) return s([{ user_id: USER, google_refresh_token: "g", user_spreadsheet_id: "sh", uncat_folder_id: "uncat", folder_mapping: { "2026_02_February_Expense": "feb" } }]);
       if (u.includes("/upload/drive")) {
@@ -80,7 +80,7 @@ const server = http.createServer((q, r) => {
     await new Promise((r) => server.listen(PORT, "127.0.0.1", r));
 
     // The upload branch only, with its real webhook. Exports to Xero and QuickBooks are covered by run.cjs.
-    const w = [].concat(JSON.parse(fs.readFileSync(path.join(__dirname, "../out/reader-model/Invoice IQ V4 - reader model.json"), "utf8")))[0], names = new Set(), todo = ["H0 Invoice Document Receiver"], nodes = [], connections = {};
+    const w = [].concat(JSON.parse(fs.readFileSync(path.join(__dirname, "../out/reading-fixes/Invoice IQ V4 - reading fixes.json"), "utf8")))[0], names = new Set(), todo = ["H0 Invoice Document Receiver"], nodes = [], connections = {};
     while (todo.length) {
       const n = todo.pop(); if (names.has(n) || /^[FI]-1/.test(n)) continue; names.add(n);
       const x = structuredClone(w.nodes.find((y) => y.name === n)); delete x.credentials; nodes.push(x);
@@ -137,6 +137,19 @@ const server = http.createServer((q, r) => {
     const retry = await send(jpg("KEY-BLUR"), "image/jpeg");
     ok("an unreadable photo may be tried again without a warning", Boolean(retry.received), retry);
     await result(retry.uploadId);
+
+    // Habits of the new AI model.
+    st.answers["KEY-N1"] = answer({ "Invoice Vendor": "null", "Invoice Number": "null", "Invoice Vendor Text": "Corner Cafe\n1 High Street", "Invoice Total": "£3.10", "Tax Amount": "null" });
+    r = await result((await send(jpg("KEY-N1"), "image/jpeg")).uploadId);
+    ok("the word null is never filed as a name or number", r.vendor === "Corner Cafe" && r.status === "done" && st.sheet.at(-1)[3] === "Corner Cafe" && st.sheet.at(-1)[4] === "N/A", [r, st.sheet.at(-1)]);
+    st.answers["KEY-N2"] = answer({ "Invoice Vendor": "Anthropic", "Invoice Number": "2080-8093-2987", "Invoice Total": "£18.00" });
+    st.texts["KEY-N2"] = "\nReceipt\nInvoice number 9BF0758D-21008220\nReceipt number 2080-8093-2987";
+    r = await result((await send(pdf("KEY-N2"), "application/pdf", { name: "n2.pdf" })).uploadId);
+    ok("a receipt is filed under the invoice number it prints", r.vendor === "Anthropic" && st.sheet.at(-1)[4] === "9BF0758D-21008220", [r, st.sheet.at(-1)]);
+    const rows = st.sheet.length;
+    st.answers["KEY-N3"] = answer({ "Invoice Vendor": "Anthropic", "Invoice Number": "9BF0758D-21008220", "Invoice Total": "£18.00" });
+    await result((await send(pdf("KEY-N3"), "application/pdf", { name: "n3.pdf" })).uploadId);
+    ok("so its invoice, arriving separately, adds no second row", st.sheet.length === rows, st.sheet);
 
     // AgentAssist recording, on for this account from here.
     ok("with recording off, nothing was sent to be checked", !st.agent, st.agent);

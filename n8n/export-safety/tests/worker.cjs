@@ -1,5 +1,5 @@
 // Runs the patched "Branch G Worker" in a local n8n against stand-ins for Gmail, the document reader and the AI.
-// Usage: node worker.cjs   (after ../patch-reader-model.cjs). Needs n8n installed globally. No live key and no outside address is used.
+// Usage: node worker.cjs   (after ../patch-reading-fixes.cjs). Needs n8n installed globally. No live key and no outside address is used.
 const http = require("http"), fs = require("fs"), path = require("path"), { spawn } = require("child_process");
 const T = path.join(__dirname, "t", "worker"), PORT = 8941, N8N = process.env.N8N_DIR || path.join(process.env.APPDATA || "", "npm/node_modules/n8n");
 fs.rmSync(T, { recursive: true, force: true }); fs.mkdirSync(T, { recursive: true });
@@ -27,6 +27,9 @@ const MAILS = [
   ["refund email: invoice and receipt give one refund", "Your refund from Resend", stripe("Z9REUTPH-0003", "3043-9848", "$20.00 USD", "Resend", { ai: { "Invoice Type": "Income" } }), ["Z9REUTPH-0003 refund"]],
   ["an attached credit note is a refund, its invoice is not", "Your documents: invoice", [inv("K-1001", "£40.00"), doc("Credit note CN-1001.pdf", "Credit note CN-1001 for invoice K-1001\n£40.00", "Acme", "CN-1001", "£40.00", { ai: { "Invoice Type": "Income" } })], ["K-1001", "CN-1001 refund"]],
   ["a photo and a PDF of different purchases are both kept", "Receipts", [doc("photo.jpg", "Cafe receipt 90011 £4.50", "Cafe", "90011", "£4.50", { size: 900000 }), inv("L-1001", "£5.00")], ["90011", "L-1001"]],
+  ["two receipts without a readable number are not mixed up when the AI writes null", "Your receipts", [doc("Taxi receipt a.pdf", "Taxi receipt £12.00", "null", "null", "£12.00", { read: null }), doc("Taxi receipt b.pdf", "Taxi receipt £12.00", "null", "null", "£12.00", { read: null })], ["null", "null"]],
+  ["a receipt on its own is known by its invoice number", "Your receipt", [stripe("9BF0758D-21008220", "2080-8093-2987", "£18.00", "Anthropic", { read: "9BF0758D-21008220" })[1]], ["9BF0758D-21008220"]],
+  ["a # in front of a number is dropped", "Your order", [doc("Order.pdf", "Order #7053172204 £8.99", "GoDaddy", "#7053172204", "£8.99", { read: "7053172204" })], ["7053172204"]],
 ];
 const b64 = (s) => Buffer.from(s).toString("base64url");
 const all = new Map(), reads = [];
@@ -58,7 +61,7 @@ http.createServer((q, r) => {
     s({});
   });
 }).listen(PORT, "127.0.0.1", async function () {
-  const raw = JSON.parse(fs.readFileSync(path.join(__dirname, "../out/reader-model/Branch G Worker - reader model.json"), "utf8")), w = [].concat(raw)[0];
+  const raw = JSON.parse(fs.readFileSync(path.join(__dirname, "../out/reading-fixes/Branch G Worker - reading fixes.json"), "utf8")), w = [].concat(raw)[0];
   const nodes = w.nodes.filter((n) => !/stickyNote|executeWorkflowTrigger/.test(n.type)).map((n) => structuredClone(n)), con = structuredClone(w.connections);
   for (const n of nodes) {
     delete n.credentials;
@@ -84,9 +87,10 @@ http.createServer((q, r) => {
   MAILS.forEach(([name, , docs, want], m) => {
     const got = out.filter((d) => owner(d) === String(m)), show = (d) => d.json["Invoice Number"] + (d.json["Is Refund"] ? " refund" : "");
     // Its own file, not a neighbour's: the number read must belong to the file that is attached.
-    const own = got.every((d) => { const x = byText(Buffer.from(d.data, "base64").toString()); return x.ai["Invoice Number"] === d.json["Invoice Number"]; });
+    const own = got.every((d) => { const x = byText(Buffer.from(d.data, "base64").toString()); return (x.read === undefined ? x.ai["Invoice Number"] : x.read) === d.json["Invoice Number"]; });
     ok(name, own && got.map(show).sort().join() === [...want].sort().join(), { got: got.map(show), want, own });
   });
+  ok("a name the AI wrote as null is empty, not a word", out.filter((d) => owner(d) === "14").every((d) => d.json["Invoice Vendor"] === null), out.filter((d) => owner(d) === "14").map((d) => d.json));
   ok("nothing without an owner", out.every((d) => owner(d) !== "?"), out.filter((d) => owner(d) === "?"));
   ok("small logos are never sent to be read", !reads.some(([k]) => k === "KEY<8/0>" || k === "KEY<9/0>"), reads);
   const src = (m, n) => out.find((d) => owner(d) === String(m) && d.json["Invoice Number"] === n)?.json.agentSource;

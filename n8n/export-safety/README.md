@@ -24,10 +24,12 @@ Stops documents being posted twice, guessed at, or failing silently on the way t
   - Nothing is shown, held or approved because of it, and a failure there can't affect a scan.
   - The checks are in `supabase/functions/_shared/agent-checks.ts`. The second reading doesn't exist yet, so nothing can be called ready.
 - `patch-reader-model.cjs` (sixth round) replaces the AI model that reads documents, because OpenAI shuts down `gpt-4o` on 14 January 2027. Only the model settings change.
+- `patch-reading-fixes.cjs` (seventh round) corrects two habits of that model right after it answers: the word "null" instead of an empty detail, and a receipt number where the receipt also prints its invoice number. Results go to `out/reading-fixes/`.
+- `tests/reading-fixes.cjs` checks those corrections on many ways of printing the numbers.
 - `tests/compare-models.cjs` compares the old and new model on documents with known answers. It calls the real OpenAI, costs a few cents and asks for a key.
 - `tests/checks.cjs` checks each of those checks on made-up documents.
 - `tests/uploads.cjs` runs the whole upload path: both real functions and the patched workflow behind a real n8n webhook.
-- `tests/worker.cjs` runs the patched worker in a local n8n on 14 kinds of email. `tests/attachments.cjs` checks the choice of files.
+- `tests/worker.cjs` runs the patched worker in a local n8n on 17 kinds of email. `tests/attachments.cjs` checks the choice of files.
 - `tests/email.cjs` checks the email filter, the refund flag and which rows Analytics counts.
 - `tests/rules.cjs` checks the amount, currency and reference rules.
 - `tests/lists.cjs` checks that long lists are read in full, page by page.
@@ -56,6 +58,8 @@ Fourth round: push (migration, `upload-receipt`, `update-scan-progress`), then t
 Fifth round: push (migration, `agent-record`, `update-scan-progress`), then the workflows (Worker, V4), then set `mode` to `shadow` for the test account. `delete-account` needs its own deploy, but the tables empty themselves when an account goes.
 
 Sixth round: workflows only (Worker, V4), before 14 January 2027. Compare the models first.
+
+Seventh round: workflows only (Worker, V4), after the sixth.
 
 ## Not proven by the local tests
 
