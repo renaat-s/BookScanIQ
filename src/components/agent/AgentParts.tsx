@@ -9,7 +9,7 @@ import { LANES, WRONG, confirmationOf, dateOf, nameOf, questionText, stateText, 
 const OTHER_CURRENCIES = CURRENCIES.filter((c) => !["GBP", "USD", "EUR"].includes(c));
 const CHECKS: Record<string, string> = {
   amount: "Amount", currency: "Currency", date: "Date", supplier: "Supplier", tax: "Tax", kind: "Type of document", duplicate: "Copies",
-  history: "Known supplier", instructions: "Hidden instructions", confirmation: "Payment confirmation", second_read: "Second reading",
+  history: "Known supplier", instructions: "Hidden instructions", confirmation: "Payment confirmation", second_read: "Second reading", payment: "Bank details", sender: "Sender",
 };
 const FACTS: Record<string, string> = { amount: "Amount", currency: "Currency", date: "Date", vendor: "Supplier", invoice_number: "Number", tax: "Tax" };
 const RESULTS: Record<AgentCheck["result"], string> = { fail: "Problem", unclear: "Unclear", not_run: "Not checked", pass: "Passed" };
@@ -134,6 +134,7 @@ export const AgentQuestion = ({ item, onSaved }: { item: AgentItem; onSaved: (me
     duplicate: [["Yes, a copy", "same"], ["No, separate", "separate"]],
     unreadable: confirmationOf(item) ? [["Yes, nothing to add", "not_needed"], ["No, I'll add it", "adding"]] : [["Yes, I'll add it", "adding"], ["No, not needed", "not_needed"]],
     correct: [["Yes, that's right", "yes"]],
+    payment: [["I checked, it's genuine", "genuine"], ["It looks wrong", "suspicious"]],
   };
   return (
     <div className="space-y-2" aria-busy={saving}>

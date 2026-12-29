@@ -196,6 +196,19 @@ const set = (o) => fetch(base + "/set", { method: "POST", body: JSON.stringify(o
       await set({ claudeKey: null }); const looked = (await get("/state")).calls.length; files.splice(0, 9, "photo"); await record(shot("Photoco", "PH-1"));
       ok("without a key, Drive isn't touched either", (await get("/state")).calls.slice(looked).every((c) => !/drive/.test(c[1])), "");
       await set({ claudeKey: "test" });
+      // Payment Guard: a changed bank account, across separate scans. The account numbers are made up.
+      const bill = (n, account, minutes, sender = "Guardco <a@guardco.com>") => told(doc("Guardco Ltd", n, "£70.00", "Expense"), `Invoice\nGuardco Ltd\n${n}\n10 December 2026\nTotal £70.00\nSort code 20-00-00 Account number ${account}`, { messageId: mailId(then + minutes * 60000), sender });
+      const guardOf = async (n) => { const r = (await sql("select d.id, a.lane, a.checks from documents d join agent_decisions a on a.document_id = d.id where d.invoice_number = $1 order by a.created_at desc limit 1", [n]))[0]; return { ...r, by: Object.fromEntries(r.checks.map((x) => [x.id, x.result])) }; };
+      const judge = (id, a) => as("authenticated", USER, "insert into agent_answers (document_id, question, answer, about) values ('" + id + "', 'payment', '" + a + "', 'x')");
+      files.splice(0, 9, "guard1"); await record(bill("GD-1", "55779911", 1));
+      files.splice(0, 9, "guard2"); await record(bill("GD-2", "55779911", 2)); files.splice(0, 9, "guard3"); await record(bill("GD-3", "44668822", 3, "Guardco <a@guardc0.com>"));
+      const g3 = await guardOf("GD-3");
+      ok("a changed bank account and an imitated sender are caught", (await guardOf("GD-1")).by.payment === "unclear" && (await guardOf("GD-2")).by.payment === "pass" && g3.by.payment === "fail" && g3.by.sender === "fail" && g3.lane === "needs_you", g3);
+      ok("no full account number is stored anywhere", !(await sql("select row_to_json(d)::text || coalesce((select string_agg(a::text, '') from agent_decisions a where a.document_id = d.id), '') t from documents d")).some((x) => /55779911|44668822/.test(x.t)), "");
+      files.splice(0, 9, "guard4"); await record(bill("GD-4", "44668822", 4)); ok("the warned-about account isn't trusted the next time", (await guardOf("GD-4")).by.payment === "fail", "");
+      ok("only the owner can call it genuine", Boolean((await as("authenticated", OTHER, "insert into agent_answers (document_id, question, answer, about) values ('" + g3.id + "', 'payment', 'genuine', 'x')")).error) && (await judge(g3.id, "genuine")).rowCount === 1, "");
+      await record(bill("GD-4", "44668822", 4)); ok("once called genuine, it is", (await guardOf("GD-4")).by.payment === "pass", await guardOf("GD-4"));
+      await judge(g3.id, "undone"); await record(bill("GD-4", "44668822", 4)); ok("until that is taken back", (await guardOf("GD-4")).by.payment === "fail", "");
       s = await get("/state");
       await as("authenticated", USER, "update agent_settings set mode = 'off'");
       const calls = s.agentCalls; s = await scan([good()]);

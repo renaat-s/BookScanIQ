@@ -248,6 +248,8 @@ export type Database = {
       documents: {
         Row: {
           amount: number | null
+          announces_new_bank: boolean
+          bank_accounts: Json | null
           category: string | null
           created_at: string
           currency: string | null
@@ -269,6 +271,8 @@ export type Database = {
         }
         Insert: {
           amount?: number | null
+          announces_new_bank?: boolean
+          bank_accounts?: Json | null
           category?: string | null
           created_at?: string
           currency?: string | null
@@ -290,6 +294,8 @@ export type Database = {
         }
         Update: {
           amount?: number | null
+          announces_new_bank?: boolean
+          bank_accounts?: Json | null
           category?: string | null
           created_at?: string
           currency?: string | null

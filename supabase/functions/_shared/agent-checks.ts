@@ -2,9 +2,10 @@
 // Text from a document is only ever searched, never followed.
 import { type EntryType, firstWord, parseMoney, statedCurrency } from "./export-rules.ts";
 import type { SecondResult } from "./second-reader.ts";
+import type { GuardCheck } from "./payment-guard.ts";
 
 /** Raise this whenever a check changes, so old and new results are never mixed up when measuring. */
-export const RULES_VERSION = 6;
+export const RULES_VERSION = 7;
 
 /** AgentAssist settings under which documents are recorded: silently, or shown to the user. */
 export const RECORDS = (mode: unknown) => mode === "shadow" || mode === "on";
@@ -176,7 +177,7 @@ function compareReadings(d: ReadDocument, name: string | null, amount: number | 
 
 export function runChecks(
   d: ReadDocument,
-  { others = [], purchases = [], approved = [], defaultCurrency = "GBP", today }: { others?: OtherDocument[]; purchases?: Purchase[]; approved?: ApprovedEntry[]; defaultCurrency?: string; today: string },
+  { others = [], purchases = [], approved = [], guarded = [], defaultCurrency = "GBP", today }: { guarded?: GuardCheck[]; others?: OtherDocument[]; purchases?: Purchase[]; approved?: ApprovedEntry[]; defaultCurrency?: string; today: string },
 ): { lane: Lane; checks: Check[]; evidence: Evidence } {
   const text = d.text.normalize("NFKC"), checks: Check[] = [], evidence: Evidence = {};
   const add = (id: string, result: Result, reason: string) => { checks.push({ id, result, reason }); };
@@ -282,6 +283,9 @@ export function runChecks(
 
   if (twice?.forAi || INSTRUCTIONS.test([text, d.vendor, d.number].join("\n"))) add("instructions", "fail", "The document contains text aimed at an AI.");
   else add("instructions", "pass", "No text aimed at an AI was found.");
+
+  // Payment Guard compares documents with each other, so its results are worked out beforehand.
+  for (const g of guarded) add(g.id, g.result, g.reason);
 
   // Without a second reading that agrees, nothing may be called ready.
   const compared = compareReadings(d, name, amount, currency, Boolean(confirms));

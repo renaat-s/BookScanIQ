@@ -11,7 +11,7 @@ export type ExportCurrency = Pick<Tables<"accounting_exports">, "drive_file_id" 
 
 export interface AgentCheck { id: string; result: "pass" | "unclear" | "fail" | "not_run"; reason: string }
 export type AgentEvidence = Record<string, { value: string; quote: string | null }>;
-export type Question = "currency" | "duplicate" | "correct" | "unreadable";
+export type Question = "currency" | "duplicate" | "correct" | "unreadable" | "payment";
 export type Lane = "needs_you" | "quick_look" | "ready" | "done";
 
 export interface AgentItem {
@@ -30,6 +30,9 @@ export interface AgentItem {
   answered: { question: Question; answer: string } | null;
   currency: string | null;
 }
+
+/** The checks made by Payment Guard. */
+const PAYMENT = ["payment", "sender"];
 
 /** What had been read. An answer only counts while this stays the same. */
 export const readingOf = (d: AgentDocument) =>
@@ -58,26 +61,30 @@ export function buildItems(data: { documents: AgentDocument[]; decisions: AgentD
 
     const currency = doc.currency ?? settled("currency") ?? currencies.get(doc.drive_file_id) ?? null;
     const duplicate = checks.find((c) => c.id === "duplicate");
-    const possible: Question[] = doc.amount === null ? ["unreadable"] : [
+    // A payment warning comes before everything else, and stays until the user has checked it.
+    const warned = checks.some((c) => PAYMENT.includes(c.id) && c.result === "fail"), verdict = settled("payment");
+    const possible: Question[] = [...(warned && !verdict ? ["payment" as const] : []), ...(doc.amount === null ? ["unreadable" as const] : [
       ...(currency ? [] : ["currency" as const]),
       ...(duplicate && duplicate.result !== "pass" && settled("duplicate") !== "separate" ? ["duplicate" as const] : []),
-      "correct",
-    ];
+      "correct" as const,
+    ])];
     // The answer that closes a document: what was read is right, or wrong, or it is a copy, or it isn't needed.
     const closed = (["unreadable", "correct"] as const).find(settled) ?? (settled("duplicate") === "same" ? "duplicate" : null);
-    const open = checks.filter((c) => c.result !== "pass" && !(c.id === "currency" && currency) && !(c.id === "duplicate" && settled("duplicate") === "separate"));
-    const first = open.find((c) => c.result === "fail") ?? open.find((c) => c.result === "unclear" && c.id !== "history") ?? open.find((c) => c.result === "unclear") ?? open[0];
-    const lane: Lane = closed ? "done" : open.some((c) => c.result === "fail") ? "needs_you" : open.length ? "quick_look" : "ready";
-    const question = closed ? null : possible[0];
+    const refused = verdict === "suspicious", kept = closed && (!warned || verdict) ? closed : null;
+    const open = checks.filter((c) => c.result !== "pass" && !(c.id === "currency" && currency) && !(c.id === "duplicate" && settled("duplicate") === "separate") && !(PAYMENT.includes(c.id) && verdict === "genuine"));
+    const first = open.find((c) => c.result === "fail" && PAYMENT.includes(c.id)) ?? open.find((c) => c.result === "fail") ?? open.find((c) => c.result === "unclear" && c.id !== "history") ?? open.find((c) => c.result === "unclear") ?? open[0];
+    const lane: Lane = refused || kept ? "done" : open.some((c) => c.result === "fail") ? "needs_you" : open.length ? "quick_look" : "ready";
+    const question = refused || kept ? null : possible[0];
     const last = newestFirst([...mine.values()].filter((a) => a.answer !== "undone"))[0];
     return [{
       doc, lane, checks, evidence: decision.evidence as unknown as AgentEvidence, checkedAt: decision.created_at, question, currency,
-      reason: closed ? doneText(closed, settled(closed)!, confirmationOf({ checks })) : first?.reason ?? "Every check passed.",
-      asking: lane === "needs_you" && !(["currency", "duplicate", "correct", "unreadable"] as const).some((q) => said(q) === "not_sure"),
+      reason: refused ? "You said this looks wrong. Don't pay it." : kept ? doneText(kept, settled(kept)!, confirmationOf({ checks })) : first?.reason ?? "Every check passed.",
+      asking: lane === "needs_you" && !(question === "payment" ? (["payment"] as const) : (["currency", "duplicate", "correct", "unreadable"] as const)).some((q) => said(q) === "not_sure"),
       answered: last ? { question: last.question as Question, answer: last.answer } : null,
     }];
   });
-  return items.sort((a, b) => (a.doc.last_seen_at < b.doc.last_seen_at ? 1 : -1));
+  const urgent = (i: AgentItem) => Number(i.question === "payment");
+  return items.sort((a, b) => urgent(b) - urgent(a) || (a.doc.last_seen_at < b.doc.last_seen_at ? 1 : -1));
 }
 
 export const LANES: Record<Lane, { title: string; about: string }> = {
@@ -104,6 +111,10 @@ export const dateOf = (iso: string | null) =>
 
 export function questionText(item: AgentItem): string {
   const { doc } = item, who = nameOf(doc), when = dateOf(doc.document_date);
+  if (item.question === "payment") {
+    const why = item.checks.filter((c) => PAYMENT.includes(c.id) && c.result === "fail").map((c) => c.reason).join(" ");
+    return `${who}, ${amountOf(item)}. ${why} Before you pay, ring ${doc.vendor ?? "the supplier"} on a number you already have, not one from this document. Is it genuine?`;
+  }
   const confirmation = confirmationOf(item);
   if (item.question === "unreadable" && confirmation) return `${confirmation} Is that right?`;
   // What a different AI read, when that isn't the same.
@@ -119,6 +130,11 @@ export function questionText(item: AgentItem): string {
 
 /** What is said back after an answer: only what really happened. */
 export function afterAnswer(item: AgentItem, question: Question, answer: string, exportsUpdated: number): string {
+  if (question === "payment") {
+    if (answer === "genuine") return "Thanks. I'll trust these details from now on.";
+    if (answer === "suspicious") return "Noted. Don't pay it. I haven't deleted or stopped anything, so also remove it from your sheet, and from Xero or QuickBooks if it's there.";
+    return "Fine. I've left the warning in place. Don't pay it until you've checked.";
+  }
   if (answer === "not_sure") return "Fine. I've left it where it is and won't keep asking.";
   if (question === "currency") return exportsUpdated
     ? `Saved as ${answer}, in Analytics too. It goes out with the next nightly export. If your review queue is on, approve it there first.`

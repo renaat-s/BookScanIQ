@@ -6,6 +6,7 @@ import { corsHeadersFor } from "../_shared/cors.ts";
 import { type ApprovedEntry, flowOf, isoDate, kindOf, type OtherDocument, type Purchase, receivedAt, RECORDS, RULES_VERSION, runChecks } from "../_shared/agent-checks.ts";
 import { entryType, parseMoney, statedCurrency } from "../_shared/export-rules.ts";
 import { findPhotos, type PhotoFile, type PhotoResult } from "../_shared/drive-photos.ts";
+import { accountsIn, announcesChange, guard, seal } from "../_shared/payment-guard.ts";
 import { fingerprint, readAll, type SecondResult } from "../_shared/second-reader.ts";
 
 const MAX_DOCUMENTS = 500, MAX_TEXT = 20000;
@@ -38,7 +39,8 @@ Deno.serve(async (req) => {
       // Without a file in Drive there is nothing to point back to. The same file twice in one scan is one document.
       if (!fileId || raw.has(fileId)) continue;
       raw.set(fileId, d);
-      texts.set(fileId, String(d.text ?? "").trim().slice(0, MAX_TEXT));
+      const words = String(d.text ?? "").trim().slice(0, MAX_TEXT);
+      texts.set(fileId, words);
       rows.push({
         user_id: userId, drive_file_id: fileId, source: body.source === "upload" ? "upload" : "email",
         gmail_message_id: text(d.messageId), sender: text(d.sender), filename: text(d.filename),
@@ -46,6 +48,7 @@ Deno.serve(async (req) => {
         vendor: d.vendor === "Unknown Vendor" ? null : text(d.vendor), invoice_number: d.number === "N/A" ? null : text(d.number),
         amount: parseMoney(d.amount), currency: statedCurrency(d.amount, defaultCurrency), tax_amount: parseMoney(d.tax),
         document_date: isoDate(d.date), entry_type: entryType(d.type), category: text(d.category), refund: d.refund === true, last_seen_at: now,
+        bank_accounts: words ? await seal(accountsIn(words), secret, userId) : null, announces_new_bank: announcesChange(words),
       });
     }
     if (!rows.length) return json({ recorded: 0 });
@@ -61,11 +64,14 @@ Deno.serve(async (req) => {
     };
     const { error: saveError } = await admin.from("documents").upsert(rows, { onConflict: "user_id,drive_file_id" });
     if (saveError) throw saveError;
-    const [documents, invoices, ledger, answers] = await Promise.all([
-      page("documents", "id, drive_file_id, vendor, invoice_number, amount, currency, document_date, entry_type, refund, gmail_message_id, created_at"),
+    const [documents, invoices, ledger, answers, payments, owner] = await Promise.all([
+      page("documents", "id, drive_file_id, vendor, invoice_number, amount, currency, document_date, entry_type, refund, gmail_message_id, created_at, sender, kind, bank_accounts, announces_new_bank"),
       page("invoices", "id, file_id, invoice_vendor, invoice_number, invoice_total, invoice_date, invoice_type"),
       page("ledger_entries", "id, vendor, amount, currency", (q) => q.eq("review_status", "approved").not("reviewed_at", "is", null)),
       page("agent_answers", "id, document_id, answer, created_at", (q) => q.eq("question", "correct")),
+      page("agent_answers", "id, document_id, answer, created_at", (q) => q.eq("question", "payment")),
+      // Only to recognise documents people forward to themselves.
+      admin.auth.admin.getUserById(userId).then((r) => r.data?.user?.email ?? null, () => null),
     ]);
     const known = new Map(documents.map((d) => [d.drive_file_id, d]));
     const ids = rows.map((r) => known.get(r.drive_file_id as string)!.id), past: Record<string, any>[] = [];
@@ -118,6 +124,15 @@ Deno.serve(async (req) => {
     // Photos are large, so only a few are held in memory at once.
     for (const results of await Promise.all([readAll(unread, ask), readAll(photos, ask, { together: 3 })])) for (const [fileId, result] of results) second.set(fileId, result);
 
+    // Payment Guard looks at everything recorded so far, not just this scan.
+    const kindRead = (fileId: string) => { const s = second.get(fileId); return s && typeof s === "object" ? s.kind : null; };
+    const verdicts = newest(payments);
+    const guarded = guard(documents.map((d) => ({
+      fileId: d.drive_file_id, vendor: d.vendor, sender: d.sender, at: receivedAt(d.gmail_message_id) ?? Date.parse(d.created_at),
+      purchase: flowOf(d.refund, d.entry_type) === "purchase" && d.kind !== "credit", accounts: d.bank_accounts, announces: d.announces_new_bank, kind: d.kind ?? kindRead(d.drive_file_id),
+      photo: raw.has(d.drive_file_id) && !texts.get(d.drive_file_id), answer: verdicts.get(d.id)?.answer,
+    })), owner);
+
     const lanes = { ready: 0, quick_look: 0, needs_you: 0 }, decisions: Record<string, unknown>[] = [];
     for (const row of rows) {
       const fileId = row.drive_file_id as string, me = known.get(fileId)!, d = raw.get(fileId)!;
@@ -128,7 +143,7 @@ Deno.serve(async (req) => {
       const { lane, checks, evidence } = runChecks({
         fileId, vendor: row.vendor as string | null, number: row.invoice_number as string | null, amountText: text(d.amount), taxText: text(d.tax),
         date: row.document_date as string | null, type: entryType(d.type), refund: row.refund as boolean, kind: row.kind as string | null, text: texts.get(fileId)!, receivedAt: receivedAt(d.messageId), second: second.get(fileId),
-      }, { others: [...earlier, ...older], purchases, approved, defaultCurrency, today: now.slice(0, 10) });
+      }, { guarded: guarded.get(fileId), others: [...earlier, ...older], purchases, approved, defaultCurrency, today: now.slice(0, 10) });
       const reading = second.get(fileId);
       const saved: Record<string, unknown> = reading && typeof reading === "object" ? { ...evidence, second_read: { value: prints.get(fileId), quote: null, reading } } : evidence;
       lanes[lane]++;
