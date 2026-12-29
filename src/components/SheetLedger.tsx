@@ -25,7 +25,7 @@ interface SheetResp {
 const PAGE_SIZE = 25;
 
 // Heuristics: detect money / date / status cells for nicer rendering
-const moneyRx = /^-?[$€£¥]?\s?-?\d[\d,]*\.?\d*\s?(USD|EUR|GBP|CAD|AUD)?$/i;
+const moneyRx = /^-?(?:[A-Z]{0,3}\p{Sc})?\s?-?\d[\d,]*\.?\d*\s?(?:\p{Sc}|[A-Z]{3})?$/iu;
 const isMoney = (v: string) => !!v && moneyRx.test(v.trim()) && /[\d.]/.test(v);
 const statusColor = (v: string) => {
   const s = v.trim().toLowerCase();

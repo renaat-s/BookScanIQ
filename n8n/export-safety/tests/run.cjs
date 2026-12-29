@@ -344,6 +344,26 @@ const set = (o) => fetch(base + "/set", { method: "POST", body: JSON.stringify(o
       await sql("alter table agent_answers rename to answers_hidden"); const plain = await top(); await sql("alter table answers_hidden rename to agent_answers");
       ok("if answers can't be read, the top boxes still show totals", lines(plain) === "expense 1 GBP,expense 20 GBP,expense 6 USD,expense 9 GBP,income 50 GBP", plain);
 
+      // "Auto-convert currencies".
+      const won = now(7010, "₩ 33,200"), pick = (to) => as("authenticated", USER, "update profiles set convert_to = " + (to ? "'" + to + "'" : "null") + " where user_id = '" + USER + "'");
+      const kept = async (n) => { const e = (await sql("select amount::float8 a, currency c, currency_assumed q, display_to t, display_from f, display_rate::float8 r from ledger_entries where vendor = $1", ["Shop " + n]))[0]; return e && [e.a, e.c, e.q, e.f, e.t, e.r].join(); };
+      await set({ sheet: [head, now(1), won, now(7005, "$6.00 USD")] });
+      await sync();
+      ok("won is read as won, and stays apart by default", (await kept(7010)) === "33200,KRW,false,,," && lines(await top()) === "expense 1 GBP,expense 33200 KRW,expense 6 USD", [await kept(7010), lines(await top())]);
+      ok("a user can choose a currency for themselves only, and only a real code", (await pick("GBP")).rowCount === 1 && Boolean((await pick("pounds")).error) && (await as("authenticated", USER, "update profiles set convert_to = 'USD' where user_id = '" + OTHER + "'")).rowCount === 0, "");
+      ok("the top boxes convert even before Analytics has", lines(await top()) === "expense 1 GBP,expense 66.4 GBP,expense 3 GBP", lines(await top()));
+      await set({ fault: { fx: true } });
+      const noRates = await sync();
+      ok("without rates the update still works, and the top boxes keep each currency", !noRates.error && (await kept(7010)) === "33200,KRW,false,,," && lines(await top()) === "expense 1 GBP,expense 33200 KRW,expense 6 USD", [noRates, await kept(7010)]);
+      await set({ fault: {} }); await sync();
+      ok("the rate is stored beside the original, which doesn't change", (await kept(7010)) === "33200,KRW,false,KRW,GBP,0.002" && (await kept(7005)) === "6,USD,false,USD,GBP,0.5" && (await kept(1)).endsWith("GBP,false,,,"), [await kept(7010), await kept(7005), await kept(1)]);
+      await set({ fault: { fx: true } });
+      ok("a stored rate is used again without asking", lines(await top()) === "expense 1 GBP,expense 66.4 GBP,expense 3 GBP", lines(await top()));
+      await set({ fault: {} }); await pick("USD"); await sync();
+      ok("choosing another currency converts from the originals", (await kept(7010)) === "33200,KRW,false,KRW,USD,0.004" && lines(await top()) === "expense 2 USD,expense 132.8 USD,expense 6 USD", [await kept(7010), lines(await top())]);
+      await pick(null);
+      ok("switching it off brings every currency back", lines(await top()) === "expense 1 GBP,expense 33200 KRW,expense 6 USD", lines(await top()));
+
       // Two timer runs at the same moment.
       globalThis.Deno = { env: { get: (k) => ({ CRON_SECRET: "c", N8N_BACKFILL_WEBHOOK_URL: base + "/none" })[k] }, serve: (h) => { globalThis.timer = h; } };
       require(T + "/run-scheduled-scans.cjs");

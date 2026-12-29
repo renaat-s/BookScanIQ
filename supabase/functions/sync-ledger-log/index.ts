@@ -2,8 +2,10 @@
 // public.ledger_entries table so historical analytics survive sheet edits.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { corsHeadersFor } from "../_shared/cors.ts";
-import { answeredCurrencies, detectCurrency, extractDriveFileId } from "../_shared/entry-currency.ts";
+import { statedCurrency } from "../_shared/currencies.ts";
+import { answeredCurrencies, extractDriveFileId } from "../_shared/entry-currency.ts";
 import { publicMessage, UserError } from "../_shared/errors.ts";
+import { chosenCurrency, saveRates } from "../_shared/exchange.ts";
 import { settleLedger } from "../_shared/export-record.ts";
 import { sheetAmount, sheetRange } from "../_shared/export-rules.ts";
 
@@ -232,12 +234,12 @@ Deno.serve(async (req) => {
       const typeRaw = (r[colIdx.type] ?? "").toString().toLowerCase();
       const amountRaw = r[colIdx.amount];
       const amt = parseNum(amountRaw);
-      const statedCurrency = detectCurrency(amountRaw);
+      const stated = statedCurrency(amountRaw, defaultCurrency);
       const vendor = colIdx.vendor >= 0 ? String(r[colIdx.vendor] ?? "").trim() : "";
       const link = colIdx.link >= 0 ? r[colIdx.link] : null;
       const fileId = extractDriveFileId(link);
       // Currency comes from the raw amount string, then from the user's own answer; fall back to the user default.
-      const currency = statedCurrency ?? answered.get(fileId ?? "") ?? defaultCurrency;
+      const currency = stated ?? answered.get(fileId ?? "") ?? defaultCurrency;
 
       const isUncategorized = r.some((c) => (c ?? "").toString().trim().toLowerCase() === "uncategorized");
       let type: "income" | "expense" | "uncategorized" = "uncategorized";
@@ -279,7 +281,7 @@ Deno.serve(async (req) => {
         vendor: vendor || null,
         currency,
         // The sheet doesn't say, whatever the user answered: the export has its own record of that answer.
-        currency_assumed: statedCurrency === null,
+        currency_assumed: stated === null,
         invoice_number: colIdx.number >= 0 ? String(r[colIdx.number] ?? "").trim() || null : null,
         document_type: fileTypeFromRow(r),
         drive_file_id: fileId,
@@ -340,6 +342,9 @@ Deno.serve(async (req) => {
         if (error) throw new Error(`answered currency error: ${error.message}`);
       }
     }
+
+    // For "Auto-convert currencies". Without a rate an entry is simply shown in its own currency.
+    await chosenCurrency(admin, user.id).then((to) => (to ? saveRates(admin, user.id, to) : undefined)).catch((e) => console.error("exchange rates failed", e));
 
     // Documents a scan already sent to Xero / QuickBooks must not look unsent here.
     await settleLedger(admin, user.id).catch((e) => console.error("settleLedger failed", e));

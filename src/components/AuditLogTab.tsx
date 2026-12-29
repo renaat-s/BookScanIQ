@@ -11,7 +11,9 @@ import {
   Download, Loader2, ShieldCheck, Search, RefreshCw, Sparkles, Receipt,
   BookOpen,
 } from "lucide-react";
-import { useLedgerLog } from "@/hooks/useLedgerLog";
+import { useConvertTo } from "@/hooks/useConvertTo";
+import { shownEntry, useLedgerLog } from "@/hooks/useLedgerLog";
+import { OriginalAmount } from "@/components/CurrencyAmounts";
 import { formatMoney } from "@/lib/currency";
 import { fileTypeBadgeClass, fileTypeLabel } from "@/lib/file-type";
 
@@ -209,7 +211,9 @@ const AuditLogTab = () => {
 };
 
 const LedgerLogCard = () => {
-  const { entries, loading, syncing, sync } = useLedgerLog();
+  const { entries: log, loading, syncing, sync } = useLedgerLog();
+  const { convertTo } = useConvertTo();
+  const entries = useMemo(() => log.map((e) => shownEntry(e, convertTo)), [log, convertTo]);
   const [query, setQuery] = useState("");
 
   const filtered = useMemo(() => {
@@ -307,7 +311,7 @@ const LedgerLogCard = () => {
                         {e.type}
                       </Badge>
                     </td>
-                    <td className="p-2 text-right tabular-nums font-medium">{formatMoney(e.amount, e.currency)}</td>
+                    <td className="p-2 text-right tabular-nums font-medium">{formatMoney(e.amount, e.currency)}<OriginalAmount original={e.original} /></td>
                     <td className="p-2">
                       {e.verified_present ? (
                         <span className="text-xs text-muted-foreground">In sheet</span>

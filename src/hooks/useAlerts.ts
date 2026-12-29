@@ -68,11 +68,11 @@ export function useAlerts() {
     setDismissed(new Set());
   }, [user]);
 
-  /** The currency each document is in, by Drive file, with the user's own answers included. */
-  const currencies = useMemo(() => new Map(entries.flatMap((e) => (e.drive_file_id && e.currency ? [[e.drive_file_id, e.currency] as const] : []))), [entries]);
+  /** Each document's ledger entry, by Drive file: its currency, with the user's own answers included, and its exchange rate. */
+  const byFile = useMemo(() => new Map(entries.flatMap((e) => (e.drive_file_id && e.currency ? [[e.drive_file_id, e] as const] : []))), [entries]);
 
   return {
-    currencies,
+    byFile,
     duplicates,
     anomalies,
     total: duplicates.length + anomalies.length,

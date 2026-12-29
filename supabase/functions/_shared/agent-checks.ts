@@ -4,7 +4,7 @@ import { type EntryType, firstWord, parseMoney, statedCurrency } from "./export-
 import type { SecondResult } from "./second-reader.ts";
 
 /** Raise this whenever a check changes, so old and new results are never mixed up when measuring. */
-export const RULES_VERSION = 5;
+export const RULES_VERSION = 6;
 
 /** AgentAssist settings under which documents are recorded: silently, or shown to the user. */
 export const RECORDS = (mode: unknown) => mode === "shadow" || mode === "on";
@@ -80,9 +80,9 @@ interface Figure { value: number; at: number; length: number; money: boolean }
 /** Every figure printed in the text that can only mean one amount. */
 function figures(text: string): Figure[] {
   const found: Figure[] = [];
-  for (const m of text.matchAll(/(?<![\p{L}\d.,/-])(?:[A-Z]{0,3}\s?[£$€¥₹]\s?)?\d(?:[\d.,'’]*\d)?(?![\d/])/gu)) {
+  for (const m of text.matchAll(/(?<![\p{L}\d.,/-])(?:[A-Z]{0,3}\s?\p{Sc}\s?)?\d(?:[\d.,'’]*\d)?(?![\d/])/gu)) {
     const value = parseMoney(m[0]);
-    if (value !== null) found.push({ value, at: m.index!, length: m[0].length, money: /[£$€¥₹]|[.,]\d{2}$/.test(m[0]) });
+    if (value !== null) found.push({ value, at: m.index!, length: m[0].length, money: /\p{Sc}|[.,]\d{2}$/u.test(m[0]) });
   }
   return found;
 }
@@ -131,7 +131,7 @@ function confirmedPurchase(d: ReadDocument, text: string, purchases: Purchase[])
     && [p.receivedAt, p.date && Date.parse(p.date)].some((at) => at && Math.abs(at - d.receivedAt!) <= NEAR * 86400000));
   if (near.length !== 1) return null;
   // A price it does print has to be the price of that purchase.
-  const prices = figures(words).filter((f) => /[£$€¥₹]/.test(words.slice(f.at, f.at + f.length)));
+  const prices = figures(words).filter((f) => /\p{Sc}/u.test(words.slice(f.at, f.at + f.length)));
   return prices.length && !prices.some((f) => same(f.value, near[0].amount)) ? null : near[0];
 }
 const money = (p: { amount: number; currency: string | null }) => (p.currency ? new Intl.NumberFormat("en-GB", { style: "currency", currency: p.currency }).format(p.amount) : p.amount.toFixed(2));

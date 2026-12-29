@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
+import { shownIn, type Shown, type StoredRate } from "@/lib/currency";
 import { fetchAll } from "@/lib/fetch-all";
 import { LEDGER_UPDATED } from "@/lib/ledger-refresh";
 
-export interface LedgerEntry {
+export interface LedgerEntry extends StoredRate {
   id: string;
   entry_date: string | null;
   month: string;
@@ -17,9 +18,16 @@ export interface LedgerEntry {
   source: string;
   verified_present: boolean;
   created_at: string;
-  currency: string | null;
   exchange_rate: number | null;
+  /** Only on entries made by `shownEntry`: what was printed, when it is shown in another currency. */
+  original?: Shown["original"];
 }
+
+/** An entry as the user wants to see it. */
+export const shownEntry = (e: LedgerEntry, to: string | null): LedgerEntry => {
+  const { original, ...money } = shownIn(Number(e.amount), e.currency, to, e);
+  return original ? { ...e, ...money, original } : e;
+};
 
 interface UseLedgerLogOptions {
   autoSync?: boolean;

@@ -6,6 +6,11 @@
  * with that same currency — never a hardcoded GBP/USD.
  */
 
+import { CURRENCY_CODES } from "../../supabase/functions/_shared/currencies";
+
+/** Reads the currency printed with an amount. The server uses the same rules, so they can't disagree. */
+export { statedCurrency } from "../../supabase/functions/_shared/currencies";
+
 const FALLBACK_CURRENCY = "USD";
 
 export const normalise = (currency?: string | null): string => {
@@ -23,8 +28,8 @@ export function formatMoney(
   return value.toLocaleString(undefined, {
     style: "currency",
     currency: normalise(currency),
-    minimumFractionDigits: opts.minimumFractionDigits ?? 2,
-    maximumFractionDigits: opts.maximumFractionDigits ?? 2,
+    // Unless asked otherwise, as many decimals as the currency has: none for won or yen.
+    ...opts,
   });
 }
 
@@ -124,12 +129,36 @@ export function sumByCurrency(entries: Array<{ amount: number; currency?: string
   return amountsOf(totalsByCurrency(entries.map((e) => ({ type: "income", amount: e.amount, currency: e.currency }))), "income");
 }
 
-/** Currency of an amount as printed on a document ("£6.66" -> GBP); null when it doesn't say. */
-export function currencyFromText(text?: string | null): string | null {
-  const s = text || "";
-  const code = s.match(/\b(GBP|USD|EUR|AUD|CAD|ZAR|JPY|CHF|NZD|SEK|NOK|DKK|INR|PLN|CNY)\b/i);
-  if (code) return code[1].toUpperCase();
-  const symbols: Record<string, string> = { "£": "GBP", "€": "EUR", $: "USD", "¥": "JPY", "₹": "INR" };
-  for (const [symbol, iso] of Object.entries(symbols)) if (s.includes(symbol)) return iso;
-  return null;
+/** Every currency that can be chosen, the common ones first. */
+const COMMON = ["GBP", "USD", "EUR", "AUD", "CAD", "NZD", "JPY", "CHF", "INR", "ZAR"];
+const names = new Intl.DisplayNames(["en-GB"], { type: "currency" });
+export const currencyName = (code: string): string => names.of(code) ?? code;
+/** As in a sentence: "British pounds", "South Korean won". */
+export const currencyWords = (code: string): string =>
+  new Intl.NumberFormat("en-GB", { style: "currency", currency: code, currencyDisplay: "name" }).formatToParts(2).find((p) => p.type === "currency")?.value ?? code;
+export const CURRENCIES: string[] = [
+  ...COMMON,
+  ...CURRENCY_CODES.filter((c) => !COMMON.includes(c)).sort((a, b) => currencyName(a).localeCompare(currencyName(b))),
+];
+
+/** What the server stored for showing an entry in another currency. */
+export interface StoredRate {
+  currency: string | null;
+  display_from: string | null;
+  display_to: string | null;
+  display_rate: number | null;
+  display_rate_date: string | null;
+}
+export interface Shown {
+  amount: number;
+  currency: string | null;
+  /** Set when the amount was converted. */
+  original?: { amount: number; currency: string; rateDate: string | null };
+}
+
+/** An amount in the chosen currency. Without a rate for it, or without a choice, it stays in its own. */
+export function shownIn(amount: number, currency: string | null, to: string | null, stored?: StoredRate | null): Shown {
+  const rate = Number(stored?.display_rate);
+  if (!to || !currency || currency === to || stored?.display_to !== to || stored.display_from !== currency || !(rate > 0)) return { amount, currency };
+  return { amount: Math.round(amount * rate * 100) / 100, currency: to, original: { amount, currency, rateDate: stored.display_rate_date } };
 }

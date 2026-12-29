@@ -37,8 +37,9 @@ import { CheckCircle2, AlertCircle, XCircle } from "lucide-react";
 import { useAlerts } from "@/hooks/useAlerts";
 import { canUseAdvancedAnalytics } from "@/lib/stripe-plans";
 import { fetchAll } from "@/lib/fetch-all";
-import { Amounts, CurrencyPicker, type Amount } from "@/components/CurrencyAmounts";
-import { amountsOf, currencyFromText, dominantCurrency, formatMoney as formatCurrency, makeAxisFormatter, totalsByCurrency } from "@/lib/currency";
+import { Amounts, CurrencyPicker, OriginalAmount, type Amount } from "@/components/CurrencyAmounts";
+import { useConvertTo } from "@/hooks/useConvertTo";
+import { amountsOf, currencyWords, dominantCurrency, formatMoney as formatCurrency, makeAxisFormatter, shownIn, statedCurrency, totalsByCurrency } from "@/lib/currency";
 import { LEDGER_UPDATED } from "@/lib/ledger-refresh";
 const AlertsTab = lazy(() => import("@/components/alerts/AlertsTab"));
 const ExportIssues = lazy(() =>
@@ -112,7 +113,8 @@ const Dashboard = () => {
   const navigate = useNavigate();
   const guard = useDirectoryGuard();
   const { lowCog } = useLowCogMode();
-  const { duplicates: alertDuplicates, anomalies: alertAnomalies, currencies: ledgerCurrencies } = useAlerts();
+  const { duplicates: alertDuplicates, anomalies: alertAnomalies, byFile } = useAlerts();
+  const { convertTo } = useConvertTo();
   const alertCount =
     alertDuplicates.length +
     (subscription.isDeveloper || canUseAdvancedAnalytics(subscription.tier)
@@ -212,31 +214,36 @@ const Dashboard = () => {
   };
 
   // A document's own currency: printed on it, else the ledger's (which knows the user's answers), else the usual one.
+  // It is then shown in the chosen currency, if there is one.
   const usualCurrency = useMemo(
-    () => liveStats?.usualCurrency || dominantCurrency(invoices.map((i) => ({ currency: currencyFromText(i.invoice_total) }))),
+    () => liveStats?.usualCurrency || dominantCurrency(invoices.map((i) => ({ currency: statedCurrency(i.invoice_total) }))),
     [invoices, liveStats]
   );
-  const currencyOf = useCallback(
-    (inv: Invoice) => currencyFromText(inv.invoice_total) ?? ledgerCurrencies.get(inv.file_id ?? "") ?? usualCurrency,
-    [ledgerCurrencies, usualCurrency]
+  const moneyOf = useCallback(
+    (inv: Invoice) => {
+      const entry = byFile.get(inv.file_id ?? "");
+      return shownIn(parseAmount(inv.invoice_total), statedCurrency(inv.invoice_total, usualCurrency) ?? entry?.currency ?? usualCurrency, convertTo, entry);
+    },
+    [byFile, usualCurrency, convertTo]
   );
   const totalsOf = useCallback(
     (list: Invoice[]) => totalsByCurrency(list.map((i) => ({
       type: (i.invoice_type || "").toLowerCase() === "income" ? "income" : "expense",
-      amount: parseAmount(i.invoice_total),
-      currency: currencyOf(i),
+      ...moneyOf(i),
     })).filter((i) => i.amount)),
-    [currencyOf]
+    [moneyOf]
   );
   // The charts show one currency at a time: amounts in different currencies can't be added together.
   const currencies = useMemo(() => totalsOf(invoices).map((t) => t.currency), [invoices, totalsOf]);
   const [chosenCurrency, setChosenCurrency] = useState<string | null>(null);
   const currency = chosenCurrency && currencies.includes(chosenCurrency) ? chosenCurrency : currencies[0] ?? usualCurrency;
-  const shown = useMemo(() => invoices.filter((i) => currencyOf(i) === currency), [invoices, currencyOf, currency]);
+  const shown = useMemo(() => invoices.filter((i) => moneyOf(i).currency === currency), [invoices, moneyOf, currency]);
   const formatMoney = (n: number, code = currency) =>
     formatCurrency(n, code, { minimumFractionDigits: 0, maximumFractionDigits: 0 });
   const formatAxisMoney = useMemo(() => makeAxisFormatter(currency), [currency]);
   const formatMoneyFull = (n: number, code = currency) => formatCurrency(n, code);
+
+  const selectedMoney = selected?.invoice_total ? moneyOf(selected) : null;
 
   const categories = useMemo(
     () => Array.from(new Set(invoices.map((i) => i.invoice_category).filter(Boolean))) as string[],
@@ -282,7 +289,7 @@ const Dashboard = () => {
     let countThis = 0, countLast = 0;
 
     invoices.forEach((i) => {
-      const amt = parseAmount(i.invoice_total);
+      const amt = moneyOf(i).amount;
       const isIncome = (i.invoice_type || "").toLowerCase() === "income";
 
       const created = new Date(i.created_at);
@@ -317,7 +324,7 @@ const Dashboard = () => {
       expenseDelta: pct(expenseThis, expenseLast),
       netDelta: pct(incomeThis - expenseThis, incomeLast - expenseLast),
     };
-  }, [invoices, thisMonthKey, lastMonthKey, totalsOf]);
+  }, [invoices, thisMonthKey, lastMonthKey, totalsOf, moneyOf]);
 
   const boxTotals = useMemo(() => (liveStats ? totalsByCurrency(liveStats.entries) : stats.totals), [liveStats, stats]);
   const boxes = {
@@ -331,13 +338,13 @@ const Dashboard = () => {
     const map = new Map<string, number>();
     shown.forEach((i) => {
       const key = i.invoice_category || "Uncategorized";
-      map.set(key, (map.get(key) || 0) + parseAmount(i.invoice_total));
+      map.set(key, (map.get(key) || 0) + moneyOf(i).amount);
     });
     return Array.from(map.entries())
       .map(([name, value]) => ({ name, value }))
       .sort((a, b) => b.value - a.value)
       .slice(0, 8);
-  }, [shown]);
+  }, [shown, moneyOf]);
 
   const categoryTotal = useMemo(() => byCategory.reduce((s, c) => s + c.value, 0), [byCategory]);
 
@@ -351,7 +358,7 @@ const Dashboard = () => {
         key, label, income: 0, expense: 0,
         ts: new Date(d.getFullYear(), d.getMonth(), 1).getTime(),
       };
-      const amt = parseAmount(i.invoice_total);
+      const amt = moneyOf(i).amount;
       if ((i.invoice_type || "").toLowerCase() === "income") cur.income += amt;
       else cur.expense += amt;
       map.set(key, cur);
@@ -360,19 +367,19 @@ const Dashboard = () => {
       .sort((a, b) => a.ts - b.ts)
       .slice(-6)
       .map((m) => ({ ...m, net: m.income - m.expense }));
-  }, [shown]);
+  }, [shown, moneyOf]);
 
   const topVendors = useMemo(() => {
     const map = new Map<string, { name: string; total: number; count: number }>();
     shown.forEach((i) => {
       const name = i.invoice_vendor || "Unknown";
       const cur = map.get(name) || { name, total: 0, count: 0 };
-      cur.total += parseAmount(i.invoice_total);
+      cur.total += moneyOf(i).amount;
       cur.count += 1;
       map.set(name, cur);
     });
     return Array.from(map.values()).sort((a, b) => b.total - a.total).slice(0, 6);
-  }, [shown]);
+  }, [shown, moneyOf]);
 
   const recent = useMemo(() => invoices.slice(0, 5), [invoices]);
   const lastSyncAt = invoices[0]?.created_at || null;
@@ -391,12 +398,12 @@ const Dashboard = () => {
     latestRun.forEach((i) => {
       const name = i.invoice_vendor || "Unknown";
       const cur = map.get(name) || { name, total: 0, count: 0 };
-      cur.total += parseAmount(i.invoice_total);
+      cur.total += moneyOf(i).amount;
       cur.count += 1;
       map.set(name, cur);
     });
     return Array.from(map.values());
-  }, [latestRun]);
+  }, [latestRun, moneyOf]);
 
   const toggleSort = (k: SortKey) => {
     if (sortKey === k) setSortDir(sortDir === "asc" ? "desc" : "asc");
@@ -608,6 +615,7 @@ const Dashboard = () => {
                     </div>
                     <TipsCard />
                   </div>
+                  {convertTo && <p className="text-sm text-muted-foreground">Shown in {currencyWords(convertTo)}, at the exchange rate for each document's date.</p>}
                   <CurrencyPicker currencies={currencies} value={currency} onChange={setChosenCurrency} />
                   <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
                     {/* Cashflow */}
@@ -711,6 +719,7 @@ const Dashboard = () => {
                           <ul className="divide-y">
                             {recent.map((inv) => {
                               const isIncome = (inv.invoice_type || "").toLowerCase() === "income";
+                              const money = moneyOf(inv);
                               return (
                                 <li key={inv.id}>
                                   <button
@@ -724,8 +733,9 @@ const Dashboard = () => {
                                         {inv.invoice_category || "Uncategorized"}, {relativeTime(inv.created_at)}
                                       </span>
                                     </span>
-                                    <span className={`shrink-0 text-sm font-semibold tabular-nums ${isIncome ? "text-success" : ""}`}>
-                                      {isIncome ? "+" : "−"}{formatMoney(parseAmount(inv.invoice_total), currencyOf(inv))}
+                                    <span className={`shrink-0 text-right text-sm font-semibold tabular-nums ${isIncome ? "text-success" : ""}`}>
+                                      {isIncome ? "+" : "−"}{formatMoney(money.amount, money.currency ?? currency)}
+                                      <OriginalAmount original={money.original} />
                                     </span>
                                   </button>
                                 </li>
@@ -816,8 +826,14 @@ const Dashboard = () => {
                 <div className="p-4 rounded-lg border bg-muted/50">
                   <div className="text-sm text-muted-foreground">Total</div>
                   <div className="text-3xl font-semibold tabular-nums text-foreground mt-1">
-                    {selected.invoice_total ? formatMoneyFull(parseAmount(selected.invoice_total), currencyOf(selected)) : "-"}
+                    {selectedMoney ? formatMoneyFull(selectedMoney.amount, selectedMoney.currency ?? currency) : "-"}
                   </div>
+                  {selectedMoney?.original && (
+                    <div className="mt-1 text-sm text-muted-foreground">
+                      Converted from {formatMoneyFull(selectedMoney.original.amount, selectedMoney.original.currency)}
+                      {selectedMoney.original.rateDate && ` at the exchange rate for ${new Date(selectedMoney.original.rateDate + "T00:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })}`}
+                    </div>
+                  )}
                 </div>
                 <div className="grid grid-cols-2 gap-4 text-sm">
                   <Field label="Date" value={selected.invoice_date} />

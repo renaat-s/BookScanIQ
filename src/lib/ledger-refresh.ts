@@ -6,6 +6,16 @@ export const LEDGER_UPDATED = "bookscaniq:ledger-updated";
 const PAUSE = 2000;
 let timer: ReturnType<typeof setTimeout> | undefined;
 
+/** Brings the ledger up to date now. False when that failed. */
+export async function updateLedgerNow(): Promise<boolean> {
+  clearTimeout(timer);
+  const { data, error } = await supabase.functions.invoke("sync-ledger-log", { method: "POST", body: { force: true } });
+  if (error) console.error("Couldn't update the ledger", error);
+  // Also after a failure: a changed setting has to show.
+  window.dispatchEvent(new Event(LEDGER_UPDATED));
+  return !error && !data?.error;
+}
+
 /**
  * After a currency answer. The server decides which currency each entry gets, so there is one rule for it.
  * If this fails, the next time Analytics is opened does the same.

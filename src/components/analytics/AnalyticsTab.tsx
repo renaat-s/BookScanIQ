@@ -2,21 +2,26 @@ import { useMemo } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { canUseAdvancedAnalytics } from "@/lib/stripe-plans";
 import { useScanUsage } from "@/hooks/useScanUsage";
-import { useLedgerLog } from "@/hooks/useLedgerLog";
+import { useConvertTo } from "@/hooks/useConvertTo";
+import { shownEntry, useLedgerLog } from "@/hooks/useLedgerLog";
 import { countedEntries } from "@/lib/ledger";
+import { currencyWords } from "@/lib/currency";
 import BasicAnalytics from "./BasicAnalytics";
 import AdvancedAnalytics from "./AdvancedAnalytics";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Loader2, Lock, RefreshCw, Sparkles } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 
 const AnalyticsTab = () => {
   const { subscription } = useAuth();
   const navigate = useNavigate();
   const usage = useScanUsage();
   const { entries: log, loading, syncing, sync } = useLedgerLog();
-  const entries = useMemo(() => countedEntries(log), [log]);
+  const { convertTo } = useConvertTo();
+  const entries = useMemo(() => countedEntries(log).map((e) => shownEntry(e, convertTo)), [log, convertTo]);
+  const currencies = useMemo(() => new Set(entries.map((e) => e.currency).filter(Boolean)), [entries]);
+  const unconverted = useMemo(() => (convertTo ? entries.filter((e) => e.currency && e.currency !== convertTo).length : 0), [entries, convertTo]);
 
   const advanced = subscription.isDeveloper || canUseAdvancedAnalytics(subscription.tier);
 
@@ -51,7 +56,16 @@ const AnalyticsTab = () => {
         </Button>
       </div>
 
-      <BasicAnalytics entries={entries} monthKey={monthKey} usage={usage} />
+      {(convertTo || currencies.size > 1) && (
+        <p className="text-sm text-muted-foreground">
+          {convertTo
+            ? `Shown in ${currencyWords(convertTo)}, at the exchange rate for each document's date.${unconverted ? ` ${unconverted} couldn't be converted and ${unconverted === 1 ? "stays in its" : "stay in their"} own currency.` : ""}`
+            : "Each currency has its own total."}{" "}
+          <Link to="/settings#currencies" className="font-medium text-primary underline">{convertTo ? "Change" : "Show everything in one currency"}</Link>
+        </p>
+      )}
+
+      <BasicAnalytics entries={entries} monthKey={monthKey} usage={usage} convertTo={convertTo} />
 
       {advanced ? (
         <AdvancedAnalytics entries={entries} />

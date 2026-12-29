@@ -4,9 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { ExportIssue, ExportRecord, useExportIssues } from "@/hooks/useExportIssues";
-import { formatMoney } from "@/lib/currency";
-
-const CURRENCIES = ["GBP", "USD", "EUR", "AUD", "CAD", "NZD", "ZAR", "INR", "JPY", "CHF", "SEK", "NOK", "DKK", "SGD", "HKD", "AED"];
+import { CURRENCIES, currencyName, formatMoney } from "@/lib/currency";
 
 type Answer = ReturnType<typeof useExportIssues>["answer"];
 
@@ -95,12 +93,12 @@ function IssueRow({ issue, answer, saving }: { issue: ExportIssue; answer: Answe
           {issue.reason === "currency" && (
             <>
               <Select value={currency} onValueChange={setCurrency}>
-                <SelectTrigger className="h-9 w-32" aria-label="Currency">
+                <SelectTrigger className="h-9 w-56" aria-label="Currency">
                   <SelectValue placeholder="Currency" />
                 </SelectTrigger>
-                <SelectContent>
+                <SelectContent className="max-h-72">
                   {CURRENCIES.map((c) => (
-                    <SelectItem key={c} value={c}>{c}</SelectItem>
+                    <SelectItem key={c} value={c}>{currencyName(c)} ({c})</SelectItem>
                   ))}
                 </SelectContent>
               </Select>

@@ -3,8 +3,10 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 
 import { corsHeadersFor } from "../_shared/cors.ts";
-import { answeredCurrencies, detectCurrency, extractDriveFileId } from "../_shared/entry-currency.ts";
+import { statedCurrency } from "../_shared/currencies.ts";
+import { answeredCurrencies, extractDriveFileId } from "../_shared/entry-currency.ts";
 import { publicMessage, UserError } from "../_shared/errors.ts";
+import { chosenCurrency, ratesTo } from "../_shared/exchange.ts";
 import { sheetAmount, sheetRange } from "../_shared/export-rules.ts";
 
 // Per-request CORS headers; assigned at the top of each request handler.
@@ -112,7 +114,7 @@ function parseDate(v: unknown): Date | null {
   return null;
 }
 
-interface SheetEntry { type: "income" | "expense"; amount: number; currency: string }
+interface SheetEntry { type: "income" | "expense"; amount: number; currency: string; date: string; fileId: string | null }
 
 /** This month's income and expense rows, each with its currency. The app adds them up per currency. */
 async function fetchSheetEntries(accessToken: string, spreadsheetId: string, answered: Map<string, string>, usual: string): Promise<SheetEntry[]> {
@@ -180,10 +182,27 @@ async function fetchSheetEntries(accessToken: string, spreadsheetId: string, ans
     if (!d) continue;
     if (d.getUTCFullYear() !== y || d.getUTCMonth() !== m) continue;
 
-    const currency = detectCurrency(r[amountCol]) ?? answered.get(extractDriveFileId(r[linkCol]) ?? "") ?? usual;
-    entries.push({ type: isIncome ? "income" : "expense", amount: amt, currency });
+    const fileId = extractDriveFileId(r[linkCol]);
+    const currency = statedCurrency(r[amountCol], usual) ?? answered.get(fileId ?? "") ?? usual;
+    entries.push({ type: isIncome ? "income" : "expense", amount: amt, currency, date: d.toISOString().slice(0, 10), fileId });
   }
   return entries;
+}
+
+/** The same entries in the chosen currency. Uses the rate Analytics stored for a document, so both always agree. */
+async function convert(admin: any, userId: string, entries: SheetEntry[], to: string): Promise<SheetEntry[]> {
+  const foreign = entries.filter((e) => e.currency !== to);
+  if (!foreign.length) return entries;
+  const { data, error } = await admin.from("ledger_entries").select("entry_date, display_from, display_rate")
+    .eq("user_id", userId).eq("display_to", to).gte("entry_date", foreign.reduce((min, e) => (e.date < min ? e.date : min), foreign[0].date)).limit(1000);
+  if (error) throw new Error(`stored rates error: ${error.message}`);
+  const stored = new Map<string, number>((data ?? []).map((r: any) => [`${r.entry_date}|${r.display_from}`, Number(r.display_rate)]));
+  const known = (e: SheetEntry) => stored.get(`${e.date}|${e.currency}`);
+  const fresh = await ratesTo(to, foreign.filter((e) => !known(e)));
+  return entries.map((e) => {
+    const rate = e.currency === to ? null : known(e) ?? fresh(e.date, e.currency)?.rate;
+    return rate ? { ...e, amount: Math.round(e.amount * rate * 100) / 100, currency: to } : e;
+  });
 }
 
 Deno.serve(async (req) => {
@@ -215,13 +234,14 @@ if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders }
     }
 
     const usual = String(creds.default_currency || "GBP").toUpperCase();
-    const [accessToken, answered] = await Promise.all([
+    const [accessToken, answered, to] = await Promise.all([
       exchangeRefreshToken(creds.google_refresh_token),
       // Without the answers, the totals are still worth showing.
       answeredCurrencies(admin, user.id, usual).catch((e) => { console.error("currency answers error", e); return new Map<string, string>(); }),
+      chosenCurrency(admin, user.id).catch((e) => { console.error("chosen currency error", e); return null; }),
     ]);
 
-    const [totalDocuments, entries] = await Promise.all([
+    const [totalDocuments, found] = await Promise.all([
       creds.root_folder_id ? countDriveFiles(accessToken, creds.root_folder_id).catch((e) => {
         console.error("drive count error", e); return 0;
       }) : Promise.resolve(0),
@@ -230,6 +250,9 @@ if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders }
       }) : Promise.resolve([] as SheetEntry[]),
     ]);
 
+    const all = to ? await convert(admin, user.id, found, to).catch((e) => { console.error("conversion error", e); return found; }) : found;
+    const entries = all.map(({ type, amount, currency }) => ({ type, amount, currency }));
+
     // Pages opened before "entries" existed still read these, which add every currency together.
     const sum = (type: string) => entries.reduce((n, e) => (e.type === type ? n + e.amount : n), 0);
     const income = sum("income"), expense = sum("expense");
@@ -237,7 +260,7 @@ if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders }
     return json({
       totalDocuments,
       entries,
-      usualCurrency: usual,
+      usualCurrency: to ?? usual,
       income,
       expense,
       net: income - expense,

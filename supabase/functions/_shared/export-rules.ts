@@ -2,28 +2,7 @@
 
 export type EntryType = "income" | "expense";
 
-const CODES =
-  "GBP|USD|EUR|AUD|CAD|NZD|ZAR|JPY|CHF|SEK|NOK|DKK|INR|CNY|PLN|SGD|HKD|AED|SAR|ILS|TRY|BRL|MXN|CZK|HUF|RON|BGN|KES|NGN|GHS|EGP|MAD|THB|MYR|IDR|PHP|KRW|TWD|VND|PKR|BDT|LKR|ISK|CLP|COP|ARS|PEN|QAR|KWD|BHD|OMR|JOD";
-const DOLLAR_PREFIXES: Record<string, string> = {
-  US: "USD", AU: "AUD", A: "AUD", CA: "CAD", C: "CAD", NZ: "NZD", HK: "HKD", S: "SGD", R: "BRL", NT: "TWD", MX: "MXN",
-};
-const DOLLARS = ["USD", "AUD", "CAD", "NZD", "SGD", "HKD"];
-
-/** The currency a document states, or null when it states none. A bare "$" follows the user's own dollar. */
-export function statedCurrency(raw: unknown, defaultCurrency = "GBP"): string | null {
-  const s = String(raw ?? "");
-  const iso = s.match(new RegExp(`(?<![A-Za-z])(${CODES})(?![A-Za-z])`, "i"));
-  if (iso) return iso[1].toUpperCase();
-  const prefixed = s.match(/([A-Za-z]+)\s?\$/);
-  if (prefixed) return DOLLAR_PREFIXES[prefixed[1].toUpperCase()] ?? null;
-  if (s.includes("£")) return "GBP";
-  if (s.includes("€")) return "EUR";
-  if (s.includes("₹")) return "INR";
-  if (s.includes("¥")) return "JPY";
-  if (/(^|\s)R\s?\d/.test(s)) return "ZAR";
-  if (s.includes("$")) return DOLLARS.includes(defaultCurrency) ? defaultCurrency : "USD";
-  return null;
-}
+export { statedCurrency } from "./currencies.ts";
 
 /** Reads "1,234.56" and "1.234,56" alike. Null when the figure is missing, zero, negative or could mean two amounts. */
 export function parseMoney(raw: unknown): number | null {

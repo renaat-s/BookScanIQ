@@ -64,6 +64,13 @@ async function handle(q, r, buf) {
     if (u.includes(":append")) { st.sheet.push(...j.values.map((row) => row.map((c) => String(c ?? "").replace(/^'/, "")))); return s({}); }
     return s(u.includes("sheets.properties") ? { sheets: [{ properties: { title: "S" } }] } : { values: st.sheet });
   }
+  if (u.includes("frankfurter.dev/v2")) {
+    // One euro is 1000 of any currency but pounds (2) and dollars (4), on every day asked for.
+    if (st.fault.fx) return s({}, 500);
+    const p = new URL("http://x" + u.slice(u.indexOf("/v2"))).searchParams, out = [];
+    for (let d = Date.parse(p.get("from")); d <= Date.parse(p.get("to")); d += 86400000) for (const quote of p.get("quotes").split(",")) out.push({ date: new Date(d).toISOString().slice(0, 10), base: "EUR", quote, rate: { GBP: 2, USD: 4 }[quote] ?? 1000 });
+    return s(out);
+  }
   if (u.includes("frankfurter")) { const to = u.match(/to=(\w+)/)[1]; return st.fault.fx ? s({}, 500) : s({ rates: { [to]: 1.3 } }); }
 
   /** Runs a create once per key, as Xero and QuickBooks do. "lost" = it worked but the answer never arrived. */

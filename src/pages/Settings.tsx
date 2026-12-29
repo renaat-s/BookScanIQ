@@ -54,6 +54,7 @@ import { Switch } from '@/components/ui/switch';
 import { Moon, Sun } from 'lucide-react';
 import { useLowCogMode } from '@/contexts/LowCogModeContext';
 import RecurringScansCard from '@/components/RecurringScansCard';
+import AutoConvertCard from '@/components/AutoConvertCard';
 
 const AppearanceToggleRow = () => {
   const { theme, setTheme } = useTheme();
@@ -487,6 +488,9 @@ const Settings = () => {
               </CardContent>
             </Card>
 
+
+            {/* Currencies */}
+            <AutoConvertCard />
 
             {/* Recurring Auto-Scans */}
             <RecurringScansCard />

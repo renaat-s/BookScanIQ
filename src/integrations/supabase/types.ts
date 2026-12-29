@@ -462,6 +462,10 @@ export type Database = {
           currency: string | null
           currency_assumed: boolean
           invoice_number: string | null
+          display_from: string | null
+          display_rate: number | null
+          display_rate_date: string | null
+          display_to: string | null
           document_type: string | null
           drive_file_id: string | null
           entry_date: string | null
@@ -489,6 +493,10 @@ export type Database = {
           currency?: string | null
           currency_assumed?: boolean
           invoice_number?: string | null
+          display_from?: string | null
+          display_rate?: number | null
+          display_rate_date?: string | null
+          display_to?: string | null
           document_type?: string | null
           drive_file_id?: string | null
           entry_date?: string | null
@@ -516,6 +524,10 @@ export type Database = {
           currency?: string | null
           currency_assumed?: boolean
           invoice_number?: string | null
+          display_from?: string | null
+          display_rate?: number | null
+          display_rate_date?: string | null
+          display_to?: string | null
           document_type?: string | null
           drive_file_id?: string | null
           entry_date?: string | null
@@ -541,6 +553,7 @@ export type Database = {
       profiles: {
         Row: {
           avatar_url: string | null
+          convert_to: string | null
           created_at: string
           directory_installed: boolean
           email: string | null
@@ -558,6 +571,7 @@ export type Database = {
         }
         Insert: {
           avatar_url?: string | null
+          convert_to?: string | null
           created_at?: string
           directory_installed?: boolean
           email?: string | null
@@ -575,6 +589,7 @@ export type Database = {
         }
         Update: {
           avatar_url?: string | null
+          convert_to?: string | null
           created_at?: string
           directory_installed?: boolean
           email?: string | null

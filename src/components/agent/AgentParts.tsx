@@ -2,10 +2,11 @@ import { useId, useState, type ReactNode } from "react";
 import { AlertTriangle, ChevronDown, ClipboardCheck, ExternalLink, Loader2, PauseCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAgentAssist } from "@/contexts/AgentAssistContext";
+import { CURRENCIES, currencyName } from "@/lib/currency";
 import { cn } from "@/lib/utils";
 import { LANES, WRONG, confirmationOf, dateOf, nameOf, questionText, stateText, type AgentCheck, type AgentItem, type Question } from "@/lib/agent-assist";
 
-const OTHER_CURRENCIES = ["AUD", "CAD", "NZD", "ZAR", "INR", "JPY", "CHF", "SEK", "NOK", "DKK", "SGD", "HKD", "AED"];
+const OTHER_CURRENCIES = CURRENCIES.filter((c) => !["GBP", "USD", "EUR"].includes(c));
 const CHECKS: Record<string, string> = {
   amount: "Amount", currency: "Currency", date: "Date", supplier: "Supplier", tax: "Tax", kind: "Type of document", duplicate: "Copies",
   history: "Known supplier", instructions: "Hidden instructions", confirmation: "Payment confirmation", second_read: "Second reading",
@@ -148,9 +149,9 @@ export const AgentQuestion = ({ item, onSaved }: { item: AgentItem; onSaved: (me
             {options[question].map(([label, value]) => option(label, value))}
             {question === "currency" && (
               <select aria-label="Another currency" value="" disabled={saving} onChange={(e) => void choose(e.target.value)}
-                className="h-9 rounded-md border border-input bg-card px-2 text-sm font-medium text-foreground">
+                className="h-9 max-w-[14rem] rounded-md border border-input bg-card px-2 text-sm font-medium text-foreground">
                 <option value="" disabled>Another…</option>
-                {OTHER_CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
+                {OTHER_CURRENCIES.map((c) => <option key={c} value={c}>{currencyName(c)} ({c})</option>)}
               </select>
             )}
             {question === "correct" && <Button type="button" size="sm" variant="outline" className="text-foreground disabled:opacity-100" disabled={saving} onClick={() => setWrong(true)}>Something's wrong</Button>}

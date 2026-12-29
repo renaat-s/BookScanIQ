@@ -5,7 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { AlertTriangle, CheckCircle2, FileText, TrendingUp, TrendingDown, Wallet, Receipt, ScanLine } from "lucide-react";
 import type { LedgerEntry } from "@/hooks/useLedgerLog";
 import type { ScanUsage } from "@/hooks/useScanUsage";
-import { Amounts } from "@/components/CurrencyAmounts";
+import { Amounts, OriginalAmount } from "@/components/CurrencyAmounts";
 import { amountsOf, dominantCurrency, formatMoney, totalsByCurrency } from "@/lib/currency";
 import { normalizeFileType } from "@/lib/file-type";
 
@@ -14,6 +14,7 @@ interface Props {
   entries: LedgerEntry[];
   monthKey: string; // YYYY-MM
   usage: ScanUsage;
+  convertTo: string | null;
 }
 
 // Mirrors the canonical file types shown as badges in the Review tab.
@@ -27,7 +28,7 @@ const DOC_LABELS: Record<string, string> = {
   unknown: "Unknown file",
 };
 
-const BasicAnalytics = ({ entries, monthKey, usage }: Props) => {
+const BasicAnalytics = ({ entries, monthKey, usage, convertTo }: Props) => {
   const monthEntries = useMemo(
     () => entries.filter((e) => e.month === monthKey),
     [entries, monthKey],
@@ -51,7 +52,7 @@ const BasicAnalytics = ({ entries, monthKey, usage }: Props) => {
   const recent = useMemo(() => entries.slice(0, 10), [entries]);
 
   // For a total of zero.
-  const usualCurrency = useMemo(() => dominantCurrency(entries), [entries]);
+  const usualCurrency = useMemo(() => convertTo ?? dominantCurrency(entries), [entries, convertTo]);
 
   const usagePct = usage.percent;
   const usageColor = usage.atCap
@@ -199,6 +200,7 @@ const BasicAnalytics = ({ entries, monthKey, usage }: Props) => {
                         <p className="text-sm font-semibold tabular-nums">
                           {e.type === "income" ? "+" : e.type === "expense" ? "−" : ""}
                           {formatMoney(e.amount, e.currency)}
+                          <OriginalAmount original={e.original} />
                         </p>
                         <Badge variant="outline" className={`text-xs gap-1 border-0 ${status.color}`}>
                           {status.icon}
