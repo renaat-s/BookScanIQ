@@ -24,6 +24,7 @@ Stops documents being posted twice, guessed at, or failing silently on the way t
   - Nothing is shown, held or approved because of it, and a failure there can't affect a scan.
   - The checks are in `supabase/functions/_shared/agent-checks.ts`. The second reading doesn't exist yet, so nothing can be called ready.
 - `patch-reader-model.cjs` (sixth round) replaces the AI model that reads documents, because OpenAI shuts down `gpt-4o` on 14 January 2027. Only the model settings change.
+- Payment confirmations (rules v3): an email without an amount is matched to the one invoice from the same supplier that arrived within two days, so it is not asked about. Arrival times come from the Gmail message id, which is not a documented use: if that ever changes, nothing is matched and the user is asked as before.
 - `patch-reading-fixes.cjs` (seventh round) corrects two habits of that model right after it answers: the word "null" instead of an empty detail, and a receipt number where the receipt also prints its invoice number. Results go to `out/reading-fixes/`.
 - `tests/reading-fixes.cjs` checks those corrections on many ways of printing the numbers.
 - `tests/compare-models.cjs` compares the old and new model on documents with known answers. It calls the real OpenAI, costs a few cents and asks for a key.

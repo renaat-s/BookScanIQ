@@ -35,6 +35,15 @@ is("a copy is settled", item({}, { duplicate: "fail" }, [["duplicate", "same"]])
 is("a separate purchase drops that problem only", item({}, { duplicate: "fail", date: "fail" }, [["duplicate", "separate"]]), "needs_you/correct/true");
 is("nothing readable", item({ amount: null, currency: null }, { amount: "fail", currency: "fail" }), "needs_you/unreadable/true");
 is("not needed", item({ amount: null }, { amount: "fail" }, [["unreadable", "not_needed"]]), "done/null/false");
+// A payment confirmation whose invoice is already here
+const SAYS = "This looks like the confirmation for your £18.00 document from Shop, so there's nothing to add.";
+const confirmation = (answers = [], bad = {}) => { const d = { ...DOC, amount: null, currency: null, document_date: null }; return A.buildItems({ documents: [d], exports: [], answers: answers.map(([question, answer]) => ({ document_id: "d", question, answer, about: A.readingOf(d), created_at: at() })),
+  decisions: [{ document_id: "d", lane: "x", evidence: { confirms: { value: "f2", quote: null } }, created_at: at(), checks: [{ id: "confirmation", result: "unclear", reason: SAYS }, ...PASS.map((id) => ({ id, result: bad[id] ?? (["amount", "currency", "date"].includes(id) ? "unclear" : "pass"), reason: id + " reason" }))] }] })[0]; };
+is("a confirmation isn't asked about", confirmation(), "quick_look/unreadable/false");
+ok("it says why there is nothing to add", confirmation().reason === SAYS && A.questionText(confirmation()) === SAYS + " Is that right?", [confirmation().reason, A.questionText(confirmation())]);
+is("agreeing settles it", confirmation([["unreadable", "not_needed"]]), "done/null/false");
+ok("an earlier \"I'll add it\" now comes with a warning", /adding this one yourself\. But check first: this looks like/.test(confirmation([["unreadable", "adding"]]).reason) && item({ amount: null }, { amount: "fail" }, [["unreadable", "adding"]]).reason === "You're adding this one yourself.", confirmation([["unreadable", "adding"]]).reason);
+is("text aimed at an AI is still asked about", confirmation([], { instructions: "fail" }), "needs_you/unreadable/true");
 ok("a figure without a currency is never given one", A.amountOf(item(...noCurrency)) === "10.00", A.amountOf(item(...noCurrency)));
 ok("the reason shown is the problem, not the smaller doubt", item({}, { history: "unclear", date: "fail" }).reason === "date reason" && item({}, { history: "unclear", tax: "unclear" }).reason === "tax reason", "");
 ok("a missing date is said, not invented", /couldn't find the date\. Is the rest right\?/.test(A.questionText(item({ document_date: null }, { date: "fail" }))), A.questionText(item({ document_date: null }, { date: "fail" })));

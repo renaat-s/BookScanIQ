@@ -1,14 +1,14 @@
-import { useId, useState } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { AlertTriangle, ChevronDown, ClipboardCheck, ExternalLink, Loader2, PauseCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAgentAssist } from "@/contexts/AgentAssistContext";
 import { cn } from "@/lib/utils";
-import { LANES, WRONG, dateOf, nameOf, questionText, stateText, type AgentCheck, type AgentItem, type Question } from "@/lib/agent-assist";
+import { LANES, WRONG, confirmationOf, dateOf, nameOf, questionText, stateText, type AgentCheck, type AgentItem, type Question } from "@/lib/agent-assist";
 
 const OTHER_CURRENCIES = ["AUD", "CAD", "NZD", "ZAR", "INR", "JPY", "CHF", "SEK", "NOK", "DKK", "SGD", "HKD", "AED"];
 const CHECKS: Record<string, string> = {
   amount: "Amount", currency: "Currency", date: "Date", supplier: "Supplier", tax: "Tax", kind: "Type of document", duplicate: "Copies",
-  history: "Known supplier", instructions: "Hidden instructions", second_read: "Second reading",
+  history: "Known supplier", instructions: "Hidden instructions", confirmation: "Payment confirmation", second_read: "Second reading",
 };
 const FACTS: Record<string, string> = { amount: "Amount", currency: "Currency", date: "Date", vendor: "Supplier", invoice_number: "Number", tax: "Tax" };
 const RESULTS: Record<AgentCheck["result"], string> = { fail: "Problem", unclear: "Unclear", not_run: "Not checked", pass: "Passed" };
@@ -43,6 +43,13 @@ export const AgentLine = () => {
   return showing ? <div className="agent-line h-1" aria-hidden="true" /> : null;
 };
 
+const DriveLink = ({ id, children }: { id: string; children: ReactNode }) => (
+  <a className="inline-flex items-center gap-1.5 font-medium text-primary underline underline-offset-4" target="_blank" rel="noopener noreferrer"
+    href={`https://drive.google.com/file/d/${encodeURIComponent(id)}/view`}>
+    <span>{children}</span> <ExternalLink className="h-4 w-4" aria-hidden="true" />
+  </a>
+);
+
 /** What was read, where it was found, and how each check came out. */
 export const AgentWhy = ({ item }: { item: AgentItem }) => {
   const facts = Object.entries(FACTS).filter(([k]) => item.evidence[k]);
@@ -76,10 +83,10 @@ export const AgentWhy = ({ item }: { item: AgentItem }) => {
           ))}
         </ul>
       </div>
-      <a className="inline-flex items-center gap-1.5 font-medium text-primary underline underline-offset-4" target="_blank" rel="noopener noreferrer"
-        href={`https://drive.google.com/file/d/${encodeURIComponent(item.doc.drive_file_id)}/view`}>
-        Open the document <ExternalLink className="h-4 w-4" aria-hidden="true" /><span className="sr-only">from {nameOf(item.doc)}</span>
-      </a>
+      <div className="flex flex-col items-start gap-2">
+        <DriveLink id={item.doc.drive_file_id}>Open the document<span className="sr-only"> from {nameOf(item.doc)}</span></DriveLink>
+        {item.evidence.confirms && <DriveLink id={item.evidence.confirms.value}>Open the document it confirms</DriveLink>}
+      </div>
     </div>
   );
 };
@@ -124,7 +131,7 @@ export const AgentQuestion = ({ item, onSaved }: { item: AgentItem; onSaved: (me
   const options: Record<Question, [string, string][]> = {
     currency: [["Pounds (£)", "GBP"], ["US dollars ($)", "USD"], ["Euros (€)", "EUR"]],
     duplicate: [["Yes, a copy", "same"], ["No, separate", "separate"]],
-    unreadable: [["Yes, I'll add it", "adding"], ["No, not needed", "not_needed"]],
+    unreadable: confirmationOf(item) ? [["Yes, nothing to add", "not_needed"], ["No, I'll add it", "adding"]] : [["Yes, I'll add it", "adding"], ["No, not needed", "not_needed"]],
     correct: [["Yes, that's right", "yes"]],
   };
   return (

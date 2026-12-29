@@ -162,6 +162,12 @@ const set = (o) => fetch(base + "/set", { method: "POST", body: JSON.stringify(o
       ok("taking the answer back undoes that", b.Goodco.by.history === "unclear", b.Goodco);
       const before = (await sql("select 1 from agent_decisions")).length; const other = good(); other.json["Invoice Date"] = "11/12/2026"; await record(other, bad());
       ok("a different reading is recorded even when the checks come out the same", (await sql("select 1 from agent_decisions")).length > before, before);
+      // A payment confirmation and its invoice, found in the same scan: whichever is saved first.
+      const mailId = (ms) => ms.toString(16).padStart(11, "0") + "abcde", then = Date.UTC(2026, 11, 10, 9);
+      const invoice = told(doc("Paidco Ltd", "PC-7", "£18.00", "Expense"), "Invoice\nPaidco Ltd\nPC-7\n10 December 2026\nTotal £18.00", { messageId: mailId(then + 8000) });
+      const thanks = told(doc("Paidco, PBC", null, null, "Expense"), "Your plan is confirmed\nPaidco, PBC\nYour payment method has been charged", { messageId: mailId(then) }); thanks.json["Invoice Date"] = null;
+      files.splice(0, 2, "paid-mail", "paid-invoice"); await record(thanks, invoice); b = await boxes();
+      ok("a payment confirmation is matched to its invoice from the same scan", b["Paidco, PBC"]?.lane === "quick_look" && b["Paidco, PBC"].evidence.confirms?.value === "paid-invoice" && /£18\.00 document from Paidco Ltd, dated 10 December 2026/.test(b["Paidco, PBC"].checks[0].reason) && !b["Paidco Ltd"]?.by.confirmation, b["Paidco, PBC"]);
       s = await get("/state");
       await as("authenticated", USER, "update agent_settings set mode = 'off'");
       const calls = s.agentCalls; s = await scan([good()]);

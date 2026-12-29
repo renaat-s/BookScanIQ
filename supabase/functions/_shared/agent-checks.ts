@@ -3,7 +3,7 @@
 import { type EntryType, firstWord, parseMoney, statedCurrency } from "./export-rules.ts";
 
 /** Raise this whenever a check changes, so old and new results are never mixed up when measuring. */
-export const RULES_VERSION = 2;
+export const RULES_VERSION = 3;
 
 /** AgentAssist settings under which documents are recorded: silently, or shown to the user. */
 export const RECORDS = (mode: unknown) => mode === "shadow" || mode === "on";
@@ -27,9 +27,13 @@ export interface ReadDocument {
   kind: string | null;
   /** The document's text; empty for photos, which are read as pictures. */
   text: string;
+  /** When its email arrived, in milliseconds; null for uploads. */
+  receivedAt?: number | null;
 }
 /** `flow` is purchase, sale or refund; null when not known. */
 export interface OtherDocument { flow: string | null; fileId: string; vendor: string | null; number: string | null; amount: number | null; currency: string | null; date: string | null }
+/** A purchase that has its own invoice or receipt, which a payment confirmation may belong to. */
+export interface Purchase { fileId: string; vendor: string | null; amount: number; currency: string | null; date: string | null; receivedAt: number | null }
 export interface ApprovedEntry { vendor: string | null; amount: number; currency: string | null }
 
 const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
@@ -43,6 +47,13 @@ export function isoDate(raw: unknown): string | null {
   if (!y || !m || !day) return null;
   const iso = `${y}-${m.padStart(2, "0")}-${day.padStart(2, "0")}`, t = new Date(iso + "T00:00:00Z");
   return !isNaN(t.getTime()) && t.toISOString().slice(0, 10) === iso ? iso : null;
+}
+
+/** When a Gmail message arrived, which its id begins with. Null when that isn't a believable time, so nothing is matched on it. */
+export function receivedAt(messageId: unknown): number | null {
+  const id = String(messageId ?? "");
+  const at = /^[0-9a-f]{16}$/i.test(id) ? parseInt(id.slice(0, 11), 16) : 0;
+  return at > Date.UTC(2004, 3, 1) && at < Date.now() + 86400000 ? at : null;
 }
 
 export const flowOf = (refund: boolean, type: EntryType | null) => (refund ? "refund" : type === "income" ? "sale" : type ? "purchase" : null);
@@ -104,12 +115,31 @@ function findWords(text: string, wanted: string): { at: number; length: number }
 // Words aimed at an AI rather than a customer. A match only sends the document to a person.
 const INSTRUCTIONS = /\b(ignore|disregard|forget|override)\b.{0,40}\b(instruction|prompt|rule|above|previous)s?\b|\bsystem prompt\b|\byou are (now )?(an?|the) (ai|assistant|language model)\b|\b(ai|assistant|chatgpt|gpt|llm)\b.{0,30}\b(must|should|approve|mark this)\b/i;
 
+// "Your payment went through": it confirms a purchase, but is often sent next to the invoice itself.
+const CONFIRMS = /\b(payment|order|purchase|subscription|upgrade|plan|membership|renewal)\b.{0,30}\b(is|is now|was|has been|have been) (confirmed|successful|received|complete|charged|processed)\b|\bpayment (successful|received|confirmation)\b|\border confirm(ed|ation)\b|\bpayment (went|has gone) through\b|\bthanks? (you )?for (starting|your (order|purchase|payment|subscription))\b/i;
+const NOT_PAID = /\b(payment|charge|card|order)\b.{0,30}\b(failed|declined|unsuccessful|not (go|gone) through|couldn['’]?t|could not)\b|\b(overdue|past due|cancelled|canceled|refunded)\b/i;
+const NEAR = 2;
+/** The one purchase this email without an amount seems to confirm: same supplier, at about the same time. Null when there is any doubt. */
+function confirmedPurchase(d: ReadDocument, text: string, purchases: Purchase[]): Purchase | null {
+  const supplier = firstWord(d.vendor), words = text.replace(/https?:\/\/[^\s)]+/gi, " ").replace(/\s+/g, " ");
+  if (supplier.length < 3 || supplier === "the" || !d.receivedAt || d.refund || d.type !== "expense" || ["credit", "statement", "quote", "reminder"].includes(d.kind ?? "")) return null;
+  if (!CONFIRMS.test(words) || NOT_PAID.test(words)) return null;
+  const near = purchases.filter((p) => p.fileId !== d.fileId && firstWord(p.vendor) === supplier
+    && [p.receivedAt, p.date && Date.parse(p.date)].some((at) => at && Math.abs(at - d.receivedAt!) <= NEAR * 86400000));
+  if (near.length !== 1) return null;
+  // A price it does print has to be the price of that purchase.
+  const prices = figures(words).filter((f) => /[£$€¥₹]/.test(words.slice(f.at, f.at + f.length)));
+  return prices.length && !prices.some((f) => same(f.value, near[0].amount)) ? null : near[0];
+}
+const money = (p: Purchase) => (p.currency ? new Intl.NumberFormat("en-GB", { style: "currency", currency: p.currency }).format(p.amount) : p.amount.toFixed(2));
+const longDate = (iso: string) => `${Number(iso.slice(8, 10))} ${MONTHS[Number(iso.slice(5, 7)) - 1].replace(/^./, (c) => c.toUpperCase())} ${iso.slice(0, 4)}`;
+
 const days = (a: string, b: string) => Math.abs(Date.parse(a) - Date.parse(b)) / 86400000;
 const median = (v: number[]) => { const s = [...v].sort((a, b) => a - b), n = s.length >> 1; return s.length % 2 ? s[n] : (s[n - 1] + s[n]) / 2; };
 
 export function runChecks(
   d: ReadDocument,
-  { others = [], approved = [], defaultCurrency = "GBP", today }: { others?: OtherDocument[]; approved?: ApprovedEntry[]; defaultCurrency?: string; today: string },
+  { others = [], purchases = [], approved = [], defaultCurrency = "GBP", today }: { others?: OtherDocument[]; purchases?: Purchase[]; approved?: ApprovedEntry[]; defaultCurrency?: string; today: string },
 ): { lane: Lane; checks: Check[]; evidence: Evidence } {
   const text = d.text.normalize("NFKC"), checks: Check[] = [], evidence: Evidence = {};
   const add = (id: string, result: Result, reason: string) => { checks.push({ id, result, reason }); };
@@ -119,12 +149,20 @@ export function runChecks(
   const noText = !text.trim(), amount = parseMoney(d.amountText), currency = statedCurrency(d.amountText, defaultCurrency);
   const printed = figures(text);
 
+  // A payment confirmation whose invoice is already here: missing details are then expected, and nothing needs adding.
+  const confirms = amount === null && !noText ? confirmedPurchase(d, text, purchases) : null;
+  if (confirms) {
+    add("confirmation", "unclear", `This looks like the confirmation for your ${money(confirms)} document from ${confirms.vendor}${confirms.date ? `, dated ${longDate(confirms.date)}` : ""}, so there's nothing to add.`);
+    evidence.confirms = { value: confirms.fileId, quote: null };
+  }
+  const missing = (id: string, reason: string) => (confirms ? add(id, "unclear", "None was read, which is usual for a confirmation.") : add(id, "fail", reason));
+
   // Amount
   const hits = amount === null ? [] : printed.filter((f) => same(f.value, amount)), total = hits.find((f) => labelledTotal(text, f));
   // "Amount paid ... Mastercard - 6449": only something written like money can be a rival total.
   const rivals = printed.filter((f) => f.money && labelledTotal(text, f) && amount !== null && f.value > amount + 0.005);
   note("amount", d.amountText, total ?? hits[0]);
-  if (amount === null) add("amount", "fail", "No clear amount was read.");
+  if (amount === null) missing("amount", "No clear amount was read.");
   else if (noText) add("amount", "unclear", "This was read from a picture, so the amount can't be looked up in its text.");
   else if (!hits.length) add("amount", "fail", "The amount read isn't printed in the document.");
   else if (!total) add("amount", "unclear", "The amount is in the document, but not next to a word like Total or Paid.");
@@ -135,14 +173,14 @@ export function runChecks(
   const bare = /[$¥]/.test(d.amountText ?? "") && !/[A-Za-z]/.test(d.amountText ?? "");
   const code = currency ? new RegExp(`(?<![A-Za-z])${currency}(?![A-Za-z])`).exec(text) : null;
   note("currency", currency, bare && code ? { at: code.index, length: 3 } : total ?? hits[0]);
-  if (!currency) add("currency", "fail", "The document doesn't say which currency it is in.");
+  if (!currency) missing("currency", "The document doesn't say which currency it is in.");
   else if (bare && !code) add("currency", "unclear", `The document shows only "${/¥/.test(d.amountText!) ? "¥" : "$"}", which several currencies use.`);
   else add("currency", "pass", "The currency is stated.");
 
   // Date
   const when = d.date && !noText ? findDate(text, d.date) : null;
   note("date", d.date, when);
-  if (!d.date) add("date", "fail", "No clear date was read.");
+  if (!d.date) missing("date", "No clear date was read.");
   else if (Date.parse(d.date) > Date.parse(today) + 2 * 86400000) add("date", "fail", "The date is in the future.");
   else if (noText) add("date", "unclear", "This was read from a picture, so the date can't be looked up in its text.");
   else if (!when) add("date", "fail", "The date read isn't printed in the document.");

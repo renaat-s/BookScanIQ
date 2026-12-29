@@ -35,6 +35,9 @@ export interface AgentItem {
 export const readingOf = (d: AgentDocument) =>
   JSON.stringify([d.vendor, d.invoice_number, d.amount, d.currency, d.document_date, d.entry_type, d.refund].map((v) => (v === null ? "" : String(v)))).slice(0, 1000);
 
+/** What it says when this only confirms a purchase whose own invoice or receipt is already here. */
+export const confirmationOf = ({ checks }: Pick<AgentItem, "checks">) => checks.find((c) => c.id === "confirmation")?.reason ?? null;
+
 const newestFirst = <T extends { created_at: string }>(list: T[]) => [...list].sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
 
 export function buildItems(data: { documents: AgentDocument[]; decisions: AgentDecision[]; answers: AgentAnswer[]; exports: ExportCurrency[] }): AgentItem[] {
@@ -69,7 +72,7 @@ export function buildItems(data: { documents: AgentDocument[]; decisions: AgentD
     const last = newestFirst([...mine.values()].filter((a) => a.answer !== "undone"))[0];
     return [{
       doc, lane, checks, evidence: decision.evidence as unknown as AgentEvidence, checkedAt: decision.created_at, question, currency,
-      reason: closed ? doneText(closed, settled(closed)!) : first?.reason ?? "Every check passed.",
+      reason: closed ? doneText(closed, settled(closed)!, confirmationOf({ checks })) : first?.reason ?? "Every check passed.",
       asking: lane === "needs_you" && !(["currency", "duplicate", "correct", "unreadable"] as const).some((q) => said(q) === "not_sure"),
       answered: last ? { question: last.question as Question, answer: last.answer } : null,
     }];
@@ -86,9 +89,9 @@ export const LANES: Record<Lane, { title: string; about: string }> = {
 
 export const WRONG: Record<string, string> = { amount: "Amount", currency: "Currency", date: "Date", supplier: "Supplier", type: "Income or expense", not_invoice: "It isn't an invoice or receipt" };
 
-function doneText(question: Question, answer: string) {
+function doneText(question: Question, answer: string, confirmation: string | null) {
   if (question === "duplicate") return "You said this is a second copy.";
-  if (question === "unreadable") return answer === "not_needed" ? "You said this isn't needed." : "You're adding this one yourself.";
+  if (question === "unreadable") return answer === "not_needed" ? "You said this isn't needed." : `You're adding this one yourself.${confirmation ? ` But check first: ${confirmation.replace(/^T/, "t")}` : ""}`;
   if (answer === "yes") return "You said this is right.";
   return answer === "not_invoice" ? "You said this isn't an invoice or receipt." : `You said this is wrong: ${(WRONG[answer] ?? "something else").toLowerCase()}.`;
 }
@@ -101,6 +104,8 @@ export const dateOf = (iso: string | null) =>
 
 export function questionText(item: AgentItem): string {
   const { doc } = item, who = nameOf(doc), when = dateOf(doc.document_date);
+  const confirmation = confirmationOf(item);
+  if (item.question === "unreadable" && confirmation) return `${confirmation} Is that right?`;
   if (item.question === "unreadable") return `I couldn't read an amount in “${who}”. Is it a receipt or invoice you need?`;
   if (item.question === "currency") return `${who}, ${amountOf(item)}${when ? ` on ${when}` : ""}. Which currency was this in?`;
   if (item.question === "duplicate") return `${who}, ${amountOf(item)}${when ? ` on ${when}` : ""}. This may be a second copy of a document you already have. Is it?`;

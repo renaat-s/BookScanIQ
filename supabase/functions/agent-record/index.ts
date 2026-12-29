@@ -2,7 +2,7 @@
 // Called only by n8n, with the shared x-workflow-secret. It never files, approves or exports anything.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { corsHeadersFor } from "../_shared/cors.ts";
-import { type ApprovedEntry, flowOf, isoDate, kindOf, type OtherDocument, RECORDS, RULES_VERSION, runChecks } from "../_shared/agent-checks.ts";
+import { type ApprovedEntry, flowOf, isoDate, kindOf, type OtherDocument, type Purchase, receivedAt, RECORDS, RULES_VERSION, runChecks } from "../_shared/agent-checks.ts";
 import { entryType, parseMoney, statedCurrency } from "../_shared/export-rules.ts";
 
 const MAX_DOCUMENTS = 500, MAX_TEXT = 20000;
@@ -59,7 +59,7 @@ Deno.serve(async (req) => {
     const { error: saveError } = await admin.from("documents").upsert(rows, { onConflict: "user_id,drive_file_id" });
     if (saveError) throw saveError;
     const [documents, invoices, ledger, answers] = await Promise.all([
-      page("documents", "id, drive_file_id, vendor, invoice_number, amount, currency, document_date, entry_type, refund, created_at"),
+      page("documents", "id, drive_file_id, vendor, invoice_number, amount, currency, document_date, entry_type, refund, gmail_message_id, created_at"),
       page("invoices", "id, file_id, invoice_vendor, invoice_number, invoice_total, invoice_date, invoice_type"),
       page("ledger_entries", "id, vendor, amount, currency", (q) => q.eq("review_status", "approved").not("reviewed_at", "is", null)),
       page("agent_answers", "id, document_id, answer, created_at", (q) => q.eq("question", "correct")),
@@ -77,6 +77,12 @@ Deno.serve(async (req) => {
       currency: statedCurrency(i.invoice_total, defaultCurrency), date: isoDate(i.invoice_date),
     }));
     const approved: ApprovedEntry[] = ledger.map((l) => ({ vendor: l.vendor, amount: Number(l.amount), currency: l.currency }));
+    // What a payment confirmation may belong to, whether it was found before or after it.
+    const purchases: Purchase[] = [
+      ...documents.filter((d) => d.amount !== null && flowOf(d.refund, d.entry_type) === "purchase")
+        .map((d) => ({ fileId: d.drive_file_id, vendor: d.vendor, amount: Number(d.amount), currency: d.currency, date: d.document_date, receivedAt: receivedAt(d.gmail_message_id) })),
+      ...older.filter((o) => o.amount !== null && o.flow === "purchase").map((o) => ({ fileId: o.fileId, vendor: o.vendor, amount: o.amount!, currency: o.currency, date: o.date, receivedAt: null })),
+    ];
     const newest = (list: Record<string, any>[]) => {
       const by = new Map<string, Record<string, any>>();
       for (const p of list) if (!(by.get(p.document_id)?.created_at > p.created_at)) by.set(p.document_id, p);
@@ -98,8 +104,8 @@ Deno.serve(async (req) => {
       }));
       const { lane, checks, evidence } = runChecks({
         fileId, vendor: row.vendor as string | null, number: row.invoice_number as string | null, amountText: text(d.amount), taxText: text(d.tax),
-        date: row.document_date as string | null, type: entryType(d.type), refund: row.refund as boolean, kind: row.kind as string | null, text: texts.get(fileId)!,
-      }, { others: [...earlier, ...older], approved, defaultCurrency, today: now.slice(0, 10) });
+        date: row.document_date as string | null, type: entryType(d.type), refund: row.refund as boolean, kind: row.kind as string | null, text: texts.get(fileId)!, receivedAt: receivedAt(d.messageId),
+      }, { others: [...earlier, ...older], purchases, approved, defaultCurrency, today: now.slice(0, 10) });
       lanes[lane]++;
       const last = latest.get(me.id);
       if (last && signature(last.mode, last.rules_version, last.checks, last.evidence) === signature(setting!.mode, RULES_VERSION, checks, evidence)) continue;
