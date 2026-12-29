@@ -53,7 +53,7 @@ const set = (o) => fetch(base + "/set", { method: "POST", body: JSON.stringify(o
       values ($1,'g','sh','X','T','Q','R') on conflict (user_id) do update set google_refresh_token='g', user_spreadsheet_id='sh', xero_refresh_token='X', xero_tenant_id='T', quickbooks_refresh_token='Q', qb_realm_id='R'`, [USER]);
 
     const esbuild = require(path.join(TOOLS, "esbuild"));
-    for (const f of ["review-gate", "sync-ledger-log", "agent-record", "run-scheduled-scans"]) {
+    for (const f of ["review-gate", "sync-ledger-log", "agent-record", "dashboard-live-stats", "run-scheduled-scans"]) {
       await esbuild.build({ entryPoints: [path.join(repo, "supabase/functions", f, "index.ts")], outfile: `${T}/${f}.cjs`, bundle: true, platform: "node", format: "cjs", logLevel: "error",
         plugins: [{ name: "shim", setup: (b) => { b.onResolve({ filter: /anthropic-ai/ }, () => ({ path: path.join(__dirname, "anthropic-shim.cjs"), external: true })); b.onResolve({ filter: /supabase-js/ }, () => ({ path: path.join(__dirname, "supabase-shim.cjs"), external: true })); b.onResolve({ filter: /esm\.sh\/stripe/ }, () => ({ path: "fs", external: true })); } }] });
     }
@@ -318,6 +318,17 @@ const set = (o) => fetch(base + "/set", { method: "POST", body: JSON.stringify(o
       await give(await agentDoc(7003), "EUR"); await give(await agentDoc(2), "EUR");
       await sync(); ok("an answer given after the row left reaches it, but not one whose currency was printed", (await gone(7003)) === "EUR" && (await gone(2)) === "GBP", [await gone(7003), await gone(2)]);
       await give(one, "undone"); await sync(); ok("taking it back works there too, and entries nobody answered about are left alone", (await gone(7001)) === "GBP" && (await gone(7004)) === "EUR", [await gone(7001), await gone(7004)]);
+
+      // The boxes at the top of the dashboard.
+      const today = new Date().toISOString().slice(0, 10), now = (n, amount, type) => { const r = row(n, amount, type); r[0] = today; return r; };
+      await set({ sheet: [head, now(1), now(7002, "20.00"), now(7005, "$6.00 USD"), now(7006, "9.00"), now(7007, "£50.00", "Income"), now(7008, "£5.00", "Uncategorized"), row(7009, "£7.00").with(0, "2020-01-01")] });
+      const top = () => fetch(base + "/functions/v1/dashboard-live-stats", { method: "POST", body: "{}" }).then((r) => r.json());
+      const lines = (b) => (b.entries ?? []).map((e) => [e.type, e.amount, e.currency].join(" ")).join();
+      const boxes = await top();
+      ok("the top boxes get this month's rows, each in its own or its answered currency", lines(boxes) === "expense 1 GBP,expense 20 CAD,expense 6 USD,expense 9 GBP,income 50 GBP" && boxes.usualCurrency === "GBP", boxes);
+      ok("pages opened before the change still get their old figures", boxes.income === 50 && boxes.expense === 36 && boxes.net === 14, boxes);
+      await sql("alter table agent_answers rename to answers_hidden"); const plain = await top(); await sql("alter table answers_hidden rename to agent_answers");
+      ok("if answers can't be read, the top boxes still show totals", lines(plain) === "expense 1 GBP,expense 20 GBP,expense 6 USD,expense 9 GBP,income 50 GBP", plain);
 
       // Two timer runs at the same moment.
       globalThis.Deno = { env: { get: (k) => ({ CRON_SECRET: "c", N8N_BACKFILL_WEBHOOK_URL: base + "/none" })[k] }, serve: (h) => { globalThis.timer = h; } };

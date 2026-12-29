@@ -5,7 +5,8 @@ import { Badge } from "@/components/ui/badge";
 import { AlertTriangle, CheckCircle2, FileText, TrendingUp, TrendingDown, Wallet, Receipt, ScanLine } from "lucide-react";
 import type { LedgerEntry } from "@/hooks/useLedgerLog";
 import type { ScanUsage } from "@/hooks/useScanUsage";
-import { dominantCurrency, formatMoney, totalsByCurrency } from "@/lib/currency";
+import { Amounts } from "@/components/CurrencyAmounts";
+import { amountsOf, dominantCurrency, formatMoney, totalsByCurrency } from "@/lib/currency";
 import { normalizeFileType } from "@/lib/file-type";
 
 
@@ -26,15 +27,6 @@ const DOC_LABELS: Record<string, string> = {
   unknown: "Unknown file",
 };
 
-/** One amount per currency, each on its own line. */
-const Amounts = ({ list, none, tone }: { list: { currency: string; value: number }[]; none: string; tone: (value: number) => string }) => (
-  <div className={`font-semibold tabular-nums ${list.length > 1 ? "text-xl" : "text-2xl"}`}>
-    {(list.length ? list : [{ currency: none, value: 0 }]).map((a) => (
-      <div key={a.currency} className={tone(a.value)}>{formatMoney(a.value, a.currency)}</div>
-    ))}
-  </div>
-);
-
 const BasicAnalytics = ({ entries, monthKey, usage }: Props) => {
   const monthEntries = useMemo(
     () => entries.filter((e) => e.month === monthKey),
@@ -44,9 +36,7 @@ const BasicAnalytics = ({ entries, monthKey, usage }: Props) => {
   const count = monthEntries.length;
   const totals = useMemo(() => {
     const all = totalsByCurrency(monthEntries);
-    const pick = (kind: "income" | "expense" | "net") =>
-      all.flatMap((t) => (t[kind] === null ? [] : [{ currency: t.currency, value: t[kind] }]));
-    return { income: pick("income"), expense: pick("expense"), net: pick("net") };
+    return { income: amountsOf(all, "income"), expense: amountsOf(all, "expense"), net: amountsOf(all, "net") };
   }, [monthEntries]);
 
   const byType = useMemo(() => {
@@ -113,7 +103,7 @@ const BasicAnalytics = ({ entries, monthKey, usage }: Props) => {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <Amounts list={totals.income} none={usualCurrency} tone={() => "text-success"} />
+            <Amounts list={totals.income} usual={usualCurrency} one="text-2xl" several="text-xl" tone={() => "text-success"} />
             <p className="text-xs text-muted-foreground">This month</p>
           </CardContent>
         </Card>
@@ -125,7 +115,7 @@ const BasicAnalytics = ({ entries, monthKey, usage }: Props) => {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <Amounts list={totals.expense} none={usualCurrency} tone={() => "text-destructive"} />
+            <Amounts list={totals.expense} usual={usualCurrency} one="text-2xl" several="text-xl" tone={() => "text-destructive"} />
             <p className="text-xs text-muted-foreground">This month</p>
           </CardContent>
         </Card>
@@ -137,7 +127,7 @@ const BasicAnalytics = ({ entries, monthKey, usage }: Props) => {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <Amounts list={totals.net} none={usualCurrency} tone={(v) => (v >= 0 ? "text-success" : "text-destructive")} />
+            <Amounts list={totals.net} usual={usualCurrency} one="text-2xl" several="text-xl" tone={(v) => (v >= 0 ? "text-success" : "text-destructive")} />
             <p className="text-xs text-muted-foreground">This month</p>
           </CardContent>
         </Card>

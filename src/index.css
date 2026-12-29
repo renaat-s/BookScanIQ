@@ -329,3 +329,8 @@
 .low-cog .lc-status-green  { background: hsl(var(--success) / 0.15);     color: hsl(var(--success));     border-color: hsl(var(--success) / 0.4); }
 .low-cog .lc-status-yellow { background: hsl(45 95% 50% / 0.15);          color: hsl(var(--warning));         border-color: hsl(45 95% 50% / 0.5); }
 .low-cog .lc-status-red    { background: hsl(var(--destructive) / 0.15); color: hsl(var(--destructive)); border-color: hsl(var(--destructive) / 0.4); }
+
+/* Chart scales: the default grey is too dim to read in the dark theme. */
+.recharts-cartesian-axis-tick-value {
+  fill: hsl(var(--muted-foreground));
+}

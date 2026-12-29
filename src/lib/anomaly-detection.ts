@@ -1,5 +1,5 @@
 import type { LedgerEntry } from "@/hooks/useLedgerLog";
-import { dominantCurrency, formatMoney } from "@/lib/currency";
+import { formatMoney, normalise } from "@/lib/currency";
 
 export type AlertKind = "duplicate" | "anomaly";
 export type AlertConfidence = "high" | "medium";
@@ -185,16 +185,19 @@ export function findAnomalies(
     dimension: "vendor",
     labelOf: (e: LedgerEntry) => string | null,
   ) => {
-    const byGroup = new Map<string, LedgerEntry[]>();
+    // Per currency: 100 dollars and 100 pounds aren't the same spend.
+    const byGroup = new Map<string, Map<string, LedgerEntry[]>>();
     for (const e of clean) {
       const label = labelOf(e);
       if (!label) continue;
-      const list = byGroup.get(label);
-      if (list) list.push(e);
-      else byGroup.set(label, [e]);
+      const currency = normalise(e.currency);
+      const group = byGroup.get(label) ?? new Map<string, LedgerEntry[]>();
+      group.set(currency, [...(group.get(currency) ?? []), e]);
+      byGroup.set(label, group);
     }
 
-    for (const [label, list] of byGroup) {
+    const lists = [...byGroup].flatMap(([label, group]) => [...group].map(([groupCurrency, list]) => ({ label, groupCurrency, list, only: group.size === 1 })));
+    for (const { label, groupCurrency, list, only } of lists) {
       const monthTotals = new Map<string, number>();
       for (const e of list) {
         const d = entryDate(e);
@@ -215,13 +218,13 @@ export function findAnomalies(
 
       const ratio = current / priorAvg;
       if (ratio >= SPIKE_MULTIPLIER && current - priorAvg >= MIN_ABS_DIFFERENCE) {
-        const groupCurrency = dominantCurrency(list);
         const involved = list.filter((e) => {
           const d = entryDate(e);
           return d && monthKey(d) === currentMonth;
         });
         alerts.push({
-          key: buildAlertKey(`anomaly-${dimension}-${currentMonth}`, [label]),
+          // The currency is only named when there are several, so alerts already dismissed stay dismissed.
+          key: buildAlertKey(`anomaly-${dimension}-${currentMonth}`, only ? [label] : [label, groupCurrency]),
           kind: "anomaly",
           confidence: ratio >= SPIKE_MULTIPLIER * 2 ? "high" : "medium",
           title: `${label} spend is unusually high`,
@@ -234,11 +237,12 @@ export function findAnomalies(
 
   buildSpikeAlerts("vendor", (e) => e.vendor?.trim() || null);
 
-  // Single-entry outliers against the vendor's own median.
+  // Single-entry outliers against the vendor's own median in the same currency.
   const byVendor = new Map<string, LedgerEntry[]>();
   for (const e of clean) {
-    const v = normaliseVendor(e.vendor);
-    if (!v) continue;
+    const vendor = normaliseVendor(e.vendor);
+    if (!vendor) continue;
+    const v = `${vendor}|${normalise(e.currency)}`;
     const list = byVendor.get(v);
     if (list) list.push(e);
     else byVendor.set(v, [e]);
@@ -257,7 +261,7 @@ export function findAnomalies(
           kind: "anomaly",
           confidence: "high",
           title: `Unusually large charge from ${e.vendor || "Unknown vendor"}`,
-          reason: `This entry is ${fmtMoney(amount, e.currency)}, roughly ${(amount / med).toFixed(1)}x the typical ${fmtMoney(med, dominantCurrency(list, e.currency || undefined))} you normally see from this vendor.`,
+          reason: `This entry is ${fmtMoney(amount, e.currency)}, roughly ${(amount / med).toFixed(1)}x the typical ${fmtMoney(med, e.currency)} you normally see from this vendor.`,
           entries: [e],
         });
       }

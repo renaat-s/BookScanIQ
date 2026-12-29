@@ -37,7 +37,7 @@ Stops documents being posted twice, guessed at, or failing silently on the way t
 - `tests/rules.cjs` checks the amount, currency and reference rules.
 - `tests/lists.cjs` checks that long lists are read in full, page by page.
 - `tests/agent-screen.cjs` checks what AgentAssist shows: lanes, questions, wording and text contrast in both themes.
-- `tests/totals.cjs` checks that Analytics adds up each currency on its own.
+- `tests/totals.cjs` checks that totals and spending alerts keep each currency on its own.
 - `tests/run.cjs` runs both patched workflows in a local n8n against stand-in services and a throwaway database.
 
 ## Installing (each step needs the owner's go-ahead)

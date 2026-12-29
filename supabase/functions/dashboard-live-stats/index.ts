@@ -3,6 +3,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 
 import { corsHeadersFor } from "../_shared/cors.ts";
+import { answeredCurrencies, detectCurrency, extractDriveFileId } from "../_shared/entry-currency.ts";
 import { publicMessage, UserError } from "../_shared/errors.ts";
 import { sheetAmount, sheetRange } from "../_shared/export-rules.ts";
 
@@ -111,11 +112,10 @@ function parseDate(v: unknown): Date | null {
   return null;
 }
 
-interface SheetTotals { income: number; expense: number; currency?: string | null }
+interface SheetEntry { type: "income" | "expense"; amount: number; currency: string }
 
-const CURRENCY_SIGNS: Array<[RegExp, string]> = [[/£|\bGBP\b/i, "GBP"], [/€|\bEUR\b/i, "EUR"], [/\$|\bUSD\b/i, "USD"]];
-
-async function fetchSheetTotals(accessToken: string, spreadsheetId: string): Promise<SheetTotals> {
+/** This month's income and expense rows, each with its currency. The app adds them up per currency. */
+async function fetchSheetEntries(accessToken: string, spreadsheetId: string, answered: Map<string, string>, usual: string): Promise<SheetEntry[]> {
   // Get first sheet's title
   const metaRes = await fetch(
     `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}?fields=sheets.properties.title`,
@@ -133,11 +133,11 @@ async function fetchSheetTotals(accessToken: string, spreadsheetId: string): Pro
   if (!valRes.ok) throw new Error(`Sheets values error: ${await valRes.text()}`);
   const vals = await valRes.json();
   const rows: string[][] = vals.values ?? [];
-  if (!rows.length) return { income: 0, expense: 0 };
+  if (!rows.length) return [];
 
   // Find header row — first row with both "type" and "amount"
   let headerIdx = -1;
-  let typeCol = -1, amountCol = -1, dateCol = -1;
+  let typeCol = -1, amountCol = -1, dateCol = -1, linkCol = -1;
   for (let i = 0; i < Math.min(rows.length, 10); i++) {
     const r = rows[i].map((c) => (c || "").toString().trim().toLowerCase());
     const t = r.findIndex((c) => c === "type");
@@ -145,20 +145,20 @@ async function fetchSheetTotals(accessToken: string, spreadsheetId: string): Pro
     if (t >= 0 && a >= 0) {
       headerIdx = i; typeCol = t; amountCol = a;
       dateCol = r.findIndex((c) => c === "date" || c.includes("date"));
+      linkCol = r.findIndex((c) => c.includes("link") || c.includes("url") || c === "file");
       break;
     }
   }
-  if (headerIdx < 0) return { income: 0, expense: 0 };
+  if (headerIdx < 0) return [];
   // Current-month totals require a real date column — otherwise we'd sum the
   // full ledger history and mislabel it as "this month".
-  if (dateCol < 0) return { income: 0, expense: 0 };
+  if (dateCol < 0) return [];
 
   const now = new Date();
   const y = now.getUTCFullYear();
   const m = now.getUTCMonth();
 
-  let income = 0, expense = 0;
-  const seen: Record<string, number> = {}; // which currency the totals are mostly in
+  const entries: SheetEntry[] = [];
   for (let i = headerIdx + 1; i < rows.length; i++) {
     const r = rows[i];
     if (!r || !r.length) continue;
@@ -180,13 +180,10 @@ async function fetchSheetTotals(accessToken: string, spreadsheetId: string): Pro
     if (!d) continue;
     if (d.getUTCFullYear() !== y || d.getUTCMonth() !== m) continue;
 
-    const sign = CURRENCY_SIGNS.find(([re]) => re.test(String(r[amountCol])))?.[1];
-    if (sign) seen[sign] = (seen[sign] ?? 0) + 1;
-    if (isIncome) income += amt;
-    else expense += amt;
+    const currency = detectCurrency(r[amountCol]) ?? answered.get(extractDriveFileId(r[linkCol]) ?? "") ?? usual;
+    entries.push({ type: isIncome ? "income" : "expense", amount: amt, currency });
   }
-  const currency = Object.entries(seen).sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
-  return { income, expense, currency };
+  return entries;
 }
 
 Deno.serve(async (req) => {
@@ -209,7 +206,7 @@ if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders }
     const admin = createClient(supabaseUrl, serviceKey);
     const { data: creds } = await admin
       .from("user_credentials")
-      .select("google_refresh_token, root_folder_id, user_spreadsheet_id")
+      .select("google_refresh_token, root_folder_id, user_spreadsheet_id, default_currency")
       .eq("user_id", user.id)
       .single();
 
@@ -217,23 +214,34 @@ if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders }
       return json({ totalDocuments: 0, income: 0, expense: 0, error: "Google not connected" });
     }
 
-    const accessToken = await exchangeRefreshToken(creds.google_refresh_token);
+    const usual = String(creds.default_currency || "GBP").toUpperCase();
+    const [accessToken, answered] = await Promise.all([
+      exchangeRefreshToken(creds.google_refresh_token),
+      // Without the answers, the totals are still worth showing.
+      answeredCurrencies(admin, user.id, usual).catch((e) => { console.error("currency answers error", e); return new Map<string, string>(); }),
+    ]);
 
-    const [totalDocuments, totals] = await Promise.all([
+    const [totalDocuments, entries] = await Promise.all([
       creds.root_folder_id ? countDriveFiles(accessToken, creds.root_folder_id).catch((e) => {
         console.error("drive count error", e); return 0;
       }) : Promise.resolve(0),
-      creds.user_spreadsheet_id ? fetchSheetTotals(accessToken, creds.user_spreadsheet_id).catch((e) => {
-        console.error("sheet totals error", e); return { income: 0, expense: 0 } as SheetTotals;
-      }) : Promise.resolve({ income: 0, expense: 0 } as SheetTotals),
+      creds.user_spreadsheet_id ? fetchSheetEntries(accessToken, creds.user_spreadsheet_id, answered, usual).catch((e) => {
+        console.error("sheet totals error", e); return [] as SheetEntry[];
+      }) : Promise.resolve([] as SheetEntry[]),
     ]);
+
+    // Pages opened before "entries" existed still read these, which add every currency together.
+    const sum = (type: string) => entries.reduce((n, e) => (e.type === type ? n + e.amount : n), 0);
+    const income = sum("income"), expense = sum("expense");
 
     return json({
       totalDocuments,
-      income: totals.income,
-      expense: totals.expense,
-      net: totals.income - totals.expense,
-      currency: totals.currency ?? null,
+      entries,
+      usualCurrency: usual,
+      income,
+      expense,
+      net: income - expense,
+      currency: entries[0]?.currency ?? null,
     });
   } catch (e) {
     console.error("dashboard-live-stats error", e);

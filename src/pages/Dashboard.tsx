@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Helmet } from "react-helmet-async";
 import { useLocation, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -37,12 +37,21 @@ import { CheckCircle2, AlertCircle, XCircle } from "lucide-react";
 import { useAlerts } from "@/hooks/useAlerts";
 import { canUseAdvancedAnalytics } from "@/lib/stripe-plans";
 import { fetchAll } from "@/lib/fetch-all";
-import { currencyFromText, dominantCurrency, currencySymbol, formatMoney as formatCurrency } from "@/lib/currency";
+import { Amounts, CurrencyPicker, type Amount } from "@/components/CurrencyAmounts";
+import { amountsOf, currencyFromText, dominantCurrency, formatMoney as formatCurrency, makeAxisFormatter, totalsByCurrency } from "@/lib/currency";
+import { LEDGER_UPDATED } from "@/lib/ledger-refresh";
 const AlertsTab = lazy(() => import("@/components/alerts/AlertsTab"));
 const ExportIssues = lazy(() =>
   import("@/components/review/ExportIssues").then((m) => ({ default: m.ExportIssues })),
 );
 const ReviewQueueTab = lazy(() => import("@/components/review/ReviewQueueTab"));
+
+/** This month's rows in the sheet. The server sends each one's currency, so nothing is added across currencies. */
+interface LiveStats {
+  totalDocuments: number;
+  entries: { type: string; amount: number; currency: string }[];
+  usualCurrency: string;
+}
 
 interface Invoice {
   id: string;
@@ -95,12 +104,15 @@ const relativeTime = (iso: string | null) => {
 const tabClass =
   "rounded-none border-b-2 border-transparent px-3 py-2.5 text-[15px] data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none focus-visible:ring-inset focus-visible:ring-offset-0";
 
+/** Text sizes in the boxes at the top. */
+const boxText = { one: "text-xl sm:text-[1.75rem]", several: "text-lg sm:text-2xl", digits: 0 };
+
 const Dashboard = () => {
   const { user, loading: authLoading, subscription } = useAuth();
   const navigate = useNavigate();
   const guard = useDirectoryGuard();
   const { lowCog } = useLowCogMode();
-  const { duplicates: alertDuplicates, anomalies: alertAnomalies } = useAlerts();
+  const { duplicates: alertDuplicates, anomalies: alertAnomalies, currencies: ledgerCurrencies } = useAlerts();
   const alertCount =
     alertDuplicates.length +
     (subscription.isDeveloper || canUseAdvancedAnalytics(subscription.tier)
@@ -117,7 +129,7 @@ const Dashboard = () => {
   const [sortDir, setSortDir] = useState<SortDir>("desc");
   const [selected, setSelected] = useState<Invoice | null>(null);
   const [density, setDensity] = useState<"comfortable" | "compact">("comfortable");
-  const [liveStats, setLiveStats] = useState<{ totalDocuments: number; income: number; expense: number; net: number; currency?: string | null } | null>(null);
+  const [liveStats, setLiveStats] = useState<LiveStats | null>(null);
   const [liveLoading, setLiveLoading] = useState(false);
   const DASHBOARD_TABS = ["overview", "analytics", "workspaces", "alerts", "review", "audit"] as const;
   const [activeTab, setActiveTabState] = useState<string>(() => {
@@ -171,7 +183,7 @@ const Dashboard = () => {
     setLiveLoading(true);
     try {
       const { data, error } = await supabase.functions.invoke("dashboard-live-stats");
-      if (!error && data && !data.error) setLiveStats(data);
+      if (!error && Array.isArray(data?.entries)) setLiveStats(data);
     } catch (e) {
       console.error("live stats error", e);
     } finally {
@@ -187,6 +199,9 @@ const Dashboard = () => {
       setLoading(false);
     })();
     loadLiveStats();
+    // A currency answer changes the totals.
+    window.addEventListener(LEDGER_UPDATED, loadLiveStats);
+    return () => window.removeEventListener(LEDGER_UPDATED, loadLiveStats);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user]);
 
@@ -196,15 +211,32 @@ const Dashboard = () => {
     setTimeout(() => setRefreshing(false), 400);
   };
 
-  // Totals use the currency most documents are in; a single document always uses its own.
-  const currency = useMemo(
-    () => liveStats?.currency || dominantCurrency(invoices.map((i) => ({ currency: currencyFromText(i.invoice_total) }))),
+  // A document's own currency: printed on it, else the ledger's (which knows the user's answers), else the usual one.
+  const usualCurrency = useMemo(
+    () => liveStats?.usualCurrency || dominantCurrency(invoices.map((i) => ({ currency: currencyFromText(i.invoice_total) }))),
     [invoices, liveStats]
   );
+  const currencyOf = useCallback(
+    (inv: Invoice) => currencyFromText(inv.invoice_total) ?? ledgerCurrencies.get(inv.file_id ?? "") ?? usualCurrency,
+    [ledgerCurrencies, usualCurrency]
+  );
+  const totalsOf = useCallback(
+    (list: Invoice[]) => totalsByCurrency(list.map((i) => ({
+      type: (i.invoice_type || "").toLowerCase() === "income" ? "income" : "expense",
+      amount: parseAmount(i.invoice_total),
+      currency: currencyOf(i),
+    })).filter((i) => i.amount)),
+    [currencyOf]
+  );
+  // The charts show one currency at a time: amounts in different currencies can't be added together.
+  const currencies = useMemo(() => totalsOf(invoices).map((t) => t.currency), [invoices, totalsOf]);
+  const [chosenCurrency, setChosenCurrency] = useState<string | null>(null);
+  const currency = chosenCurrency && currencies.includes(chosenCurrency) ? chosenCurrency : currencies[0] ?? usualCurrency;
+  const shown = useMemo(() => invoices.filter((i) => currencyOf(i) === currency), [invoices, currencyOf, currency]);
   const formatMoney = (n: number, code = currency) =>
     formatCurrency(n, code, { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+  const formatAxisMoney = useMemo(() => makeAxisFormatter(currency), [currency]);
   const formatMoneyFull = (n: number, code = currency) => formatCurrency(n, code);
-  const currencyOf = (inv: Invoice) => currencyFromText(inv.invoice_total) ?? currency;
 
   const categories = useMemo(
     () => Array.from(new Set(invoices.map((i) => i.invoice_category).filter(Boolean))) as string[],
@@ -246,14 +278,12 @@ const Dashboard = () => {
   const lastMonthKey = `${lastDate.getFullYear()}-${lastDate.getMonth()}`;
 
   const stats = useMemo(() => {
-    let income = 0, expense = 0;
     let incomeThis = 0, expenseThis = 0, incomeLast = 0, expenseLast = 0;
     let countThis = 0, countLast = 0;
 
     invoices.forEach((i) => {
       const amt = parseAmount(i.invoice_total);
       const isIncome = (i.invoice_type || "").toLowerCase() === "income";
-      if (isIncome) income += amt; else expense += amt;
 
       const created = new Date(i.created_at);
       const key = `${created.getFullYear()}-${created.getMonth()}`;
@@ -271,22 +301,35 @@ const Dashboard = () => {
       return ((now - prev) / prev) * 100;
     };
 
+    const recent = totalsOf(invoices.filter((i) => {
+      const created = new Date(i.created_at);
+      return [thisMonthKey, lastMonthKey].includes(`${created.getFullYear()}-${created.getMonth()}`);
+    }));
+
     return {
       total: invoices.length,
-      income,
-      expense,
-      net: income - expense,
+      totals: totalsOf(invoices),
+      // One percentage can't describe several currencies.
+      comparable: recent.length <= 1,
       countThis,
       docsDelta: pct(countThis, countLast),
       incomeDelta: pct(incomeThis, incomeLast),
       expenseDelta: pct(expenseThis, expenseLast),
       netDelta: pct(incomeThis - expenseThis, incomeLast - expenseLast),
     };
-  }, [invoices, thisMonthKey, lastMonthKey]);
+  }, [invoices, thisMonthKey, lastMonthKey, totalsOf]);
+
+  const boxTotals = useMemo(() => (liveStats ? totalsByCurrency(liveStats.entries) : stats.totals), [liveStats, stats]);
+  const boxes = {
+    income: amountsOf(boxTotals, "income"),
+    expense: amountsOf(boxTotals, "expense"),
+    net: amountsOf(boxTotals, "net"),
+  };
+  const comparable = stats.comparable && boxTotals.length <= 1;
 
   const byCategory = useMemo(() => {
     const map = new Map<string, number>();
-    invoices.forEach((i) => {
+    shown.forEach((i) => {
       const key = i.invoice_category || "Uncategorized";
       map.set(key, (map.get(key) || 0) + parseAmount(i.invoice_total));
     });
@@ -294,13 +337,13 @@ const Dashboard = () => {
       .map(([name, value]) => ({ name, value }))
       .sort((a, b) => b.value - a.value)
       .slice(0, 8);
-  }, [invoices]);
+  }, [shown]);
 
   const categoryTotal = useMemo(() => byCategory.reduce((s, c) => s + c.value, 0), [byCategory]);
 
   const cashflow = useMemo(() => {
     const map = new Map<string, { key: string; label: string; income: number; expense: number; ts: number }>();
-    invoices.forEach((i) => {
+    shown.forEach((i) => {
       const d = new Date(i.created_at);
       const key = `${d.getFullYear()}-${d.getMonth()}`;
       const label = d.toLocaleDateString(undefined, { month: "short", year: "2-digit" });
@@ -317,11 +360,11 @@ const Dashboard = () => {
       .sort((a, b) => a.ts - b.ts)
       .slice(-6)
       .map((m) => ({ ...m, net: m.income - m.expense }));
-  }, [invoices]);
+  }, [shown]);
 
   const topVendors = useMemo(() => {
     const map = new Map<string, { name: string; total: number; count: number }>();
-    invoices.forEach((i) => {
+    shown.forEach((i) => {
       const name = i.invoice_vendor || "Unknown";
       const cur = map.get(name) || { name, total: 0, count: 0 };
       cur.total += parseAmount(i.invoice_total);
@@ -329,7 +372,7 @@ const Dashboard = () => {
       map.set(name, cur);
     });
     return Array.from(map.values()).sort((a, b) => b.total - a.total).slice(0, 6);
-  }, [invoices]);
+  }, [shown]);
 
   const recent = useMemo(() => invoices.slice(0, 5), [invoices]);
   const lastSyncAt = invoices[0]?.created_at || null;
@@ -491,21 +534,21 @@ const Dashboard = () => {
             />
             <Stat
               label="Income"
-              value={formatMoney(liveStats ? liveStats.income : stats.income)}
-              delta={stats.incomeDelta}
+              value={<Amounts list={boxes.income} usual={usualCurrency} {...boxText} />}
+              delta={comparable ? stats.incomeDelta : null}
               loading={liveLoading && !liveStats}
             />
             <Stat
               label="Expenses"
-              value={formatMoney(liveStats ? liveStats.expense : stats.expense)}
-              delta={stats.expenseDelta}
+              value={<Amounts list={boxes.expense} usual={usualCurrency} {...boxText} />}
+              delta={comparable ? stats.expenseDelta : null}
               invertDelta
               loading={liveLoading && !liveStats}
             />
             <Stat
               label="Net position"
-              value={formatMoney(liveStats ? liveStats.net : stats.net)}
-              delta={stats.netDelta}
+              value={<Amounts list={boxes.net} usual={usualCurrency} {...boxText} />}
+              delta={comparable ? stats.netDelta : null}
               loading={liveLoading && !liveStats}
             />
           </dl>
@@ -554,7 +597,7 @@ const Dashboard = () => {
                   {lowCog && (
                     <TrafficLightStatus
                       docsThisMonth={stats.countThis}
-                      net={liveStats ? liveStats.net : stats.net}
+                      net={boxes.net}
                       workspaceReady={guard.status === "ready"}
                       lastSyncAt={lastSyncAt}
                     />
@@ -565,6 +608,7 @@ const Dashboard = () => {
                     </div>
                     <TipsCard />
                   </div>
+                  <CurrencyPicker currencies={currencies} value={currency} onChange={setChosenCurrency} />
                   <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
                     {/* Cashflow */}
                     <Card className="lg:col-span-2 shadow-card">
@@ -572,7 +616,7 @@ const Dashboard = () => {
                         <div className="flex items-center justify-between">
                           <div>
                             <CardTitle className="text-lg font-semibold">Cashflow</CardTitle>
-                            <CardDescription>Income and expenses over the last 6 months</CardDescription>
+                            <CardDescription>Income and expenses in {currency} over the last 6 months</CardDescription>
                           </div>
                           <div className="flex gap-3 text-xs">
                             <LegendDot color="hsl(var(--chart-income))" label="Income" />
@@ -586,7 +630,7 @@ const Dashboard = () => {
                             <AreaChart data={cashflow} margin={{ top: 10, right: 8, bottom: 0, left: -10 }}>
                               <CartesianGrid strokeDasharray="3 3" className="stroke-border/60" vertical={false} />
                               <XAxis dataKey="label" tickLine={false} axisLine={false} className="text-xs" />
-                              <YAxis tickLine={false} axisLine={false} className="text-xs" tickFormatter={(v) => `${currencySymbol(currency)}${Number((v / 1000).toFixed(1))}k`} />
+                              <YAxis width={78} tickLine={false} axisLine={false} className="text-xs" tickFormatter={formatAxisMoney} />
                               <RTooltip
                                 contentStyle={{
                                   background: "hsl(var(--popover))",
@@ -633,7 +677,7 @@ const Dashboard = () => {
                     <Card className="shadow-card">
                       <CardHeader>
                         <CardTitle className="text-lg font-semibold">Top vendors</CardTitle>
-                        <CardDescription>Ranked by total volume</CardDescription>
+                        <CardDescription>Ranked by total in {currency}</CardDescription>
                       </CardHeader>
                       <CardContent>
                         {topVendors.length === 0 ? (
@@ -820,12 +864,13 @@ const Stat = ({
   label, value, delta, invertDelta = false, loading = false,
 }: {
   label: string;
-  value: string;
-  delta: number;
+  value: ReactNode;
+  /** Null when there is nothing fair to compare. */
+  delta: number | null;
   invertDelta?: boolean;
   loading?: boolean;
 }) => {
-  const up = delta >= 0;
+  const up = (delta ?? 0) >= 0;
   const good = invertDelta ? !up : up;
   const Arrow = up ? ArrowUpRight : ArrowDownRight;
   return (
@@ -834,7 +879,7 @@ const Stat = ({
       <dd className="mt-1 flex min-h-9 items-center text-xl font-semibold tabular-nums sm:text-[1.75rem]">
         {loading ? <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-label="Loading" /> : value}
       </dd>
-      {!loading && isFinite(delta) && (
+      {!loading && delta !== null && isFinite(delta) && (
         <dd className="mt-1 text-sm text-muted-foreground">
           <span className={`inline-flex items-center gap-0.5 font-medium ${good ? "text-success" : "text-destructive"}`}>
             <Arrow className="h-3.5 w-3.5" aria-hidden="true" />
@@ -924,7 +969,7 @@ const TrafficLightStatus = ({
   docsThisMonth, net, workspaceReady, lastSyncAt,
 }: {
   docsThisMonth: number;
-  net: number;
+  net: Amount[];
   workspaceReady: boolean;
   lastSyncAt: string | null;
 }) => {
@@ -939,7 +984,10 @@ const TrafficLightStatus = ({
       ? { tone: "yellow" as const, title: "Sync is a few days old", body: "Run a refresh when you have a minute." }
       : { tone: "red" as const, title: "Sync looks stale", body: "It's been over a week. Run a scan today." };
 
-  const cashflow = net >= 0
+  const short = net.filter((n) => n.value < 0).map((n) => n.currency);
+  const cashflow = short.length > 0 && short.length < net.length
+    ? { tone: "yellow" as const, title: "It depends on the currency", body: `Spending outpaces income in ${short.join(" and ")}, but not in your other currencies.` }
+    : short.length === 0
     ? { tone: "green" as const, title: "You're in the green", body: "Income is covering expenses this period." }
     : { tone: "red" as const, title: "Spending outpaces income", body: "Review expenses or revisit your invoicing." };
 

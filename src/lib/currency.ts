@@ -39,6 +39,21 @@ export function currencySymbol(currency?: string | null): string {
   return parts.find((p) => p.type === "currency")?.value ?? code;
 }
 
+// Smart axis tick: pick unit + precision based on magnitude so small values
+// aren't all rounded down to "$0k".
+export const makeAxisFormatter = (currency: string) => {
+  const sym = currencySymbol(currency);
+  return (v: number) => {
+    const abs = Math.abs(v);
+    if (abs === 0) return `${sym}0`;
+    if (abs >= 1_000_000) return `${sym}${(v / 1_000_000).toFixed(abs >= 10_000_000 ? 0 : 1)}M`;
+    if (abs >= 10_000) return `${sym}${Math.round(v / 1000)}k`;
+    if (abs >= 1_000) return `${sym}${(v / 1000).toFixed(1)}k`;
+    if (abs >= 100) return `${sym}${Math.round(v)}`;
+    return `${sym}${v.toFixed(0)}`;
+  };
+};
+
 /**
  * Most frequently used currency across a set of entries, so aggregate totals
  * are labelled with the currency they actually represent.
@@ -94,6 +109,19 @@ export function totalsByCurrency(entries: Array<{ type: string; amount: number; 
   return [...found.values()]
     .sort((a, b) => b.count - a.count || a.currency.localeCompare(b.currency))
     .map(({ currency, income, expense, net }) => ({ currency, income: income && tidy(income), expense: expense && tidy(expense), net: tidy(net) }));
+}
+
+/** One kind of total from each currency that has any. */
+export function amountsOf(totals: CurrencyTotals[], kind: "income" | "expense" | "net"): { currency: string; value: number }[] {
+  return totals.flatMap((t) => {
+    const value = t[kind];
+    return value === null ? [] : [{ currency: t.currency, value }];
+  });
+}
+
+/** Everything added up per currency, whatever its type, the most used first. */
+export function sumByCurrency(entries: Array<{ amount: number; currency?: string | null }>) {
+  return amountsOf(totalsByCurrency(entries.map((e) => ({ type: "income", amount: e.amount, currency: e.currency }))), "income");
 }
 
 /** Currency of an amount as printed on a document ("£6.66" -> GBP); null when it doesn't say. */

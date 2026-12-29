@@ -32,7 +32,8 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useReviewQueue, type ReviewEntry } from "@/hooks/useReviewQueue";
 import { getPlanByTier } from "@/lib/stripe-plans";
 import { useLowCogMode } from "@/contexts/LowCogModeContext";
-import { dominantCurrency, formatMoney } from "@/lib/currency";
+import { Amounts } from "@/components/CurrencyAmounts";
+import { dominantCurrency, formatMoney, sumByCurrency } from "@/lib/currency";
 import { fileTypeBadgeClass, fileTypeLabel } from "@/lib/file-type";
 
 
@@ -254,7 +255,7 @@ export function ReviewQueueTab() {
   const unlocked = subscription.isDeveloper || Boolean(getPlanByTier(subscription.tier));
 
   const pendingValue = useMemo(
-    () => pending.reduce((sum, e) => sum + (e.amount || 0), 0),
+    () => sumByCurrency(pending.filter((e) => e.amount)),
     [pending],
   );
 
@@ -357,7 +358,9 @@ export function ReviewQueueTab() {
         </Card>
         <Card className="p-4">
           <p className="text-xs text-muted-foreground">Value on hold</p>
-          <p className="text-2xl font-semibold mt-1">{formatMoney(pendingValue, dominantCurrency(pending))}</p>
+          <div className="mt-1">
+            <Amounts list={pendingValue} usual={dominantCurrency([...pending, ...approved])} one="text-2xl" several="text-xl" />
+          </div>
         </Card>
         <Card className="p-4">
           <p className="text-xs text-muted-foreground">Approved / exported / rejected</p>

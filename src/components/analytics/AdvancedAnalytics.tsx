@@ -12,24 +12,9 @@ import { AlertTriangle, TrendingUp, PieChart as PieIcon, RefreshCcw, ScanLine, C
 import type { LedgerEntry } from "@/hooks/useLedgerLog";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
-import { Button } from "@/components/ui/button";
-import { currencySymbol, dominantCurrency, formatMoney, normalise, totalsByCurrency } from "@/lib/currency";
+import { CurrencyPicker } from "@/components/CurrencyAmounts";
+import { dominantCurrency, formatMoney, makeAxisFormatter, normalise, totalsByCurrency } from "@/lib/currency";
 
-
-// Smart axis tick: pick unit + precision based on magnitude so small values
-// aren't all rounded down to "$0k".
-const makeAxisFormatter = (currency: string) => {
-  const sym = currencySymbol(currency);
-  return (v: number) => {
-    const abs = Math.abs(v);
-    if (abs === 0) return `${sym}0`;
-    if (abs >= 1_000_000) return `${sym}${(v / 1_000_000).toFixed(abs >= 10_000_000 ? 0 : 1)}M`;
-    if (abs >= 10_000) return `${sym}${Math.round(v / 1000)}k`;
-    if (abs >= 1_000) return `${sym}${(v / 1000).toFixed(1)}k`;
-    if (abs >= 100) return `${sym}${Math.round(v)}`;
-    return `${sym}${v.toFixed(0)}`;
-  };
-};
 
 const monthLabel = (key: string) => {
   const [y, m] = key.split("-").map(Number);
@@ -207,16 +192,7 @@ const AdvancedAnalytics = ({ entries }: Props) => {
 
   return (
     <div className="space-y-4">
-      {currencies.length > 1 && (
-        <div role="group" aria-label="Currency shown in the charts" className="flex flex-wrap items-center gap-2">
-          <span className="text-sm">Show charts in</span>
-          {currencies.map((c) => (
-            <Button key={c} size="sm" variant={c === currency ? "default" : "outline"} aria-pressed={c === currency} onClick={() => setChosen(c)}>
-              {c}
-            </Button>
-          ))}
-        </div>
-      )}
+      <CurrencyPicker currencies={currencies} value={currency} onChange={setChosen} />
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {/* 6-month trend */}
         <Card className="border-border/60">
