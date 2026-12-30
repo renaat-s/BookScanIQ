@@ -100,12 +100,12 @@ export async function seal(accounts: Account[], secret: string, userId: string):
 const sameAccount = (a: SealedAccount, b: SealedAccount) => a.kind === b.kind && (a.by === b.by ? a.print === b.print : a.last4 === b.last4);
 
 const FORMS = new Set(["the", "ltd", "limited", "inc", "incorporated", "llc", "llp", "plc", "pbc", "corp", "corporation", "co", "company", "gmbh", "ag", "bv", "sa", "sas", "srl", "sarl", "ab", "as", "oy", "pty", "pte", "pvt"]);
-const nameKey = (v: string | null) => {
+export const nameKey = (v: string | null) => {
   const words = String(v ?? "").normalize("NFKC").toLowerCase().replace(/['’.]/g, "").match(/[\p{L}\p{N}]+/gu) ?? [], kept = words.filter((w) => !FORMS.has(w));
   return (kept.length ? kept : words).join(" ");
 };
 /** Stricter than elsewhere: "British Gas" and "British Telecom" must never share bank details. */
-const sameName = (a: string, b: string) => a === b || [[a, b], [b, a]].some(([short, long]) => short.length >= 5 && long.startsWith(short + " "));
+export const sameName = (a: string, b: string) => a === b || [[a, b], [b, a]].some(([short, long]) => short.length >= 5 && long.startsWith(short + " "));
 
 const FREE = new Set(["gmail.com", "googlemail.com", "outlook.com", "hotmail.com", "hotmail.co.uk", "live.com", "live.co.uk", "msn.com", "yahoo.com", "yahoo.co.uk", "ymail.com", "aol.com", "icloud.com", "me.com", "mac.com",
   "proton.me", "protonmail.com", "gmx.com", "gmx.net", "gmx.de", "web.de", "mail.com", "zoho.com", "yandex.com", "btinternet.com", "sky.com"]);

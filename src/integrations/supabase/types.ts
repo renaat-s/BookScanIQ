@@ -16,6 +16,11 @@ export type Database = {
     Tables: {
       accounting_exports: {
         Row: {
+          accepted_mark: string | null
+          check_detail: Json | null
+          check_mark: string | null
+          check_result: string | null
+          checked_at: string | null
           amount: number | null
           claimed_at: string | null
           claimed_by: string | null
@@ -40,6 +45,11 @@ export type Database = {
           version: number
         }
         Insert: {
+          accepted_mark?: string | null
+          check_detail?: Json | null
+          check_mark?: string | null
+          check_result?: string | null
+          checked_at?: string | null
           amount?: number | null
           claimed_at?: string | null
           claimed_by?: string | null
@@ -64,6 +74,11 @@ export type Database = {
           version?: number
         }
         Update: {
+          accepted_mark?: string | null
+          check_detail?: Json | null
+          check_mark?: string | null
+          check_result?: string | null
+          checked_at?: string | null
           amount?: number | null
           claimed_at?: string | null
           claimed_by?: string | null
@@ -157,16 +172,19 @@ export type Database = {
       }
       agent_settings: {
         Row: {
+          exports_checked_at: string | null
           mode: string
           updated_at: string
           user_id: string
         }
         Insert: {
+          exports_checked_at?: string | null
           mode?: string
           updated_at?: string
           user_id: string
         }
         Update: {
+          exports_checked_at?: string | null
           mode?: string
           updated_at?: string
           user_id?: string

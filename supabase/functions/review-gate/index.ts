@@ -4,6 +4,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { corsHeadersFor } from "../_shared/cors.ts";
 import { type Doc, docKey, entryType, pairKey, parseMoney, statedCurrency } from "../_shared/export-rules.ts";
 import { claimExport, connectedPlatforms, type Decision, isPlatform, recordResult, settleLedger } from "../_shared/export-record.ts";
+import { qbBaseUrl, resolveQbEnv } from "../_shared/qb-env.ts";
 
 /** Entries prepared per nightly run. The rest follow the next night. */
 const NIGHTLY_LIMIT = 100;
@@ -22,25 +23,6 @@ const docFrom = (d: Record<string, unknown>, fileId: string): Doc => ({
 
 const json = (b: unknown, headers: Record<string, string>, s = 200) =>
   new Response(JSON.stringify(b), { status: s, headers: { ...headers, "Content-Type": "application/json" } });
-
-// QuickBooks environment resolution — never hardcoded.
-// Priority: QB_ENV secret > per-user qb_environment > legacy QUICKBOOKS_ENVIRONMENT > sandbox.
-function resolveQbEnv(userValue?: string | null): "sandbox" | "production" {
-  const candidate = (
-    Deno.env.get("QB_ENV") ||
-    userValue ||
-    Deno.env.get("QUICKBOOKS_ENVIRONMENT") ||
-    "sandbox"
-  ).toLowerCase();
-  return candidate === "production" ? "production" : "sandbox";
-}
-
-function qbBaseUrl(env: "sandbox" | "production"): string {
-  return env === "sandbox"
-    ? "https://sandbox-quickbooks.api.intuit.com"
-    : "https://quickbooks.api.intuit.com";
-}
-
 
 // Warm-instance FX cache: "GBP>USD" -> { rate, ts }
 const fxCache = new Map<string, { rate: number; ts: number }>();

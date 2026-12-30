@@ -3,6 +3,7 @@ import { Helmet } from "react-helmet-async";
 import { useLocation, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { useExportCheck } from "@/hooks/useExportCheck";
 import { useExportIssues } from "@/hooks/useExportIssues";
 import { useAuth } from "@/contexts/AuthContext";
 import Header from "@/components/Header";
@@ -42,6 +43,9 @@ import { useConvertTo } from "@/hooks/useConvertTo";
 import { amountsOf, currencyWords, dominantCurrency, formatMoney as formatCurrency, makeAxisFormatter, shownIn, statedCurrency, totalsByCurrency } from "@/lib/currency";
 import { LEDGER_UPDATED } from "@/lib/ledger-refresh";
 const AlertsTab = lazy(() => import("@/components/alerts/AlertsTab"));
+const ExportCheck = lazy(() =>
+  import("@/components/review/ExportCheck").then((m) => ({ default: m.ExportCheck })),
+);
 const ExportIssues = lazy(() =>
   import("@/components/review/ExportIssues").then((m) => ({ default: m.ExportIssues })),
 );
@@ -121,6 +125,8 @@ const Dashboard = () => {
       ? alertAnomalies.length
       : 0);
   const exportIssues = useExportIssues();
+  const exportCheck = useExportCheck();
+  const toReview = exportIssues.waiting + exportCheck.waiting;
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -581,7 +587,7 @@ const Dashboard = () => {
                   )}
                 </TabsTrigger>
                 <TabsTrigger value="review" className={tabClass}>
-                  Review{exportIssues.waiting > 0 ? ` (${exportIssues.waiting})` : ""}
+                  Review{toReview > 0 ? ` (${toReview})` : ""}
                 </TabsTrigger>
                 <TabsTrigger value="audit" className={tabClass}>
                   Audit log
@@ -796,6 +802,7 @@ const Dashboard = () => {
                 }
               >
                 <ExportIssues {...exportIssues} />
+                <ExportCheck {...exportCheck} />
                 <AgentLanes />
                 <ReviewQueueTab />
               </Suspense>

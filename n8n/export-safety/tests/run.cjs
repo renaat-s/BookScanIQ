@@ -53,7 +53,7 @@ const set = (o) => fetch(base + "/set", { method: "POST", body: JSON.stringify(o
       values ($1,'g','sh','X','T','Q','R') on conflict (user_id) do update set google_refresh_token='g', user_spreadsheet_id='sh', xero_refresh_token='X', xero_tenant_id='T', quickbooks_refresh_token='Q', qb_realm_id='R'`, [USER]);
 
     const esbuild = require(path.join(TOOLS, "esbuild"));
-    for (const f of ["review-gate", "sync-ledger-log", "agent-record", "dashboard-live-stats", "run-scheduled-scans"]) {
+    for (const f of ["review-gate", "sync-ledger-log", "agent-record", "dashboard-live-stats", "run-scheduled-scans", "export-check"]) {
       await esbuild.build({ entryPoints: [path.join(repo, "supabase/functions", f, "index.ts")], outfile: `${T}/${f}.cjs`, bundle: true, platform: "node", format: "cjs", logLevel: "error",
         plugins: [{ name: "shim", setup: (b) => { b.onResolve({ filter: /anthropic-ai/ }, () => ({ path: path.join(__dirname, "anthropic-shim.cjs"), external: true })); b.onResolve({ filter: /supabase-js/ }, () => ({ path: path.join(__dirname, "supabase-shim.cjs"), external: true })); b.onResolve({ filter: /esm\.sh\/stripe/ }, () => ({ path: "fs", external: true })); } }] });
     }
@@ -296,6 +296,38 @@ const set = (o) => fetch(base + "/set", { method: "POST", body: JSON.stringify(o
       await clean();
     }
     if (PART === "sync") {
+      // The export check, against entries that were deleted, changed and entered twice since they were sent.
+      {
+        const look = async () => { await sql("update agent_settings set exports_checked_at = null"); return await fetch(base + "/functions/v1/export-check", { method: "POST", body: "{}" }).then(async (r) => ({ status: r.status, ...(await r.json()) })); };
+        const shop = (id) => ({ x1: "Alder", x2: "Birch", x3: "Cedar", x4: "Dogwood", x9: "Elm", 71: "Fir", 72: "Gorse" })[id] + " Ltd";
+        const sale = (id, total, o = {}) => ({ InvoiceID: id, Type: "ACCPAY", Total: total, CurrencyCode: "GBP", InvoiceNumber: "N-" + id, Contact: { Name: shop(id) }, DateString: new Date().toISOString().slice(0, 10) + "T00:00:00", Status: "DRAFT", ...o });
+        const bill = (Id, TotalAmt) => ({ Id, TotalAmt, CurrencyRef: { value: "GBP" }, DocNumber: "N-" + Id, VendorRef: { name: shop(Id) }, TxnDate: new Date().toISOString().slice(0, 10) });
+        const sent = (platform, id, status = "posted") => sql("insert into accounting_exports (user_id, platform, drive_file_id, doc_key, export_ref, status, platform_entry_id, vendor, amount, currency, entry_type, invoice_number) values ($1,$2,$3,$3,$3,$4,$5,$6,10,'GBP','expense',$7)", [USER, platform, "f-" + id, status, id, shop(id), "N-" + id]);
+        const results = async () => Object.fromEntries((await sql("select platform_entry_id id, check_result r from accounting_exports order by 1")).map((x) => [x.id, x.r]));
+        await sql("delete from accounting_exports");
+        for (const id of ["x1", "x2", "x3", "x4"]) await sent("xero", id);
+        for (const id of ["71", "72"]) await sent("quickbooks", id);
+        await sent("xero", "x9", "held");
+        const was = await get("/state");
+        await set({ xero: [sale("x1", 10), sale("x2", 12), sale("x4", 10), sale("copy", 10, { InvoiceNumber: "", Contact: { Name: shop("x4") } })], bills: [bill("71", 10)] });
+        ok("the export check does nothing for an account without AgentAssist", (await look()).off === true && Object.values(await results()).every((r) => r === null), "");
+        await sql("insert into agent_settings (user_id, mode) values ($1, 'on')", [USER]);
+        const before = (await get("/state")).calls.length; let r = await look(), all = await results();
+        ok("it finds what is gone, changed and doubled, on both services", r.status === 200 && r.platforms.xero.compared === 4 && r.platforms.quickbooks.compared === 2 && all.x1 === "ok" && all.x2 === "different" && all.x3 === "missing" && all.x4 === "doubled" && all["71"] === "ok" && all["72"] === "missing" && all.x9 === null, [r, all]);
+        const calls = (await get("/state")).calls.slice(before).filter((c) => /xero\.com|intuit/.test(c[1]));
+        ok("it only ever reads there", calls.length >= 4 && calls.every((c) => c[0] === "GET"), calls);
+        ok("asked again at once, it waits", (await fetch(base + "/functions/v1/export-check", { method: "POST", body: "{}" })).status === 409, "");
+        await set({ fault: { renew: "xero" } }); r = await look();
+        ok("a service that can't be reached changes nothing", r.platforms.xero.problem === "unreachable" && r.platforms.quickbooks.compared === 2 && JSON.stringify(await results()) === JSON.stringify(all), r);
+        await set({ fault: {}, xero: [] }); r = await look();
+        ok("everything gone at once is taken for another company", r.platforms.xero.problem === "other_company" && (await results()).x1 === "ok", r);
+        await sql("insert into scan_jobs (user_id, email, scan_type, status) values ($1, 'a@example.test', 'forward', 'running')", [USER]); r = await look();
+        ok("not while a scan is adding entries", r.status === 409 && /scan is running/.test(r.error), r);
+        await sql("delete from scan_jobs");
+        const mine = (await sql("select id from accounting_exports where platform_entry_id = 'x2'"))[0].id;
+        ok("the user can say one is fine, but not change the result", (await as("authenticated", USER, "update accounting_exports set accepted_mark = check_mark where id = '" + mine + "'")).rowCount === 1 && Boolean((await as("authenticated", USER, "update accounting_exports set check_result = 'ok'")).error) && (await as("authenticated", OTHER, "update accounting_exports set accepted_mark = 'x'")).rowCount === 0, "");
+        await sql("delete from accounting_exports"); await sql("delete from agent_settings"); await set({ xero: was.xero, bills: was.bills, fault: {} });
+      }
       const head = ["Date", "Type", "Amount", "Vendor", "Invoice Number", "Link", "Folder"];
       const row = (n, amount = `£${n}.00`, type = "Expense") => ["2026-12-10", type, amount, `Shop ${n}`, `N-${n}`, `https://drive.google.com/file/d/file${n}/a.pdf`, "x"];
       const many = Array.from({ length: 1205 }, (_, i) => row(i + 1));

@@ -8,8 +8,8 @@ const realFetch = globalThis.fetch;
 globalThis.fetch = (u, o) => realFetch(String(u).replace("https://", `http://127.0.0.1:${PORT}/`), o);
 const fns = {};
 globalThis.testClaude = async (body) => { (st.asked ??= []).push(body.messages[0].content); if (st.claude === "down") throw new Error("down"); return { stop_reason: "end_turn", content: [{ type: "text", text: JSON.stringify(st.claude) }] }; };
-globalThis.Deno = { env: { get: (k) => ({ N8N_WEBHOOK_SECRET: "test", GOOGLE_CLIENT_ID: "a", GOOGLE_CLIENT_SECRET: "b", SUPABASE_URL: "x", SUPABASE_SERVICE_ROLE_KEY: "x", SUPABASE_ANON_KEY: "x", ANTHROPIC_API_KEY: st.claudeKey })[k] }, serve: (h) => { fns.next = h; } };
-for (const f of ["review-gate", "sync-ledger-log", "agent-record", "dashboard-live-stats"]) { require(process.env.FN_DIR + "/" + f + ".cjs"); fns[f] = fns.next; }
+globalThis.Deno = { env: { get: (k) => ({ N8N_WEBHOOK_SECRET: "test", N8N_BACKFILL_WEBHOOK_URL: "https://n8n.test/webhook/start-backfill", GOOGLE_CLIENT_ID: "a", GOOGLE_CLIENT_SECRET: "b", SUPABASE_URL: "x", SUPABASE_SERVICE_ROLE_KEY: "x", SUPABASE_ANON_KEY: "x", ANTHROPIC_API_KEY: st.claudeKey })[k] }, serve: (h) => { fns.next = h; } };
+for (const f of ["review-gate", "sync-ledger-log", "agent-record", "dashboard-live-stats", "export-check"]) { require(process.env.FN_DIR + "/" + f + ".cjs"); fns[f] = fns.next; }
 
 http.createServer((q, r) => {
   const c = [];
@@ -24,15 +24,16 @@ async function handle(q, r, buf) {
   if (u === "/set") { Object.assign(st, j); return s({}); }
   if (u === "/feed") return s(st.feed);
   st.calls.push([q.method, u.slice(0, 200)]);
-  for (const f of ["review-gate", "sync-ledger-log", "agent-record", "dashboard-live-stats"]) if (u.includes("/functions/v1/" + f)) {
+  for (const f of ["review-gate", "sync-ledger-log", "agent-record", "dashboard-live-stats", "export-check"]) if (u.includes("/functions/v1/" + f)) {
     if (f === "agent-record") { st.agentCalls = (st.agentCalls || 0) + 1; if (st.fault.agent) return s({ error: "down" }, 500); }
     if (st.fault.gate) return s({ error: "down" }, 500);
-    const res = await fns[f](new Request("http://x/", { method: "POST", headers: { "x-workflow-secret": "test", "content-type": "application/json" }, body: b || "{}" }));
+    const res = await fns[f](new Request("http://x/", { method: "POST", headers: { "x-workflow-secret": "test", authorization: "Bearer someone", "content-type": "application/json" }, body: b || "{}" }));
     // The function hands the workflow QuickBooks' real address: keep the test on this machine.
     const text = (await res.text()).replaceAll("https://", `http://127.0.0.1:${PORT}/`);
     if (res.status >= 400) console.error(f, res.status, text);
     r.writeHead(res.status, { "content-type": "application/json" }); return r.end(text);
   }
+  if (u.includes("renew-accounting-token")) return st.fault.renew === j.provider ? s({}, 500) : s({ [j.provider === "xero" ? "xero_access_token" : "qb_access_token"]: "t" });
   if (/oauth2|identity\.xero|oauth\.platform|\/token/.test(u)) return s({ access_token: "t", refresh_token: "n" });
   if (u.includes("user_credentials")) return q.method === "GET" ? s([{ user_id: USER, google_refresh_token: "g", xero_expense_account: "429", quickbooks_expense_account: "EXP", xero_tenant_id: "T", xero_refresh_token: "X", qb_realm_id: "R", quickbooks_refresh_token: "Q" }]) : (st.cred++, s({}));
   if (u.includes("update-scan-progress") || u.startsWith("/progress")) {
@@ -84,6 +85,9 @@ async function handle(q, r, buf) {
   if (u.includes("api.xero.com")) {
     if (u.includes("Attachments")) return s({ Attachments: [{}] });
     if (u.includes("/Contacts")) return s({ Contacts: q.method === "GET" ? [] : [{ ContactID: "c" }] });
+    // The export check: by id, then everything between two dates.
+    if (u.includes("/Invoices?IDs=")) return s({ Invoices: st.xero.filter((i) => u.match(/IDs=([^&]*)/)[1].split(",").includes(i.InvoiceID)) });
+    if (u.includes("/Invoices?where=Date>=")) return s({ Invoices: u.includes("page=1&") ? st.xero : [] });
     if (u.includes("/Invoices?where")) {
       if (st.fault.xeroLookup) return s({ Title: "Service Unavailable" }, 503);
       const inc = u.includes("ACCREC"), refs = [...u.matchAll(/(?:Reference|InvoiceNumber)=="([^"]*)"/g)].map((x) => x[1]);
@@ -95,6 +99,7 @@ async function handle(q, r, buf) {
     // The real refusal, as seen live on 25 Dec 2026: the reason is in Message, Detail says nothing useful.
     const party = (kind) => { if (st.fault.multiCurrency && j.CurrencyRef && j.CurrencyRef.value !== "USD") return s({ Fault: { Error: [{ Message: "Multi Currency should be enabled to perform this operation", Detail: "Validation failed", code: "2220" }] } }, 400); const n = j.DisplayName, k = n.toLowerCase(); if (st.names[k]) return s({ Fault: { Error: [{ Message: "Duplicate Name Exists Error", code: "6240" }] } }); st.names[k] = [kind, kind[0] + ++id, n]; return s({ [kind]: { Id: st.names[k][1], DisplayName: n } }); };
     if ((m = u.match(/from (Vendor|Customer) where DisplayName in \('(.*?)', '(.*?)'\)/))) { const hit = [m[2], m[3]].map((x) => st.names[x.replace(/\\'/g, "'").toLowerCase()]).filter((x) => x && x[0] === m[1]); return s({ QueryResponse: hit.length ? { [m[1]]: hit.map((h) => ({ Id: h[1], DisplayName: h[2] })) } : {} }); }
+    if ((m = u.match(/from (Bill|Invoice) where (?:Id in \((.*?)\)|TxnDate >=)/))) { const l = (m[1] === "Bill" ? st.bills : st.invs).filter((x) => !m[2] || m[2].includes(`'${x.Id}'`)); return s({ QueryResponse: l.length ? { [m[1]]: l } : {} }); }
     if (u.includes("from Account") || (u.includes("/query") && b.includes("Account"))) return s({ QueryResponse: { Account: [{ Id: "7", Name: "Uncategorized Expense", AccountType: "Expense", Active: true }, { Id: "8", Name: "Sales", AccountType: "Income", Active: true }] } });
     if ((m = u.match(/from (Bill|Invoice) where TxnDate = '([^']*)'/))) { const l = (m[1] === "Bill" ? st.bills : st.invs).filter((x) => x.TxnDate === m[2]); return s({ QueryResponse: l.length ? { [m[1]]: l } : {} }); }
     if (u.includes("/query")) return s({ QueryResponse: {} });

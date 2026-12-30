@@ -62,3 +62,6 @@ verify_jwt = true
 
 [functions.agent-record]
 verify_jwt = false
+
+[functions.export-check]
+verify_jwt = true
