@@ -15,11 +15,14 @@ function tidyDate(answer, page, keep) {
   answer["Invoice Date"] = readDate(answer["Invoice Date"], words(page).slice(0, 100000), answer["Invoice Vendor Text"]) || (keep ? answer["Invoice Date"] : null);
   return answer;
 }
-/** Runs inside n8n: puts the currency next to a bare total, and adds up "2,96 + 0,15". */
+/** Runs inside n8n: puts the currency next to a total that names none, or only in a word, and adds up "2,96 + 0,15". */
 function tidyMoney(answer) {
   if (!answer || typeof answer !== "object") return answer;
   const code = String(answer["Currency"] || "").trim().toUpperCase(), total = String(answer["Invoice Total"] || "").trim();
-  if (/^[A-Z]{3}$/.test(code) && /\d/.test(total) && !/\p{L}|\p{Sc}/u.test(total)) answer["Invoice Total"] = total + " " + code;
+  // "14,57 Euros" and "120 kr" name the currency in a word the later steps don't know. A sign or a code stays as printed.
+  const numbers = total.match(/\d(?:[\d.,' \u00a0]*\d)?/g) || [], known = /\p{Sc}/u.test(total) || (total.match(/\p{L}+/gu) || []).some((w) => /^[a-z]{3}$/i.test(w));
+  if (/^[A-Z]{3}$/.test(code) && numbers.length === 1 && !known) answer["Invoice Total"] = (/^\s*-/.test(total) ? "-" : "") + numbers[0] + " " + code;
+  else if (/\d/.test(total)) answer["Invoice Total"] = total.replace(/(?<!\p{L})euros?(?!\p{L})/giu, "EUR");
   const parts = String(answer["Tax Amount"] || "").split("+").map((s) => s.trim()).filter(Boolean);
   if (parts.length < 2) return answer;
   const cents = parts.map((s) => { const n = s.replace(/[^\d.,]/g, ""); return /^\d+(?:[.,]\d{1,3})?$/.test(n) ? Math.round(Number(n.replace(",", ".")) * 100) : NaN; });
@@ -53,7 +56,7 @@ if (require.main === module) {
   const worker = open(workerFile), v4 = open(v4File);
 
   worker.wf.nodes.find((n) => n.name === "G7A Keyword Scanner").parameters.jsCode = filter;
-  edit(worker.wf, "G15.5 Amount Normalizer", "jsCode", [["text: tidyAnswer(cleanedExtracted, pages[i]?.json)", "text: tidyDate(tidyAnswer(cleanedExtracted, pages[i]?.json), pages[i]?.json, false)"]], date + "\n\n");
+  edit(worker.wf, "G15.5 Amount Normalizer", "jsCode", [["text: tidyAnswer(cleanedExtracted, pages[i]?.json)", "text: tidyMoney(tidyDate(tidyAnswer(cleanedExtracted, pages[i]?.json), pages[i]?.json, false))"]], date + "\n" + tidyMoney.toString() + "\n\n");
   // A PDF with a plain name and no amount in it isn't about a purchase, so its words aren't sent to the AI.
   const constant = (name) => filter.match(new RegExp(`^const ${name} = (/.*/iu?);$`, "m"))[1];
   if (/\}\}|\{\{/.test(constant("PLAIN_FILE") + constant("SUBJECT") + constant("ABROAD"))) throw new Error("n8n would misread these patterns");
