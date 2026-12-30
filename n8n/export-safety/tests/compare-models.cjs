@@ -57,7 +57,7 @@ async function ask(key, body) {
     return { read: JSON.parse(j.choices[0].message.content), usage: j.usage, ms: Date.now() - t };
   }
 }
-function askForKey(name = "OpenAI") {
+function askForKey(name = "OpenAI", then = "Reading the documents. This takes a minute or two.") {
   if (name === "OpenAI" && process.env.OPENAI_API_KEY) return process.env.OPENAI_API_KEY;
   if (!process.stdin.isTTY) throw new Error("Run this in a terminal, so it can ask for the key.");
   process.stdout.write(`Paste your ${name} key and press Enter (it stays hidden): `);
@@ -66,7 +66,7 @@ function askForKey(name = "OpenAI") {
     process.stdin.on("data", function read(d) {
       for (const c of d.replace(/\x1b\[20[01]~/g, "")) {
         if (c === "\u0003") { process.stdin.setRawMode(false); process.exit(1); }
-        if (c === "\r" || c === "\n") { process.stdin.setRawMode(false); process.stdin.pause(); process.stdin.off("data", read); console.log("\nReading the documents. This takes a minute or two."); return done(typed.trim()); }
+        if (c === "\r" || c === "\n") { process.stdin.setRawMode(false); process.stdin.pause(); process.stdin.off("data", read); console.log("\n" + then); return done(typed.trim()); }
         typed = c === "\b" || c === "\x7f" ? typed.slice(0, -1) : typed + c;
       }
     });

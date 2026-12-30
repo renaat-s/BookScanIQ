@@ -38,6 +38,7 @@ Stops documents being posted twice, guessed at, or failing silently on the way t
 - `tests/lists.cjs` checks that long lists are read in full, page by page.
 - `tests/agent-screen.cjs` checks what AgentAssist shows: lanes, questions, wording and text contrast in both themes.
 - `tests/totals.cjs` checks that totals and spending alerts keep each currency on its own.
+- `tests/accuracy/` measures how often the whole reading is right, on 203 made-up documents with known answers. `python make-documents.py` makes them, `node run.cjs --cost` shows the price, `node run.cjs --try` rehearses it, and `node run.cjs` is the paid run. Answers are saved, so `node run.cjs --report` can score a changed step again for nothing. `node accuracy.cjs` tests the scoring. Not covered: scanned PDFs, Payment Guard, duplicates.
 - `tests/run.cjs` runs both patched workflows in a local n8n against stand-in services and a throwaway database.
 
 ## Installing (each step needs the owner's go-ahead)
