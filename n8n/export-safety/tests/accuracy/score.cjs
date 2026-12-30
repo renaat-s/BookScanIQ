@@ -1,5 +1,6 @@
 // Compares what the system wrote down with the known answers, and writes the report.
-const plain = (s) => String(s ?? "").normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+// Accents don't make it another company.
+const plain = (s) => String(s ?? "").normalize("NFKC").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\p{L}\p{N}]/gu, "");
 const near = (a, b) => a !== null && b !== null && Math.abs(a - b) < 0.005;
 /** "Papermill" for "Papermill Supplies Ltd" is the same company; a buyer's name isn't. */
 const sameName = (a, b) => { const x = plain(a), y = plain(b); return Boolean(x && y) && (x.includes(y) || (y.includes(x) && x.length > 3)); };

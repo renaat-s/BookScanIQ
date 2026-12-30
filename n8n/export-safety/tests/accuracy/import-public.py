@@ -18,6 +18,46 @@ def day(s, taken):
     # Nobody photographs a receipt before the purchase, and these were all collected within about a year.
     return found.isoformat() if dt.timedelta(0) <= taken - found <= dt.timedelta(days=500) else None
 
+# Published labels that the photo itself contradicts, corrected by looking at each receipt the system disagreed with (one tax was worked out
+# from the two readings). Most were totals taken from the wrong line, or the tax of only one of several rates. Three are credit notes.
+CORRECT = {
+ "20210213_141211": dict(tax=3.11),
+ "20210215_162230": dict(tax=3.69),
+ "20210215_163346": dict(tax=7.88),
+ "20210215_163426": dict(date='2020-12-08'),
+ "20210215_163646": dict(date='2020-11-28'),
+ "20210215_164706": dict(type='income'),
+ "20210215_165051": dict(amount=3.99),
+ "20210215_165220": dict(type='income'),
+ "20210215_165304": dict(amount=23.62),
+ "20210215_170023": dict(tax=1.86),
+ "20210215_170051": dict(amount=5.5, tax=0.5),
+ "20210215_172521": dict(amount=13.3, tax=1.54),
+ "20210215_172611": dict(tax=1.26),
+ "20210215_172656": dict(amount=8.39),
+ "20210215_172714": dict(amount=10.44),
+ "20210215_172736": dict(tax=4.56),
+ "20210215_172835": dict(tax=1.33),
+ "20210215_172913": dict(amount=2.5, tax=0.18),
+ "20210217_033550": dict(tax=4.14),
+ "20210217_033607": dict(tax=8.72),
+ "20210316_210935": dict(type='income'),
+ "20210316_213739": dict(tax=1.77),
+ "20210508_235855": dict(tax=2.46),
+ "20210509_000149": dict(tax=0.56),
+ "20210509_000411": dict(tax=1.04),
+ "20210509_000548": dict(tax=0.81),
+ "20210509_000657": dict(tax=0.25),
+ "20210509_000858": dict(tax=0.13),
+ "20210509_001102": dict(tax=0.84),
+ "20210509_002109": dict(tax=1.32),
+ "20210509_002158": dict(tax=0.16),
+ "20210509_002320": dict(tax=10.31),
+ "20210509_002708": dict(tax=2.41)
+}
+# Receipts often print a brand and the company behind it. Either is a right answer.
+COMPANY = {"tiger": "Tiger Portugal", "tiger portugal": "Flying Tiger", "ores": "Freixo", "leroy": "BCM Bricolage", "fotosport": "Jmrc", "wells": "Pharmacontinente", "brico marche": "Brico Taveiro", "auchan": "Auchan"}
+
 labels, images = zipfile.ZipFile(os.path.join(SRC, "2_Annotations_Json.zip")), zipfile.ZipFile(os.path.join(SRC, "1_Images.zip")); docs, unsure = [], []
 for n, name in enumerate(sorted(x for x in labels.namelist() if x.endswith(".txt")), 1):
     raw = labels.read(name); stem = name.split("/")[-1][:-4]
@@ -26,9 +66,10 @@ for n, name in enumerate(sorted(x for x in labels.namelist() if x.endswith(".txt
     taken = dt.date(int(stem[:4]), int(stem[4:6]), int(stem[6:8])); total, tax, date, shop = amount(j["total"]), amount(j["iva_amount"]), day(j["date"].strip(), taken), j["company"].strip()
     want = {"amount": total, "date": date, "supplier": shop if len(shop) > 1 and shop != "home" else None, "tax": tax if tax and total and tax <= total * .23 / 1.23 + .03 else None, "number": j["invoice_number"].strip() or None}
     unsure += [f"{stem} {k}: {j[f]!r}" for k, f in (("amount", "total"), ("date", "date"), ("supplier", "company"), ("tax", "iva_amount")) if want[k] is None]
+    also = [v for k, v in COMPANY.items() if k in shop.lower()]
     # A label that is missing or can't be right isn't scored. "seen" is the day the photo was taken, so that a receipt from 2020 isn't called old.
     docs.append({"id": f"P{n:03d}", "set": "public", "route": "photo", "group": "real receipt", "country": "PT", "subject": "", "from": "", "file": f"P{n:03d}.jpg", "source": stem, "seen": taken.isoformat(),
-                 "want": {**{k: v for k, v in want.items() if v is not None}, "currency": "EUR", "type": "expense", "filed": True}})
+                 "want": {**{k: v for k, v in want.items() if v is not None}, "currency": "EUR", "type": "expense", "filed": True, **({"also_supplier": also[-1]} if also else {}), **CORRECT.get(stem, {})}})
 os.makedirs(os.path.join(OUT, "public"), exist_ok=True)
 def photo(d): # the same size and quality as the app sends, without the details a phone adds
     im = ImageOps.exif_transpose(Image.open(io.BytesIO(raws[d["id"]]))).convert("RGB"); im.thumbnail((3000, 3000)); im.save(os.path.join(OUT, "public", d["file"]), quality=90)
