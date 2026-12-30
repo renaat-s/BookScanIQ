@@ -1,7 +1,7 @@
 // Runs both patched workflows in a local n8n against stand-in services and a throwaway database.
 // Needs: PostgreSQL tools, n8n installed globally, and TOOLS = a node_modules folder with esbuild.
 // TEST_DIR = where temporary files go. Set it outside the project if a dev server is watching this folder, or it slows the run to a crawl.
-// Usage: node run.cjs     (after ../patch-reading-fixes.cjs). Runs the five parts side by side; "node run.cjs scan" runs one.
+// Usage: node run.cjs     (after ../patch-accuracy.cjs). Runs the five parts side by side; "node run.cjs scan" runs one.
 const { execFileSync, spawn, spawnSync } = require("child_process");
 const fs = require("fs"), path = require("path");
 const build = require("./build.cjs");
@@ -66,7 +66,7 @@ const set = (o) => fetch(base + "/set", { method: "POST", body: JSON.stringify(o
       p.stdout.on("data", (d) => (o += d)); p.stderr.on("data", (d) => (o += d));
       p.on("close", (code) => { fs.appendFileSync(T + "/n8n.log", `\n### ${a}\n${o}`); res({ code, o }); });
     });
-    for (const [w, f] of [["v4", "reading-fixes/Invoice IQ V4 - reading fixes.json"], ["sweep", "attachments/InvoiceIQ Approved Export Sweep - attachments.json"]]) {
+    for (const [w, f] of [["v4", "accuracy-fixes/Invoice IQ V4 - accuracy fixes.json"], ["sweep", "attachments/InvoiceIQ Approved Export Sweep - attachments.json"]]) {
       if (PART === "sync") break; // needs no workflow
       fs.writeFileSync(`${T}/${w}.json`, build(w, path.join(__dirname, "../out", f), PORT, USER));
       await n8n("import:workflow", `--input=${T}/${w}.json`);
@@ -152,6 +152,7 @@ const set = (o) => fetch(base + "/set", { method: "POST", body: JSON.stringify(o
       const say = (who, id, a = "yes") => as("authenticated", who, `insert into agent_answers (document_id, question, answer, about) values ('${id}', 'correct', '${a}', 'x')`);
       ok("an account without a row can't switch itself on", Boolean((await as("authenticated", OTHER, `insert into agent_settings (user_id, mode) values ('${OTHER}', 'on')`)).error) && (await as("authenticated", OTHER, "update agent_settings set mode = 'on'")).rowCount === 0, "");
       ok("the user can't choose the silent setting", Boolean((await as("authenticated", USER, "update agent_settings set mode = 'shadow'")).error), "");
+      ok("the user can save and read their business name, and nobody else's", (await as("authenticated", USER, "update user_credentials set business_name = 'Own Studio'")).rowCount === 1 && (await as("authenticated", USER, "select business_name from user_credentials")).rows?.[0]?.business_name === "Own Studio" && !(await as("authenticated", OTHER, `select business_name from user_credentials where user_id = '${USER}'`)).rowCount && Boolean((await as("authenticated", USER, "select google_refresh_token from user_credentials")).error) && Boolean((await as("anon", USER, "select business_name from user_credentials")).error), "");
       ok("the user can switch it on", (await as("authenticated", USER, "update agent_settings set mode = 'on'")).rowCount === 1, "");
       ok("nobody can answer about someone else's document", Boolean((await say(OTHER, goodId)).error), "");
       ok("the user can answer, but not change or remove an answer", (await say(USER, goodId)).rowCount === 1 && Boolean((await as("authenticated", USER, "update agent_answers set answer = 'no'")).error) && Boolean((await as("authenticated", USER, "delete from agent_answers")).error), "");

@@ -53,7 +53,7 @@ const pretend = {
     let first = 0, second = 0, photos = 0, todo = 0;
     for (const d of docs) {
       const { body } = prepare(d, folder(d)); if (saved["1" + hash(body)]) continue; todo++;
-      if (d.route === "photo") { const large = d.set === "public"; photos++; first += price(large ? 10000 : 3500, 160); second += large ? 0.0009 : 0.00041; } else { first += price(JSON.stringify(body).length / 3.5, 160); second += 0.00014 + price(d.text.length / 3.5, 0); }
+      if (d.route === "photo") { const large = d.set === "public"; photos++; first += price(large ? 10000 : 3500, 160); if (!saved["2" + hash(secondBody(d))]) second += large ? 0.0009 : 0.00041; } else { first += price(JSON.stringify(body).length / 3.5, 160); if (!saved["2" + hash(secondBody(d, d.text.trim()))]) second += 0.00014 + price(d.text.length / 3.5, 0); }
     }
     return console.log(`${todo} documents still to read (${photos} photos).\nFirst reader (OpenAI):  about $${first.toFixed(3)}\nSecond reader (Claude): about $${second.toFixed(3)}\nTogether:               about $${(first + second).toFixed(2)}. The run stops by itself at $${LIMIT.toFixed(2)}.`);
   }

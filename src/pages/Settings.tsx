@@ -55,6 +55,7 @@ import { Moon, Sun } from 'lucide-react';
 import { useLowCogMode } from '@/contexts/LowCogModeContext';
 import RecurringScansCard from '@/components/RecurringScansCard';
 import AutoConvertCard from '@/components/AutoConvertCard';
+import BusinessNameCard from '@/components/BusinessNameCard';
 
 const AppearanceToggleRow = () => {
   const { theme, setTheme } = useTheme();
@@ -488,6 +489,9 @@ const Settings = () => {
               </CardContent>
             </Card>
 
+
+            {/* Your business */}
+            <BusinessNameCard />
 
             {/* Currencies */}
             <AutoConvertCard />

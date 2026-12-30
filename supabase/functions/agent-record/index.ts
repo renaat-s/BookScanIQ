@@ -29,7 +29,7 @@ Deno.serve(async (req) => {
     if (settingError) throw settingError;
     if (!RECORDS(setting?.mode)) return json({ recorded: 0, off: true });
 
-    const { data: creds, error: credsError } = await admin.from("user_credentials").select("default_currency, google_refresh_token").eq("user_id", userId).maybeSingle();
+    const { data: creds, error: credsError } = await admin.from("user_credentials").select("default_currency, google_refresh_token, business_name").eq("user_id", userId).maybeSingle();
     if (credsError) throw credsError;
     const defaultCurrency = (creds?.default_currency || "GBP").toUpperCase(), now = new Date().toISOString();
 
@@ -142,7 +142,7 @@ Deno.serve(async (req) => {
       }));
       const { lane, checks, evidence } = runChecks({
         fileId, vendor: row.vendor as string | null, number: row.invoice_number as string | null, amountText: text(d.amount), taxText: text(d.tax),
-        date: row.document_date as string | null, type: entryType(d.type), refund: row.refund as boolean, kind: row.kind as string | null, text: texts.get(fileId)!, receivedAt: receivedAt(d.messageId), second: second.get(fileId),
+        date: row.document_date as string | null, type: entryType(d.type), refund: row.refund as boolean, kind: row.kind as string | null, text: texts.get(fileId)!, receivedAt: receivedAt(d.messageId), second: second.get(fileId), owner: creds?.business_name,
       }, { guarded: guarded.get(fileId), others: [...earlier, ...older], purchases, approved, defaultCurrency, today: now.slice(0, 10) });
       const reading = second.get(fileId);
       const saved: Record<string, unknown> = reading && typeof reading === "object" ? { ...evidence, second_read: { value: prints.get(fileId), quote: null, reading } } : evidence;

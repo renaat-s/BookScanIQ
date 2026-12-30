@@ -798,6 +798,7 @@ export type Database = {
       }
       user_credentials: {
         Row: {
+          business_name: string | null
           created_at: string
           default_currency: string
           email: string | null
@@ -826,6 +827,7 @@ export type Database = {
           xero_tenant_id: string | null
         }
         Insert: {
+          business_name?: string | null
           created_at?: string
           default_currency?: string
           email?: string | null
@@ -851,6 +853,7 @@ export type Database = {
           xero_tenant_id?: string | null
         }
         Update: {
+          business_name?: string | null
           created_at?: string
           default_currency?: string
           email?: string | null

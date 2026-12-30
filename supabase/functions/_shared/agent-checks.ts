@@ -5,7 +5,7 @@ import type { SecondResult } from "./second-reader.ts";
 import type { GuardCheck } from "./payment-guard.ts";
 
 /** Raise this whenever a check changes, so old and new results are never mixed up when measuring. */
-export const RULES_VERSION = 7;
+export const RULES_VERSION = 8;
 
 /** AgentAssist settings under which documents are recorded: silently, or shown to the user. */
 export const RECORDS = (mode: unknown) => mode === "shadow" || mode === "on";
@@ -33,6 +33,8 @@ export interface ReadDocument {
   receivedAt?: number | null;
   /** What a different AI read in it, or why it didn't. */
   second?: SecondResult;
+  /** The account's own business name, as it is on the invoices they send. */
+  owner?: string | null;
 }
 /** `flow` is purchase, sale or refund; null when not known. */
 export interface OtherDocument { flow: string | null; fileId: string; vendor: string | null; number: string | null; amount: number | null; currency: string | null; date: string | null }
@@ -41,6 +43,13 @@ export interface Purchase { fileId: string; vendor: string | null; amount: numbe
 export interface ApprovedEntry { vendor: string | null; amount: number; currency: string | null }
 
 const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
+/** The same months as printed abroad. Accents are optional, and three letters are enough. */
+const ABROAD = [
+  "janvier januar enero gennaio janeiro januari stycznia", "février februar febrero febbraio fevereiro februari lutego", "mars märz marzo março maart mrt marca", "avril abril aprile kwietnia",
+  "mai mayo maggio maio mei maj maja", "juin juni junio giugno junho czerwca", "juillet juli julio luglio julho lipca", "août agosto augustus augusti sierpnia", "septembre septiembre settembre setembro września",
+  "octobre oktober octubre ottobre outubro października", "novembre noviembre novembro listopada", "décembre dezember diciembre dicembre dezembro december desember grudnia",
+].map((s) => s.split(" "));
+const accents = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ł/g, "l");
 const plain = (s: unknown) => String(s ?? "").normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 
 /** "28/02/2026" (day first, as the scan writes it) or "2026-02-28" to ISO. Null when it is not a real day. */
@@ -101,8 +110,15 @@ const labelledTotal = (text: string, f: Figure) => {
 function findDate(text: string, iso: string): { at: number; length: number; ambiguous: boolean } | null {
   const [y, m, d] = iso.split("-"), dn = Number(d), mn = Number(m), name = MONTHS[mn - 1];
   const month = `(?:${name}|${name.slice(0, 3)}${mn === 9 ? "t?" : ""})\\.?`, year = `(?:${y}|['’]?${y.slice(2)})`, day = `0?${dn}(?:st|nd|rd|th)?`;
-  const words = new RegExp(`(?<!\\d)(?:${day}[\\s\\-/.,]+(?:of )?${month}[\\s\\-/.,]+${year}|${month}[\\s\\-/.]+${day}[\\s\\-/.,]+${year}|${y}[\\-/.]0?${mn}[\\-/.]0?${dn})(?!\\d)`, "i").exec(text);
+  const words = new RegExp(`(?<!\\d)(?:${y}\\s?[年년]\\s?0?${mn}\\s?[月월]\\s?0?${dn}\\s?[日일]|${day}[\\s\\-/.,]+(?:of )?${month}[\\s\\-/.,]+${year}|${month}[\\s\\-/.]+${day}[\\s\\-/.,]+${year}|${y}[\\-/.]0?${mn}[\\-/.]0?${dn})(?!\\d)`, "i").exec(text);
   if (words) return { at: words.index, length: words[0].length, ambiguous: false };
+  // "22 avril 2026", "5 de marzo de 2026", "1er août 2026". Each letter may carry its accent or not.
+  const letters = (w: string) => [...w].map((c) => (accents(c) === c ? c : `(?:${c}|${accents(c)})`)), name3 = (w: string) => { const l = letters(w); return l.slice(0, 3).join("") + l.slice(3).map((c) => `(?:${c}`).join("") + ")?".repeat(Math.max(0, l.length - 3)); };
+  const abroad = new RegExp(`(?<!\\d)0?${dn}(?:er|o|º|ª)?[\\s\\-/.]+(?:de |den )?(?:${ABROAD[mn - 1].map(name3).join("|")})(?![\\p{L}])[\\s\\-/.,]*(?:de |del )?${year}(?!\\d)`, "iu").exec(text);
+  if (abroad) return { at: abroad.index, length: abroad[0].length, ambiguous: false };
+  // Written with dots, the day always comes first.
+  const dots = new RegExp(`(?<![\\d.])0?${dn}\\.\\s?0?${mn}\\.\\s?${year}(?!\\d)`).exec(text);
+  if (dots) return { at: dots.index, length: dots[0].length, ambiguous: false };
   const numbers = new RegExp(`(?<!\\d)(?:0?${dn}[\\-/.]0?${mn}|0?${mn}[\\-/.]0?${dn})[\\-/.]${year}(?!\\d)`).exec(text);
   // 03/04 could be March or April. 28/02 and 05/05 can't be misread.
   return numbers ? { at: numbers.index, length: numbers[0].length, ambiguous: dn <= 12 && dn !== mn } : null;
@@ -169,7 +185,8 @@ function compareReadings(d: ReadDocument, name: string | null, amount: number | 
   else if (d.date && !s.date) unsure.push("it couldn't find a date");
   if (s.kind === "refund_or_credit" && !d.refund && d.kind !== "credit") different.push("this is a refund or credit note");
   else if (NOT_PURCHASE[s.kind] && !d.refund && !known(d.kind)) different.push(`this is ${NOT_PURCHASE[s.kind]}, not a purchase`);
-  if (plain(s.supplier) && !sameSupplier(name, s.supplier)) unsure.push(`the supplier is ${s.supplier}`);
+  // On the owner's own invoice the other reading names the owner, and the entry names the customer.
+  if (plain(s.supplier) && !sameSupplier(name, s.supplier) && !(d.type === "income" && plain(d.owner) && plain(s.supplier).startsWith(plain(d.owner)))) unsure.push(`the supplier is ${s.supplier}`);
   const found = [...different, ...unsure];
   if (!found.length) return { result: "pass", reason: "A second reading by a different AI agrees." };
   return { result: different.length ? "fail" : "unclear", reason: `A second reading says ${found.slice(0, 3).join(", and ")}.` };

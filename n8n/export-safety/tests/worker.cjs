@@ -1,5 +1,5 @@
 // Runs the patched "Branch G Worker" in a local n8n against stand-ins for Gmail, the document reader and the AI.
-// Usage: node worker.cjs   (after ../patch-reading-fixes.cjs). Needs n8n installed globally. No live key and no outside address is used.
+// Usage: node worker.cjs   (after ../patch-accuracy.cjs). Needs n8n installed globally. No live key and no outside address is used.
 const http = require("http"), fs = require("fs"), path = require("path"), { spawn } = require("child_process");
 const T = path.join(__dirname, "t", "worker"), PORT = 8941, N8N = process.env.N8N_DIR || path.join(process.env.APPDATA || "", "npm/node_modules/n8n");
 fs.rmSync(T, { recursive: true, force: true }); fs.mkdirSync(T, { recursive: true });
@@ -61,7 +61,7 @@ http.createServer((q, r) => {
     s({});
   });
 }).listen(PORT, "127.0.0.1", async function () {
-  const raw = JSON.parse(fs.readFileSync(path.join(__dirname, "../out/reading-fixes/Branch G Worker - reading fixes.json"), "utf8")), w = [].concat(raw)[0];
+  const raw = JSON.parse(fs.readFileSync(path.join(__dirname, "../out/accuracy-fixes/Branch G Worker - accuracy fixes.json"), "utf8")), w = [].concat(raw)[0];
   const nodes = w.nodes.filter((n) => !/stickyNote|executeWorkflowTrigger/.test(n.type)).map((n) => structuredClone(n)), con = structuredClone(w.connections);
   for (const n of nodes) {
     delete n.credentials;

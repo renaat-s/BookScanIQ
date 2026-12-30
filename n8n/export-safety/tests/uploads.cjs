@@ -1,6 +1,6 @@
 // The whole upload path: the real upload-receipt function, the patched "Invoice IQ V4" behind a real n8n webhook, and the
 // real update-scan-progress function, on a throwaway database. Google, OpenAI and the PDF reader are stand-ins; no live key is used.
-// Usage: node uploads.cjs   (after ../patch-reading-fixes.cjs). Same needs as run.cjs.
+// Usage: node uploads.cjs   (after ../patch-accuracy.cjs). Same needs as run.cjs.
 const http = require("http"), fs = require("fs"), path = require("path"), crypto = require("crypto"), { execFileSync, spawn, spawnSync } = require("child_process");
 const repo = path.join(__dirname, "../../.."), T = path.join(__dirname, "t", "uploads");
 const PG = process.env.PG_BIN || "C:/Program Files/PostgreSQL/17/bin", N8N = process.env.N8N_DIR || path.join(process.env.APPDATA || "", "npm/node_modules/n8n");
@@ -42,7 +42,7 @@ const server = http.createServer((q, r) => {
       }
       if (u.includes("mistral")) { st.pdfReads++; const key = Buffer.from(j.document.document_url.split(",")[1], "base64").toString("latin1").match(/KEY-\w+/)?.[0]; return s({ pages: [{ index: 0, markdown: key + (st.texts[key] || "") }] }); }
       if (/oauth2|identity|oauth\.platform/.test(u)) return s({ access_token: "t", refresh_token: "n" });
-      if (u.includes("user_credentials")) return s([{ user_id: USER, google_refresh_token: "g", user_spreadsheet_id: "sh", uncat_folder_id: "uncat", folder_mapping: { "2026_02_February_Expense": "feb" } }]);
+      if (u.includes("user_credentials")) return s([{ user_id: USER, google_refresh_token: "g", business_name: "Own Studio", user_spreadsheet_id: "sh", uncat_folder_id: "uncat", folder_mapping: { "2026_02_February_Expense": "feb" } }]);
       if (u.includes("/upload/drive")) {
         const p = b.split(/--bookscaniq[^\r\n]*\r?\n?/).filter((x) => x.trim()), meta = JSON.parse(p[0].split("\r\n\r\n")[1]), data = Buffer.from(p[1].split("\r\n\r\n")[1].trim(), "base64");
         const f = { id: "file" + (st.drive.length + 1), ...meta, md5Checksum: crypto.createHash("md5").update(data).digest("hex"), mimeType: "x" }; st.drive.push(f); return s(f);
@@ -80,7 +80,7 @@ const server = http.createServer((q, r) => {
     await new Promise((r) => server.listen(PORT, "127.0.0.1", r));
 
     // The upload branch only, with its real webhook. Exports to Xero and QuickBooks are covered by run.cjs.
-    const w = [].concat(JSON.parse(fs.readFileSync(path.join(__dirname, "../out/reading-fixes/Invoice IQ V4 - reading fixes.json"), "utf8")))[0], names = new Set(), todo = ["H0 Invoice Document Receiver"], nodes = [], connections = {};
+    const w = [].concat(JSON.parse(fs.readFileSync(path.join(__dirname, "../out/accuracy-fixes/Invoice IQ V4 - accuracy fixes.json"), "utf8")))[0], names = new Set(), todo = ["H0 Invoice Document Receiver"], nodes = [], connections = {};
     while (todo.length) {
       const n = todo.pop(); if (names.has(n) || /^[FI]-1/.test(n)) continue; names.add(n);
       const x = structuredClone(w.nodes.find((y) => y.name === n)); delete x.credentials; nodes.push(x);
@@ -99,7 +99,7 @@ const server = http.createServer((q, r) => {
     live = spawn(process.execPath, [path.join(N8N, "bin/n8n"), "start"], { env, stdio: ["ignore", fs.openSync(T + "/n8n.log", "a"), fs.openSync(T + "/n8n.log", "a")] });
     for (let i = 0; i < 90; i++) { await wait(1000); if (await fetch(`http://127.0.0.1:${HOOK}/healthz/readiness`).then((r) => r.ok, () => false)) break; }
     // Ready means the workflow itself is switched on: until then its address answers 404.
-    for (let i = 0; i < 60 && !fs.readFileSync(T + "/n8n.log", "utf8").includes("Editor is now accessible"); i++) await wait(500);
+    for (let i = 0; i < 240 && !fs.readFileSync(T + "/n8n.log", "utf8").includes("Editor is now accessible"); i++) await wait(500);
 
     const answer = (o) => ({ "Invoice Vendor": null, "Invoice Number": null, "Invoice Category": "Business Meals", "Invoice Type": "Expense", "Invoice Date": "02/28/2026", "Invoice Vendor Text": null, "Invoice Recipient Text": null, "Invoice Total": null, "Tax Amount": null, ...o });
     // Realistic sizes: Node keeps files under 4 KB in shared memory, where n8n's PDF step would still see the previous one.
@@ -125,6 +125,16 @@ const server = http.createServer((q, r) => {
     ok("the same file later gives a warning with what it was", again.duplicate && again.vendor === "McDonald's Restaurant" && again.total === "$10.12" && !again.reading, again);
     r = await result((await send(jpg("KEY-A"), "image/jpeg", { force: true })).uploadId);
     ok("uploading it anyway adds no second row, file or charge, and says so", r.already_filed && r.status === "done" && st.sheet.length === 2 && st.drive.length === 1 && (await sql("select 1 from invoices")).length === 1, [r, st.sheet]);
+
+    // An invoice the owner sent, photographed: no currency next to the total, two tax rates and a time after the date.
+    const kept = [st.sheet.length, st.drive.length, (await sql("select 1 from invoices")).length];
+    st.answers["KEY-OWN"] = answer({ "Invoice Vendor": "Own Studio Ltd", "Invoice Recipient Text": "Bluepeak Hosting\n1 High Street", "Invoice Number": "OS-1", "Invoice Date": "28.02.2026 18:09", "Invoice Total": "62,83", Currency: "EUR", "Tax Amount": "2,96 + 0,15" });
+    r = await result((await send(jpg("KEY-OWN"), "image/jpeg")).uploadId);
+    const mine = st.sheet[st.sheet.length - 1];
+    ok("the owner's own invoice is income from the customer, with its currency", r.status === "done" && r.vendor === "Bluepeak Hosting" && r.total === "62,83 EUR" && r.invoice_date === "28/02/2026" && /Income$/.test(mine[1]), [r, mine]);
+    ok("both lookups of the account ask for the business name", ["H0.1 Fetch User Tokens", "G1.5 Fetch Refresh Token"].every((n) => w.nodes.find((x) => x.name === n).parameters.url.includes(",business_name&")), "");
+    // Taken away again, so the counts below stay as they were.
+    st.sheet.length = kept[0]; st.drive.length = kept[1]; await sql("delete from invoices where invoice_number = 'OS-1'");
 
     st.answers["KEY-B"] = answer({ "Invoice Vendor": "Acme", "Invoice Number": "AC-1", "Invoice Total": "£50.00", "Invoice Category": "Equipment" });
     const before = st.ai.length;

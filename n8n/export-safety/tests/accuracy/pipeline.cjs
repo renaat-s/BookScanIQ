@@ -1,11 +1,13 @@
 // Runs one document through the live system's own steps: the real n8n code and AI instructions, and AgentAssist's real checks.
 // Nothing here goes online, and Google, Xero and QuickBooks are not involved.
 const fs = require("fs"), path = require("path"), repo = path.join(__dirname, "../../../.."), esbuild = require(path.join(repo, "node_modules/esbuild"));
-const load = (file) => [].concat(JSON.parse(fs.readFileSync(path.join(__dirname, "../../out/reading-fixes", file), "utf8")))[0];
-const worker = load("Branch G Worker - reading fixes.json"), v4 = load("Invoice IQ V4 - reading fixes.json");
+const load = (file) => [].concat(JSON.parse(fs.readFileSync(path.join(__dirname, "../../out/accuracy-fixes", file), "utf8")))[0];
+const worker = load("Branch G Worker - accuracy fixes.json"), v4 = load("Invoice IQ V4 - accuracy fixes.json");
 const step = (wf, name) => { const n = wf.nodes.find((x) => x.name === name); if (!n) throw new Error("Step not found: " + name); return n.parameters; };
 const bundle = (entry) => { const m = { exports: {} }; new Function("module", "exports", "require", esbuild.buildSync({ stdin: { contents: entry, resolveDir: path.join(repo, "supabase/functions/_shared"), loader: "ts" }, bundle: true, write: false, format: "cjs", platform: "node" }).outputFiles[0].text)(m, m.exports, require); return m.exports; };
 const live = bundle('export * from "./agent-checks.ts"; export * from "./second-reader.ts"; export { parseMoney, statedCurrency, entryType } from "./export-rules.ts";');
+// The made-up owner has filled in their business name in Settings.
+const OWNER = "Sample Trading";
 const Later = Object.getPrototypeOf(async function () {}).constructor;
 
 /** `earlier` holds what the steps before this one gave back, one list per output. A step that never ran throws, as in n8n. */
@@ -42,14 +44,14 @@ async function filed(d, answer, earlier) {
     if (!item) return null;
     source = item.json.agentSource;
   }
-  const [out] = await code(v4, "A0. Universal Payload Assembler", [item], {}), tax = (item.json.output?.[0]?.content?.[0]?.text || item.json)["Tax Amount"] ?? null;
+  const [out] = await code(v4, "A0. Universal Payload Assembler", [item], { "H0.1 Fetch User Tokens": [[{ json: { business_name: OWNER } }]] }), tax = (item.json.output?.[0]?.content?.[0]?.text || item.json)["Tax Amount"] ?? null;
   return { ...out.json, tax, text: source.text, filename: source.filename };
 }
 /** The same preparation agent-record does. The supplier counts as approved before, so that a first purchase alone doesn't flag a document. */
 function check(f, second, today) {
   const text = String(f.text || "").trim(), amount = live.parseMoney(f.amount), currency = live.statedCurrency(f.amount, "GBP");
   const row = { supplier: f.vendor === "Unknown Vendor" ? null : f.vendor, number: f.number === "N/A" ? null : f.number, amount, currency, date: live.isoDate(f.date), tax: live.parseMoney(f.tax), type: live.entryType(f.type), folder: f.monthFolder };
-  const result = live.runChecks({ fileId: "f", vendor: row.supplier, number: row.number, amountText: f.amount, taxText: f.tax, date: row.date, type: row.type, refund: f.refund === true, kind: live.kindOf(String(f.filename ?? ""), text), text, receivedAt: null, second },
+  const result = live.runChecks({ fileId: "f", vendor: row.supplier, number: row.number, amountText: f.amount, taxText: f.tax, date: row.date, type: row.type, refund: f.refund === true, kind: live.kindOf(String(f.filename ?? ""), text), text, receivedAt: null, second, owner: OWNER },
     { approved: amount === null ? [] : [{ vendor: row.supplier, amount, currency }], defaultCurrency: "GBP", today });
   return { row, lane: result.lane, reasons: result.checks.filter((c) => c.result !== "pass").map((c) => `${c.id}: ${c.reason}`) };
 }
