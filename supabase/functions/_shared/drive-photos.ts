@@ -20,7 +20,7 @@ export function photoType(b: Uint8Array): PhotoType | null {
   return has(0, 0x52, 0x49, 0x46, 0x46) && has(8, 0x57, 0x45, 0x42, 0x50) ? "image/webp" : null;
 }
 
-async function accessToken(refreshToken: string): Promise<string> {
+export async function accessToken(refreshToken: string): Promise<string> {
   const res = await fetch("https://oauth2.googleapis.com/token", {
     method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, signal: AbortSignal.timeout(8000),
     body: new URLSearchParams({ client_id: Deno.env.get("GOOGLE_CLIENT_ID") ?? "", client_secret: Deno.env.get("GOOGLE_CLIENT_SECRET") ?? "", refresh_token: refreshToken, grant_type: "refresh_token" }),

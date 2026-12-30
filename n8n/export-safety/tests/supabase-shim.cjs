@@ -30,6 +30,7 @@ class Query {
       if ((m = t.match(/^(\w+)\.is\.null$/))) return `${q(m[1])} is null`;
       if ((m = t.match(/^(\w+)\.not\.is\.null$/))) return `${q(m[1])} is not null`;
       if ((m = t.match(/^(\w+)\.in\.\((.+)\)$/))) return `${q(m[1])}::text = any(${this.arg(m[2].split(","))})`;
+      if ((m = t.match(/^(\w+)\.lt\.(.+)$/))) return `${q(m[1])} < ${this.arg(m[2])}`;
       throw new Error("or(): " + t);
     };
     this.where.push("(" + split(s).map(one).join(" or ") + ")"); return this;

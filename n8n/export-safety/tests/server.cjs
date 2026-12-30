@@ -9,7 +9,7 @@ globalThis.fetch = (u, o) => realFetch(String(u).replace("https://", `http://127
 const fns = {};
 globalThis.testClaude = async (body) => { (st.asked ??= []).push(body.messages[0].content); if (st.claude === "down") throw new Error("down"); return { stop_reason: "end_turn", content: [{ type: "text", text: JSON.stringify(st.claude) }] }; };
 globalThis.Deno = { env: { get: (k) => ({ N8N_WEBHOOK_SECRET: "test", N8N_BACKFILL_WEBHOOK_URL: "https://n8n.test/webhook/start-backfill", GOOGLE_CLIENT_ID: "a", GOOGLE_CLIENT_SECRET: "b", SUPABASE_URL: "x", SUPABASE_SERVICE_ROLE_KEY: "x", SUPABASE_ANON_KEY: "x", ANTHROPIC_API_KEY: st.claudeKey })[k] }, serve: (h) => { fns.next = h; } };
-for (const f of ["review-gate", "sync-ledger-log", "agent-record", "dashboard-live-stats", "export-check"]) { require(process.env.FN_DIR + "/" + f + ".cjs"); fns[f] = fns.next; }
+for (const f of ["review-gate", "sync-ledger-log", "agent-record", "dashboard-live-stats", "export-check", "missing-receipts"]) { require(process.env.FN_DIR + "/" + f + ".cjs"); fns[f] = fns.next; }
 
 http.createServer((q, r) => {
   const c = [];
@@ -24,7 +24,7 @@ async function handle(q, r, buf) {
   if (u === "/set") { Object.assign(st, j); return s({}); }
   if (u === "/feed") return s(st.feed);
   st.calls.push([q.method, u.slice(0, 200)]);
-  for (const f of ["review-gate", "sync-ledger-log", "agent-record", "dashboard-live-stats", "export-check"]) if (u.includes("/functions/v1/" + f)) {
+  for (const f of ["review-gate", "sync-ledger-log", "agent-record", "dashboard-live-stats", "export-check", "missing-receipts"]) if (u.includes("/functions/v1/" + f)) {
     if (f === "agent-record") { st.agentCalls = (st.agentCalls || 0) + 1; if (st.fault.agent) return s({ error: "down" }, 500); }
     if (st.fault.gate) return s({ error: "down" }, 500);
     const res = await fns[f](new Request("http://x/", { method: "POST", headers: { "x-workflow-secret": "test", authorization: "Bearer someone", "content-type": "application/json" }, body: b || "{}" }));
@@ -45,6 +45,12 @@ async function handle(q, r, buf) {
     return s({ success: true, limitReached: false, recordForAgent: (await pool.query("select 1 from agent_settings where user_id = $1 and mode in ('shadow', 'on')", [USER])).rowCount > 0 });
   }
   let m;
+  // The mailbox missing receipts are searched in. Used only while a test has put emails in it.
+  if (st.mailbox && u.includes("/users/me/messages")) {
+    if ((m = u.match(/attachments\/([\w-]+)/))) return s({ data: st.mailfiles[m[1]] });
+    if ((m = u.match(/messages\/(\w+)/))) { const mail = st.mailbox.find((x) => x.id === m[1]); return s(mail || {}, mail ? 200 : 404); }
+    return s({ messages: st.mailbox.map(({ id }) => ({ id })) });
+  }
   if (u.includes("/upload/drive")) {
     const p = b.split(/--bookscaniq[^\r\n]*\r?\n?/).filter((x) => x.trim()), meta = JSON.parse(p[0].split("\r\n\r\n")[1]);
     const data = Buffer.from(p[1].split("\r\n\r\n")[1].trim(), "base64"), ct = /Content-Type: (\S+)/.exec(p[1])[1];
@@ -83,6 +89,16 @@ async function handle(q, r, buf) {
     return s(res, res.Fault || res.Elements ? 400 : 200);
   };
   if (u.includes("api.xero.com")) {
+    // Missing receipts: payments, whether they have a file, and adding one.
+    if ((m = u.match(/\/(BankTransactions)\/(\w+)\/Attachments(?:\/([^?]+))?/))) {
+      const t = (st.bank ||= []).find((x) => x.BankTransactionID === m[2]);
+      if (q.method === "GET") return s({ Attachments: t.HasAttachments ? [{}] : [] });
+      if (st.fault.refuse) return s({}, 400);
+      t.HasAttachments = true; (st.attached ||= []).push([m[2], m[3], q.headers["content-type"], b.length]);
+      if (st.fault.lost === "xero") { st.fault.lost = null; return q.socket.destroy(); }
+      return s({ Attachments: [{}] });
+    }
+    if (u.includes("/BankTransactions?")) return s({ BankTransactions: u.includes("page=1&") ? st.bank || [] : [] });
     if (u.includes("Attachments")) return s({ Attachments: [{}] });
     if (u.includes("/Contacts")) return s({ Contacts: q.method === "GET" ? [] : [{ ContactID: "c" }] });
     // The export check: by id, then everything between two dates.
@@ -99,6 +115,9 @@ async function handle(q, r, buf) {
     // The real refusal, as seen live on 25 Dec 2026: the reason is in Message, Detail says nothing useful.
     const party = (kind) => { if (st.fault.multiCurrency && j.CurrencyRef && j.CurrencyRef.value !== "USD") return s({ Fault: { Error: [{ Message: "Multi Currency should be enabled to perform this operation", Detail: "Validation failed", code: "2220" }] } }, 400); const n = j.DisplayName, k = n.toLowerCase(); if (st.names[k]) return s({ Fault: { Error: [{ Message: "Duplicate Name Exists Error", code: "6240" }] } }); st.names[k] = [kind, kind[0] + ++id, n]; return s({ [kind]: { Id: st.names[k][1], DisplayName: n } }); };
     if ((m = u.match(/from (Vendor|Customer) where DisplayName in \('(.*?)', '(.*?)'\)/))) { const hit = [m[2], m[3]].map((x) => st.names[x.replace(/\\'/g, "'").toLowerCase()]).filter((x) => x && x[0] === m[1]); return s({ QueryResponse: hit.length ? { [m[1]]: hit.map((h) => ({ Id: h[1], DisplayName: h[2] })) } : {} }); }
+    if (u.includes("from Purchase")) return s({ QueryResponse: st.purchases?.length ? { Purchase: st.purchases } : {} });
+    if (u.includes("from Attachable")) { const one = /EntityRef\.value = '(\w+)'/.exec(u)?.[1], l = (st.linked || []).filter((v) => !one || v === one).map((value) => ({ AttachableRef: [{ EntityRef: { type: "Purchase", value } }] })); return s({ QueryResponse: l.length ? { Attachable: l } : {} }); }
+    if (u.includes("/upload") && b.includes("file_metadata_01")) { const v = /"value":"(\w+)"/.exec(b)[1]; (st.linked ||= []).push(v); (st.attached ||= []).push([v, /name="file_content_01"; filename="([^"]*)"/.exec(b)?.[1], /"type":"(\w+)"/.exec(b)[1]]); return s({ AttachableResponse: [{ Attachable: { Id: "a" } }] }); }
     if ((m = u.match(/from (Bill|Invoice) where (?:Id in \((.*?)\)|TxnDate >=)/))) { const l = (m[1] === "Bill" ? st.bills : st.invs).filter((x) => !m[2] || m[2].includes(`'${x.Id}'`)); return s({ QueryResponse: l.length ? { [m[1]]: l } : {} }); }
     if (u.includes("from Account") || (u.includes("/query") && b.includes("Account"))) return s({ QueryResponse: { Account: [{ Id: "7", Name: "Uncategorized Expense", AccountType: "Expense", Active: true }, { Id: "8", Name: "Sales", AccountType: "Income", Active: true }] } });
     if ((m = u.match(/from (Bill|Invoice) where TxnDate = '([^']*)'/))) { const l = (m[1] === "Bill" ? st.bills : st.invs).filter((x) => x.TxnDate === m[2]); return s({ QueryResponse: l.length ? { [m[1]]: l } : {} }); }

@@ -173,18 +173,21 @@ export type Database = {
       agent_settings: {
         Row: {
           exports_checked_at: string | null
+          receipts_checked_at: string | null
           mode: string
           updated_at: string
           user_id: string
         }
         Insert: {
           exports_checked_at?: string | null
+          receipts_checked_at?: string | null
           mode?: string
           updated_at?: string
           user_id: string
         }
         Update: {
           exports_checked_at?: string | null
+          receipts_checked_at?: string | null
           mode?: string
           updated_at?: string
           user_id?: string
@@ -571,6 +574,66 @@ export type Database = {
           user_id?: string
           vendor?: string | null
           verified_present?: boolean
+        }
+        Relationships: []
+      }
+      missing_receipts: {
+        Row: {
+          amount: number | null
+          attached_name: string | null
+          bill_sent: boolean
+          claimed_at: string | null
+          created_at: string
+          currency: string | null
+          dismissed: string | null
+          entry_date: string | null
+          entry_id: string
+          entry_kind: string
+          id: string
+          source: string
+          status: string
+          updated_at: string
+          user_id: string
+          vendor: string | null
+          vendor_key: string
+        }
+        Insert: {
+          amount?: number | null
+          attached_name?: string | null
+          bill_sent?: boolean
+          claimed_at?: string | null
+          created_at?: string
+          currency?: string | null
+          dismissed?: string | null
+          entry_date?: string | null
+          entry_id: string
+          entry_kind: string
+          id?: string
+          source: string
+          status?: string
+          updated_at?: string
+          user_id: string
+          vendor?: string | null
+          vendor_key?: string
+        }
+        Update: {
+          amount?: number | null
+          attached_name?: string | null
+          bill_sent?: boolean
+          claimed_at?: string | null
+          created_at?: string
+          currency?: string | null
+          dismissed?: string | null
+          entry_date?: string | null
+          entry_id?: string
+          entry_kind?: string
+          id?: string
+          source?: string
+          status?: string
+          updated_at?: string
+          user_id?: string
+          vendor?: string | null
+          vendor_key?: string
         }
         Relationships: []
       }

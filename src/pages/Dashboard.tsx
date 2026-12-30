@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useExportCheck } from "@/hooks/useExportCheck";
 import { useExportIssues } from "@/hooks/useExportIssues";
+import { useMissingReceipts } from "@/hooks/useMissingReceipts";
 import { useAuth } from "@/contexts/AuthContext";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
@@ -45,6 +46,9 @@ import { LEDGER_UPDATED } from "@/lib/ledger-refresh";
 const AlertsTab = lazy(() => import("@/components/alerts/AlertsTab"));
 const ExportCheck = lazy(() =>
   import("@/components/review/ExportCheck").then((m) => ({ default: m.ExportCheck })),
+);
+const MissingReceipts = lazy(() =>
+  import("@/components/review/MissingReceipts").then((m) => ({ default: m.MissingReceipts })),
 );
 const ExportIssues = lazy(() =>
   import("@/components/review/ExportIssues").then((m) => ({ default: m.ExportIssues })),
@@ -126,6 +130,7 @@ const Dashboard = () => {
       : 0);
   const exportIssues = useExportIssues();
   const exportCheck = useExportCheck();
+  const missingReceipts = useMissingReceipts(exportCheck.checking, exportCheck.due);
   const toReview = exportIssues.waiting + exportCheck.waiting;
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [loading, setLoading] = useState(true);
@@ -803,6 +808,7 @@ const Dashboard = () => {
               >
                 <ExportIssues {...exportIssues} />
                 <ExportCheck {...exportCheck} />
+                <MissingReceipts {...missingReceipts} />
                 <AgentLanes />
                 <ReviewQueueTab />
               </Suspense>

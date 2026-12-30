@@ -53,7 +53,7 @@ const set = (o) => fetch(base + "/set", { method: "POST", body: JSON.stringify(o
       values ($1,'g','sh','X','T','Q','R') on conflict (user_id) do update set google_refresh_token='g', user_spreadsheet_id='sh', xero_refresh_token='X', xero_tenant_id='T', quickbooks_refresh_token='Q', qb_realm_id='R'`, [USER]);
 
     const esbuild = require(path.join(TOOLS, "esbuild"));
-    for (const f of ["review-gate", "sync-ledger-log", "agent-record", "dashboard-live-stats", "run-scheduled-scans", "export-check"]) {
+    for (const f of ["review-gate", "sync-ledger-log", "agent-record", "dashboard-live-stats", "run-scheduled-scans", "export-check", "missing-receipts"]) {
       await esbuild.build({ entryPoints: [path.join(repo, "supabase/functions", f, "index.ts")], outfile: `${T}/${f}.cjs`, bundle: true, platform: "node", format: "cjs", logLevel: "error",
         plugins: [{ name: "shim", setup: (b) => { b.onResolve({ filter: /anthropic-ai/ }, () => ({ path: path.join(__dirname, "anthropic-shim.cjs"), external: true })); b.onResolve({ filter: /supabase-js/ }, () => ({ path: path.join(__dirname, "supabase-shim.cjs"), external: true })); b.onResolve({ filter: /esm\.sh\/stripe/ }, () => ({ path: "fs", external: true })); } }] });
     }
@@ -296,6 +296,51 @@ const set = (o) => fetch(base + "/set", { method: "POST", body: JSON.stringify(o
       await clean();
     }
     if (PART === "sync") {
+      // Missing receipts: found, searched for, attached once, and never more than the user chose.
+      {
+        const ask = async (body) => await fetch(base + "/functions/v1/missing-receipts", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).then(async (r) => ({ status: r.status, ...(await r.json()) }));
+        const check = async () => { await sql("update agent_settings set receipts_checked_at = null"); return await ask({ action: "check" }); };
+        const today = new Date().toISOString().slice(0, 10), was = await get("/state");
+        const pay = (id, name, Total, o = {}) => ({ BankTransactionID: id, Type: "SPEND", Status: "AUTHORISED", Total, CurrencyCode: "GBP", DateString: today + "T00:00:00", Contact: { Name: name }, HasAttachments: false, ...o });
+        const rows = async () => Object.fromEntries((await sql("select entry_id, status from missing_receipts")).map((r) => [r.entry_id, r.status])), idOf = async (e) => (await sql("select id from missing_receipts where entry_id = $1", [e]))[0].id;
+        const pdf = Buffer.from("%PDF-1.4 receipt").toString("base64url"), part = (partId, filename, attachmentId) => ({ partId, filename, mimeType: "application/pdf", body: { attachmentId, size: 16 } });
+        const mailbox = [{ id: "aaaaaaaaaaaa", internalDate: String(Date.now()), payload: { headers: [{ name: "From", value: "Alder <a@alder.test>" }, { name: "Subject", value: "Receipt" }], parts: [{ partId: "0", mimeType: "text/plain", filename: "", body: { data: Buffer.from("Total 10.00").toString("base64url") } }, part("1", "../alder 10.pdf", "good"), part("2", "fake.pdf", "bad")] } },
+          { id: "bbbbbbbbbbbb", internalDate: String(Date.now()), payload: { headers: [{ name: "From", value: "News <n@news.test>" }, { name: "Subject", value: "Hello" }], body: {}, parts: [] } }];
+        await set({ bank: [pay("t1", "Alder Ltd", 10), pay("t2", "Birch Ltd", 20, { HasAttachments: true }), pay("t3", "Cedar Ltd", 30), pay("t4", "Dogwood Ltd", 40)], xero: [], bills: [], purchases: [{ Id: "81", TotalAmt: 5, TxnDate: today, EntityRef: { name: "Elm" } }, { Id: "82", TotalAmt: 6, TxnDate: today, EntityRef: { name: "Fir" } }], linked: ["82"], attached: [], mailbox, mailfiles: { good: pdf, bad: Buffer.from("MZ not a pdf").toString("base64url") } });
+        ok("missing receipts does nothing for an account without AgentAssist", (await ask({ action: "check" })).off === true && !(await sql("select 1 from missing_receipts")).length, "");
+        await sql("insert into agent_settings (user_id, mode) values ($1, 'on')", [USER]);
+        await sql("update user_credentials set google_refresh_token = 'g' where user_id = $1", [USER]);
+        await sql("insert into accounting_exports (user_id, platform, drive_file_id, doc_key, export_ref, status, platform_entry_id, vendor, amount, currency, entry_type) values ($1,'xero','fc','kc','c','posted','ic','Cedar Ltd',30,'GBP','expense')", [USER]);
+        const from = (await get("/state")).calls.length; let r = await check(), all = await rows();
+        ok("it lists what has no file, in both services", r.status === 200 && all.t1 === "open" && all.t3 === "open" && all["81"] === "open" && !all.t2 && !all["82"], [r, all]);
+        ok("a payment we also sent a bill for is marked", (await sql("select entry_id from missing_receipts where bill_sent")).map((x) => x.entry_id).join() === "t3", "");
+        ok("looking changes nothing there", (await get("/state")).calls.slice(from).filter((c) => /xero\.com|intuit/.test(c[1])).every((c) => c[0] === "GET"), "");
+        const t1 = await idOf("t1"), found = await ask({ action: "search", id: t1 });
+        ok("the search finds the right email and its files", found.emails?.length === 1 && found.emails[0].messageId === "aaaaaaaaaaaa" && found.emails[0].amountSeen && found.emails[0].files.length === 2 && !("text" in found.emails[0]), found);
+        ok("a file that isn't what it says is refused", (await ask({ action: "attach", id: t1, messageId: "aaaaaaaaaaaa", part: "2" })).status === 409 && (await rows()).t1 === "open", "");
+        ok("a file from nowhere is refused", (await ask({ action: "attach", id: t1, fileId: "someone-elses" })).status === 404 && (await ask({ action: "attach", id: t1, messageId: "../x", part: "1" })).status === 400, "");
+        const two = await Promise.all([1, 2].map(() => ask({ action: "attach", id: t1, messageId: "aaaaaaaaaaaa", part: "1" })));
+        ok("two taps attach one file, under a safe name", two.filter((x) => x.attached === "alder-10.pdf").length === 1 && (await get("/state")).attached.length === 1 && (await rows()).t1 === "attached", [two, (await get("/state")).attached]);
+        const q1 = await ask({ action: "attach", id: await idOf("81"), messageId: "aaaaaaaaaaaa", part: "1" }), a = (await get("/state")).attached;
+        ok("QuickBooks gets it linked to that payment", q1.attached === "alder-10.pdf" && a.length === 2 && a[1][0] === "81" && a[1][2] === "Purchase", [q1, a]);
+        await set({ fault: { refuse: true } });
+        ok("refused there: said so, and it stays on the list", (await ask({ action: "attach", id: await idOf("t4"), messageId: "aaaaaaaaaaaa", part: "1" })).status === 409 && (await rows()).t4 === "open", "");
+        await set({ fault: { lost: "xero" } }); r = await ask({ action: "attach", id: await idOf("t4"), messageId: "aaaaaaaaaaaa", part: "1" });
+        ok("a lost answer isn't taken for a failure", r.attached === "alder-10.pdf" && (await rows()).t4 === "attached", r);
+        const bank = (await get("/state")).bank; bank.find((x) => x.BankTransactionID === "t3").HasAttachments = true; await set({ fault: {}, bank });
+        r = await ask({ action: "attach", id: await idOf("t3"), messageId: "aaaaaaaaaaaa", part: "1" });
+        ok("one added there meanwhile isn't added twice", r.already === true && (await get("/state")).attached.length === 3, r);
+        await sql("update missing_receipts set status = 'open'"); await set({ fault: { renew: "quickbooks" } }); r = await check(); all = await rows();
+        ok("a service that can't be reached keeps its list, the other one is settled", r.sources.quickbooks.problem === "unreachable" && all["81"] === "open" && all.t1 === "gone" && all.t3 === "gone", [r, all]);
+        const d = await as("authenticated", USER, "update missing_receipts set dismissed = 'entry' where entry_id = '81'");
+        ok("the user can dismiss their own, and change nothing else", d.rowCount === 1 && Boolean((await as("authenticated", USER, "update missing_receipts set status = 'gone'")).error) && (await as("authenticated", OTHER, "update missing_receipts set dismissed = 'entry'")).rowCount === 0, "");
+        await set({ fault: {}, linked: [] }); await check();
+        ok("and it stays dismissed after the next check", (await sql("select dismissed from missing_receipts where entry_id = '81'"))[0].dismissed === "entry", "");
+        await sql("update profiles set export_dry_run = true"); r = await ask({ action: "attach", id: await idOf("81"), messageId: "aaaaaaaaaaaa", part: "1" });
+        ok("in test mode nothing is attached", r.status === 409 && /Test mode/.test(r.error), r);
+        await sql("update profiles set export_dry_run = false");
+        await sql("delete from missing_receipts"); await sql("delete from accounting_exports"); await sql("delete from agent_settings"); await set({ xero: was.xero, bills: was.bills, bank: [], purchases: [], linked: [], mailbox: null, fault: {} });
+      }
       // The export check, against entries that were deleted, changed and entered twice since they were sent.
       {
         const look = async () => { await sql("update agent_settings set exports_checked_at = null"); return await fetch(base + "/functions/v1/export-check", { method: "POST", body: "{}" }).then(async (r) => ({ status: r.status, ...(await r.json()) })); };

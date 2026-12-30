@@ -1,6 +1,7 @@
 // AgentAssist's export check, for the signed-in user: looks up every entry we sent in the last 90 days in Xero and QuickBooks,
 // and records whether it is still there, once, with the same amount. It only reads from those services.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { accountingToken, chunks, readJson, shift, xeroDay } from "../_shared/accounting.ts";
 import { corsHeadersFor } from "../_shared/cors.ts";
 import { publicMessage, UserError } from "../_shared/errors.ts";
 import { type Comparison, compareExports, type FoundEntry, fromQuickBooks, fromXero } from "../_shared/export-compare.ts";
@@ -11,35 +12,16 @@ const DAYS = 90, MAX_EXPORTS = 500, AGAIN_AFTER = 60_000, SCAN_STALLED = 45 * 60
 /** Entries dated long before they were sent are still looked up, but copies are only looked for this far back. */
 const COPIES_DAYS = 150;
 
-const chunks = <T>(list: T[], size: number) => Array.from({ length: Math.ceil(list.length / size) }, (_, i) => list.slice(i * size, (i + 1) * size));
-
-async function read(url: string, headers: Record<string, string>) {
-  const res = await fetch(url, { headers: { Accept: "application/json", ...headers }, signal: AbortSignal.timeout(25_000) });
-  if (!res.ok) throw new Error(`${new URL(url).host} answered ${res.status}`);
-  return await res.json();
-}
-
-/** The workflow is the only one that renews accounting tokens, so two renewals can never undo each other. */
-async function accessToken(userId: string, provider: Platform): Promise<string> {
-  const url = (Deno.env.get("N8N_BACKFILL_WEBHOOK_URL") ?? "").replace(/\/start-backfill\/?$/, "/renew-accounting-token"), secret = Deno.env.get("N8N_WEBHOOK_SECRET");
-  if (!url || !secret) throw new Error("renewal isn't configured");
-  const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json", "x-workflow-secret": secret }, body: JSON.stringify({ userId, provider }), signal: AbortSignal.timeout(30_000) });
-  const body = await res.json().catch(() => null), token = body?.[provider === "xero" ? "xero_access_token" : "qb_access_token"];
-  if (!res.ok || !token) throw new Error(`${provider} token renewal answered ${res.status}`);
-  return token;
-}
-
 type Row = Record<string, any>;
 interface Reader { byId: (rows: Row[]) => Promise<FoundEntry[]>; between: (from: string, to: string) => Promise<FoundEntry[]> }
 
 function xeroReader(token: string, tenant: string): Reader {
   const headers = { Authorization: `Bearer ${token}`, "Xero-Tenant-Id": tenant }, base = "https://api.xero.com/api.xro/2.0/Invoices";
-  const list = async (query: string) => ((await read(`${base}?${query}`, headers)).Invoices ?? []).map(fromXero) as FoundEntry[];
-  const day = (iso: string) => `DateTime(${iso.split("-").map(Number).join(",")})`;
+  const list = async (query: string) => ((await readJson(`${base}?${query}`, headers)).Invoices ?? []).map(fromXero) as FoundEntry[];
   return {
     byId: async (rows) => (await Promise.all(chunks(rows.map((r) => r.platform_entry_id), 40).map((ids) => list(`IDs=${ids.map(encodeURIComponent).join(",")}&page=1&pageSize=100`)))).flat(),
     between: async (from, to) => {
-      const all: FoundEntry[] = [], where = encodeURIComponent(`Date>=${day(from)} AND Date<=${day(to)}`);
+      const all: FoundEntry[] = [], where = encodeURIComponent(`Date>=${xeroDay(from)} AND Date<=${xeroDay(to)}`);
       for (let page = 1; page <= MAX_PAGES; page++) {
         const some = await list(`where=${where}&order=Date%20DESC&page=${page}&pageSize=100`);
         all.push(...some);
@@ -53,7 +35,7 @@ function xeroReader(token: string, tenant: string): Reader {
 function quickBooksReader(token: string, realm: string, base: string): Reader {
   const query = async (type: "income" | "expense", rest: string) => {
     const table = type === "income" ? "Invoice" : "Bill";
-    const body = await read(`${base}/v3/company/${encodeURIComponent(realm)}/query?minorversion=73&query=${encodeURIComponent(`select * from ${table} where ${rest}`)}`, { Authorization: `Bearer ${token}` });
+    const body = await readJson(`${base}/v3/company/${encodeURIComponent(realm)}/query?minorversion=73&query=${encodeURIComponent(`select * from ${table} where ${rest}`)}`, { Authorization: `Bearer ${token}` });
     return (body?.QueryResponse?.[table] ?? []).map((i: Row) => fromQuickBooks(i, type)) as FoundEntry[];
   };
   const both = ["income", "expense"] as const;
@@ -63,8 +45,6 @@ function quickBooksReader(token: string, realm: string, base: string): Reader {
     between: async (from, to) => (await Promise.all(both.map((t) => query(t, `TxnDate >= '${from}' and TxnDate <= '${to}' maxresults 1000`)))).flat(),
   };
 }
-
-const shift = (iso: string, by: number) => new Date(Date.parse(iso) + by * 86400000).toISOString().slice(0, 10);
 
 async function comparePlatform(rows: Row[], reader: Reader): Promise<Comparison[]> {
   const found = await reader.byId(rows), oldest = shift(new Date().toISOString().slice(0, 10), -COPIES_DAYS);
@@ -107,7 +87,7 @@ Deno.serve(async (req) => {
       if (!rows.length) { summary[platform] = { compared: 0 }; return; }
       let results: Comparison[];
       try {
-        const token = await accessToken(userId, platform);
+        const token = await accountingToken(userId, platform);
         results = await comparePlatform(rows, platform === "xero" ? xeroReader(token, creds!.xero_tenant_id) : quickBooksReader(token, creds!.qb_realm_id, qbBaseUrl(resolveQbEnv(creds!.qb_environment))));
       } catch (e) {
         // Earlier results stay as they were: not being able to look isn't the same as something being gone.
