@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { CheckCircle2, ExternalLink, Loader2, Paperclip } from "lucide-react";
+import { type ReactNode, useState } from "react";
+import { CheckCircle2, ExternalLink, FileText, Loader2, Mail, Paperclip } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { platformName, useDailyExportCheck } from "@/hooks/useExportCheck";
@@ -21,6 +21,30 @@ export function explainMissing(r: MissingReceipt): string {
   return `${r.entry_kind === "Bill" || r.entry_kind === "Invoices" ? "This bill" : "This payment"}${day ? ` of ${day}` : ""} in ${where} has no receipt or invoice attached.`;
 }
 
+/** Gmail opens an email by its conversation. The account comes first, or a browser with several shows another one's inbox. */
+export const gmailLink = (mailbox: string | null | undefined, conversation: string) =>
+  `https://mail.google.com/mail/u/0/${mailbox ? `?authuser=${encodeURIComponent(mailbox)}` : ""}#all/${encodeURIComponent(conversation)}`;
+
+/** One result. The whole card opens it; the buttons in `children` stay separate. */
+function Result({ icon: Icon, href, open, title, from, date, children }: { icon: typeof Mail; href: string; open: string; title: string; from: string; date: string | null; children?: ReactNode }) {
+  return (
+    <li className="group relative flex gap-3 rounded-lg border border-border bg-background p-3 text-sm text-foreground transition-colors focus-within:border-primary hover:border-primary">
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border bg-card"><Icon className="h-4 w-4" aria-hidden="true" /></span>
+      <div className="min-w-0 flex-1 space-y-2">
+        <div className="flex flex-wrap items-baseline gap-x-3">
+          <span className="min-w-0 grow basis-40 [overflow-wrap:anywhere]">{from}</span>
+          {date && <span className="shrink-0 tabular-nums">{dateOf(date)}</span>}
+        </div>
+        <a className="block font-medium after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring" href={href} target="_blank" rel="noopener noreferrer">
+          <span className="[overflow-wrap:anywhere] group-hover:underline">{title}</span>
+          <span className="mt-1 flex items-center gap-1 font-normal underline">{open}<ExternalLink className="h-3 w-3" aria-hidden="true" /></span>
+        </a>
+        {children}
+      </div>
+    </li>
+  );
+}
+
 function Found({ row, found, attach, done }: { row: MissingReceipt; found: Matches; attach: Tools["attach"]; done: (said: string) => void }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -34,7 +58,7 @@ function Found({ row, found, attach, done }: { row: MissingReceipt; found: Match
     else done(data?.already ? `${where} already had a file for this.` : `Attached in ${where}.`);
   };
   const button = (key: string, label: string, choice: Choice) => (
-    <Button key={key} size="sm" variant="outline" className="h-auto min-h-9 max-w-full whitespace-normal text-left text-foreground [overflow-wrap:anywhere] disabled:opacity-100" disabled={busy !== null} onClick={() => void choose(key, choice)}>
+    <Button key={key} size="sm" variant="outline" className="relative z-10 h-auto min-h-9 max-w-full whitespace-normal text-left text-foreground [overflow-wrap:anywhere] disabled:opacity-100" disabled={busy !== null} onClick={() => void choose(key, choice)}>
       {busy === key ? <Loader2 className="mr-2 h-4 w-4 shrink-0 animate-spin" aria-hidden="true" /> : <Paperclip className="mr-2 h-4 w-4 shrink-0" aria-hidden="true" />}{busy === key ? "Attaching" : label}
     </Button>
   );
@@ -44,23 +68,21 @@ function Found({ row, found, attach, done }: { row: MissingReceipt; found: Match
   return (
     <div className="space-y-3 border-t border-border pt-3">
       <p role="status" className="text-sm font-medium text-foreground">{supplier ? "These emails may be it. Open one to check, then save its file and upload it to BookScanIQ." : "Is it one of these? Check before you attach."}</p>
-      {found.filed.map((f) => (
-        <div key={f.fileId} className="space-y-2 text-sm text-foreground">
-          <p>Already filed by BookScanIQ: {f.vendor || "Unknown vendor"}{f.date ? `, ${dateOf(f.date)}` : ""}{" "}
-            <a className="inline-flex items-center gap-1 underline" href={`https://drive.google.com/file/d/${encodeURIComponent(f.fileId)}/view`} target="_blank" rel="noopener noreferrer">Open file<ExternalLink className="h-3 w-3" aria-hidden="true" /></a></p>
-          {button(f.fileId, `Attach ${f.name || "this file"}`, { fileId: f.fileId })}
-        </div>
-      ))}
-      {found.emails.map((e) => (
-        <div key={e.messageId} className="space-y-2 text-sm text-foreground">
-          <p className="[overflow-wrap:anywhere]"><span className="font-medium">{e.subject || "No subject"}</span>, from {e.from.replace(/<.*>/, "").replace(/"/g, "").trim() || e.from}, {dateOf(e.date)}.{" "}
-            {e.amountSeen ? "It mentions this amount." : supplier ? "" : "The amount isn't in the email's text, so check the file."}{" "}
-            <a className="inline-flex items-center gap-1 underline" href={`https://mail.google.com/mail/u/0/#all/${encodeURIComponent(e.messageId)}`} target="_blank" rel="noopener noreferrer">Open email<ExternalLink className="h-3 w-3" aria-hidden="true" /></a></p>
-          {!supplier && (e.files.length
-            ? <div className="flex flex-wrap gap-2">{e.files.map((f) => button(`${e.messageId}/${f.part}`, `Attach ${f.name}`, { messageId: e.messageId, part: f.part }))}</div>
-            : <p>This email has no file. You can save it as a PDF from Gmail and add it in {where}.</p>)}
-        </div>
-      ))}
+      <ul className="space-y-3">
+        {found.filed.map((f) => (
+          <Result key={f.fileId} icon={FileText} href={`https://drive.google.com/file/d/${encodeURIComponent(f.fileId)}/view`} open="Open file" title={f.name || "Filed document"} from={`Already filed by BookScanIQ: ${f.vendor || "Unknown vendor"}`} date={f.date}>
+            {button(f.fileId, "Attach this file", { fileId: f.fileId })}
+          </Result>
+        ))}
+        {found.emails.map((e) => (
+          <Result key={e.messageId} icon={Mail} href={gmailLink(found.mailbox, e.threadId ?? e.messageId)} open="Open email" title={e.subject || "No subject"} from={e.from.replace(/<.*>/, "").replace(/"/g, "").trim() || e.from} date={e.date}>
+            {(e.amountSeen || !supplier) && <p>{e.amountSeen ? "It mentions this amount." : e.files.length ? "The amount isn't in the email's text, so check the file." : "The amount isn't in the email's text."}</p>}
+            {!supplier && (e.files.length
+              ? <div className="flex flex-wrap gap-2">{e.files.map((f) => button(`${e.messageId}/${f.part}`, `Attach ${f.name}`, { messageId: e.messageId, part: f.part }))}</div>
+              : <p>This email has no file. You can save it as a PDF from Gmail and add it in {where}.</p>)}
+          </Result>
+        ))}
+      </ul>
       {problem && <p role="alert" className="text-sm font-medium text-foreground">{problem}</p>}
     </div>
   );

@@ -13,7 +13,7 @@ import { qbBaseUrl, resolveQbEnv } from "../_shared/qb-env.ts";
 import { attachedTo, fileType, gmailQuery, lateSuppliers, type Mail, markSentBills, matchMail, type Missing, type Past, quickBooksMissing, receiptFiles, safeName, xeroMissing } from "../_shared/receipt-rules.ts";
 
 const DAYS = 90, AGAIN_AFTER = 60_000, SCAN_STALLED = 45 * 60_000, CLAIM_STALE = 3 * 60_000, MAX_PAGES = 10, MAX_FILE = 10 * 1024 * 1024;
-const XERO = "https://api.xero.com/api.xro/2.0", GMAIL = "https://gmail.googleapis.com/gmail/v1/users/me/messages";
+const XERO = "https://api.xero.com/api.xro/2.0", MAILBOX = "https://gmail.googleapis.com/gmail/v1/users/me", GMAIL = `${MAILBOX}/messages`;
 type Row = Record<string, any>;
 
 const must = <T>({ data, error }: { data: T; error: { message: string } | null }): T => { if (error) throw new Error(error.message); return data; };
@@ -170,7 +170,10 @@ Deno.serve(async (req) => {
       const filed = item.source === "supplier" || amount === null ? [] : (must(await admin.from("documents").select("drive_file_id, gmail_message_id, vendor, filename, document_date, currency, amount").eq("user_id", userId).eq("amount", amount).limit(50)) as Row[])
         .filter((d) => near(d.document_date) && (!d.currency || !item.currency || d.currency === item.currency)).slice(0, 3);
       const q = gmailQuery(missing), found: Row[] = [];
+      let mailbox: string | null = null;
       if (q) {
+        // Which mailbox this is, so the link opens the email there when the browser knows several.
+        const whose = readJson(`${MAILBOX}/profile`, auth).then((p) => String(p.emailAddress ?? "") || null).catch(() => null);
         const list = await readJson(`${GMAIL}?maxResults=15&q=${encodeURIComponent(q)}`, auth).catch((e) => { console.error("missing-receipts gmail", e.message); throw new UserError("Gmail couldn't be searched just now. Please try again."); });
         const ids = ((list.messages ?? []) as Row[]).map((m) => String(m.id));
         // Emails that were already filed are offered as the filed document, or belong to another purchase.
@@ -181,11 +184,12 @@ Deno.serve(async (req) => {
           const header = (n: string) => String((m.payload?.headers ?? []).find((h: Row) => h.name?.toLowerCase() === n)?.value ?? "");
           const mail: Mail = { id, from: header("from"), subject: header("subject"), date: new Date(Number(m.internalDate)).toISOString(), text: mailText(m.payload), files: receiptFiles(m.payload) };
           const match = matchMail(missing, mail);
-          if (match.score >= 2) found.push({ messageId: id, from: mail.from.slice(0, 200), subject: mail.subject.slice(0, 200), date: mail.date, files: mail.files.slice(0, 5), ...match });
+          if (match.score >= 2) found.push({ messageId: id, threadId: String(m.threadId ?? id), from: mail.from.slice(0, 200), subject: mail.subject.slice(0, 200), date: mail.date, files: mail.files.slice(0, 5), ...match });
         }));
         found.sort((a, b) => b.score - a.score || b.date.localeCompare(a.date));
+        mailbox = await whose;
       }
-      return json({ filed: filed.map((d) => ({ fileId: d.drive_file_id, vendor: d.vendor, name: d.filename, date: d.document_date })), emails: found.slice(0, 5) });
+      return json({ mailbox, filed: filed.map((d) => ({ fileId: d.drive_file_id, vendor: d.vendor, name: d.filename, date: d.document_date })), emails: found.slice(0, 5) });
     }
 
     if (body.action === "attach") {

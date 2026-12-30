@@ -46,6 +46,7 @@ async function handle(q, r, buf) {
   }
   let m;
   // The mailbox missing receipts are searched in. Used only while a test has put emails in it.
+  if (st.mailbox && u.includes("/users/me/profile")) return s({ emailAddress: "owner@mail.test" });
   if (st.mailbox && u.includes("/users/me/messages")) {
     if ((m = u.match(/attachments\/([\w-]+)/))) return s({ data: st.mailfiles[m[1]] });
     if ((m = u.match(/messages\/(\w+)/))) { const mail = st.mailbox.find((x) => x.id === m[1]); return s(mail || {}, mail ? 200 : 404); }

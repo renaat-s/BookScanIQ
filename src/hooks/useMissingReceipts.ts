@@ -8,8 +8,8 @@ import type { Tables } from "@/integrations/supabase/types";
 
 export type MissingReceipt = Pick<Tables<"missing_receipts">, "id" | "source" | "entry_kind" | "vendor" | "vendor_key" | "amount" | "currency" | "entry_date" | "bill_sent" | "dismissed">;
 export interface FiledMatch { fileId: string; vendor: string | null; name: string | null; date: string | null }
-export interface EmailMatch { messageId: string; from: string; subject: string; date: string; files: { part: string; name: string; type: string }[]; amountSeen: boolean; vendorSeen: boolean }
-export interface Matches { filed: FiledMatch[]; emails: EmailMatch[] }
+export interface EmailMatch { messageId: string; threadId?: string; from: string; subject: string; date: string; files: { part: string; name: string; type: string }[]; amountSeen: boolean; vendorSeen: boolean }
+export interface Matches { mailbox?: string | null; filed: FiledMatch[]; emails: EmailMatch[] }
 export type Choice = { fileId: string } | { messageId: string; part: string };
 
 const DAY = 24 * 36e5;
