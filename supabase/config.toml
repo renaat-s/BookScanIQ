@@ -68,3 +68,6 @@ verify_jwt = true
 
 [functions.missing-receipts]
 verify_jwt = true
+
+[functions.month-file]
+verify_jwt = true

@@ -9,7 +9,7 @@ globalThis.fetch = (u, o) => realFetch(String(u).replace("https://", `http://127
 const fns = {};
 globalThis.testClaude = async (body) => { (st.asked ??= []).push(body.messages[0].content); if (st.claude === "down") throw new Error("down"); return { stop_reason: "end_turn", content: [{ type: "text", text: JSON.stringify(st.claude) }] }; };
 globalThis.Deno = { env: { get: (k) => ({ N8N_WEBHOOK_SECRET: "test", N8N_BACKFILL_WEBHOOK_URL: "https://n8n.test/webhook/start-backfill", GOOGLE_CLIENT_ID: "a", GOOGLE_CLIENT_SECRET: "b", SUPABASE_URL: "x", SUPABASE_SERVICE_ROLE_KEY: "x", SUPABASE_ANON_KEY: "x", ANTHROPIC_API_KEY: st.claudeKey })[k] }, serve: (h) => { fns.next = h; } };
-for (const f of ["review-gate", "sync-ledger-log", "agent-record", "dashboard-live-stats", "export-check", "missing-receipts"]) { require(process.env.FN_DIR + "/" + f + ".cjs"); fns[f] = fns.next; }
+for (const f of ["review-gate", "sync-ledger-log", "agent-record", "dashboard-live-stats", "export-check", "missing-receipts", "month-file"]) { require(process.env.FN_DIR + "/" + f + ".cjs"); fns[f] = fns.next; }
 
 http.createServer((q, r) => {
   const c = [];
@@ -24,7 +24,7 @@ async function handle(q, r, buf) {
   if (u === "/set") { Object.assign(st, j); return s({}); }
   if (u === "/feed") return s(st.feed);
   st.calls.push([q.method, u.slice(0, 200)]);
-  for (const f of ["review-gate", "sync-ledger-log", "agent-record", "dashboard-live-stats", "export-check", "missing-receipts"]) if (u.includes("/functions/v1/" + f)) {
+  for (const f of ["review-gate", "sync-ledger-log", "agent-record", "dashboard-live-stats", "export-check", "missing-receipts", "month-file"]) if (u.includes("/functions/v1/" + f)) {
     if (f === "agent-record") { st.agentCalls = (st.agentCalls || 0) + 1; if (st.fault.agent) return s({ error: "down" }, 500); }
     if (st.fault.gate) return s({ error: "down" }, 500);
     const res = await fns[f](new Request("http://x/", { method: "POST", headers: { "x-workflow-secret": "test", authorization: "Bearer someone", "content-type": "application/json" }, body: b || "{}" }));

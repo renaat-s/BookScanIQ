@@ -47,6 +47,9 @@ const AlertsTab = lazy(() => import("@/components/alerts/AlertsTab"));
 const ExportCheck = lazy(() =>
   import("@/components/review/ExportCheck").then((m) => ({ default: m.ExportCheck })),
 );
+const MonthPack = lazy(() =>
+  import("@/components/review/MonthPack").then((m) => ({ default: m.MonthPack })),
+);
 const MissingReceipts = lazy(() =>
   import("@/components/review/MissingReceipts").then((m) => ({ default: m.MissingReceipts })),
 );
@@ -806,6 +809,7 @@ const Dashboard = () => {
                   </div>
                 }
               >
+                <MonthPack exportCheck={exportCheck} receipts={missingReceipts} />
                 <ExportIssues {...exportIssues} />
                 <ExportCheck {...exportCheck} />
                 <MissingReceipts {...missingReceipts} />

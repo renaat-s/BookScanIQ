@@ -53,7 +53,7 @@ const set = (o) => fetch(base + "/set", { method: "POST", body: JSON.stringify(o
       values ($1,'g','sh','X','T','Q','R') on conflict (user_id) do update set google_refresh_token='g', user_spreadsheet_id='sh', xero_refresh_token='X', xero_tenant_id='T', quickbooks_refresh_token='Q', qb_realm_id='R'`, [USER]);
 
     const esbuild = require(path.join(TOOLS, "esbuild"));
-    for (const f of ["review-gate", "sync-ledger-log", "agent-record", "dashboard-live-stats", "run-scheduled-scans", "export-check", "missing-receipts"]) {
+    for (const f of ["review-gate", "sync-ledger-log", "agent-record", "dashboard-live-stats", "run-scheduled-scans", "export-check", "missing-receipts", "month-file"]) {
       await esbuild.build({ entryPoints: [path.join(repo, "supabase/functions", f, "index.ts")], outfile: `${T}/${f}.cjs`, bundle: true, platform: "node", format: "cjs", logLevel: "error",
         plugins: [{ name: "shim", setup: (b) => { b.onResolve({ filter: /anthropic-ai/ }, () => ({ path: path.join(__dirname, "anthropic-shim.cjs"), external: true })); b.onResolve({ filter: /supabase-js/ }, () => ({ path: path.join(__dirname, "supabase-shim.cjs"), external: true })); b.onResolve({ filter: /esm\.sh\/stripe/ }, () => ({ path: "fs", external: true })); } }] });
     }
@@ -341,6 +341,22 @@ const set = (o) => fetch(base + "/set", { method: "POST", body: JSON.stringify(o
         ok("in test mode nothing is attached", r.status === 409 && /Test mode/.test(r.error), r);
         await sql("update profiles set export_dry_run = false");
         await sql("delete from missing_receipts"); await sql("delete from accounting_exports"); await sql("delete from agent_settings"); await set({ xero: was.xero, bills: was.bills, bank: [], purchases: [], linked: [], mailbox: null, fault: {} });
+      }
+      // A document for the month-end download: only the user's own, and only with AgentAssist on.
+      {
+        const file = async (fileId) => await fetch(base + "/functions/v1/month-file", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ fileId }) }).then(async (r) => ({ status: r.status, text: await r.text() }));
+        const was = await get("/state"), id = "monthfile0001", big = "monthfile0002", doc = async (user, f) => await sql("insert into documents (user_id, drive_file_id, source) values ($1, $2, 'email')", [user, f]);
+        await set({ files: [...was.files, { id, mimeType: "application/pdf", size: "8" }, { id: big, mimeType: "application/pdf", size: String(26 * 1024 * 1024) }], raw: { ...was.raw, [id]: Buffer.from("%PDF-1.4").toString("base64") } });
+        await doc(USER, id); await doc(USER, big); await doc(OTHER, "monthfile0003");
+        ok("no file without AgentAssist", (await file(id)).status === 403, "");
+        await sql("insert into agent_settings (user_id, mode) values ($1, 'on')", [USER]);
+        const mine = await file(id);
+        ok("the user gets their own file", mine.status === 200 && mine.text === "%PDF-1.4", mine);
+        const from = (await get("/state")).calls.length;
+        ok("someone else's file, an unknown one or a made-up address is refused", (await file("monthfile0003")).status === 404 && (await file("monthfile9999")).status === 404 && (await file("../../about")).status === 400, "");
+        ok("and Google isn't asked for them", !(await get("/state")).calls.slice(from).some((c) => /drive\/v3/.test(c[1])), "");
+        ok("a file that is far too large is refused", (await file(big)).status === 409, "");
+        await sql("delete from documents where drive_file_id like 'monthfile%'"); await sql("delete from agent_settings"); await set({ files: was.files, raw: was.raw });
       }
       // The export check, against entries that were deleted, changed and entered twice since they were sent.
       {
