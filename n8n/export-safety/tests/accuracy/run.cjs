@@ -1,5 +1,5 @@
 // The accuracy test: documents with known answers go through the live system's own reading and checking steps, away from the live system.
-// Usage: python make-documents.py, then
+// Usage: python make-documents.py (and python -I import-public.py for the real receipts), then
 //   node run.cjs --cost     how much the paid run would cost (nothing is sent)
 //   node run.cjs --try      a rehearsal with invented AI answers (nothing is sent)
 //   node run.cjs            the paid run: asks for an OpenAI and a Claude key, hides what is typed, and never saves or prints them
@@ -16,8 +16,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 async function openai(key, body) {
   for (let tries = 0; ; tries++) {
     const r = await fetch("https://api.openai.com/v1/chat/completions", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + key }, body: JSON.stringify(body), signal: AbortSignal.timeout(90000) });
-    const j = await r.json().catch(() => ({})), quota = /quota|billing|credit/i.test(`${j.error?.code} ${j.error?.message}`);
-    if ((r.status === 429 && !quota || r.status >= 500) && tries < 4) { await wait(3000 * (tries + 1)); continue; }
+    const j = await r.json().catch(() => ({})), quota = /insufficient_quota|credit_balance_exhausted|billing_hard_limit/.test(`${j.error?.code} ${j.error?.type}`);
+    if ((r.status === 429 && !quota || r.status >= 500) && tries < 8) { await wait(Math.min(30000, Math.max(1000 * (Number(r.headers.get("retry-after")) || 0), 3000 * (tries + 1)))); continue; }
     if (r.status === 401) throw Object.assign(new Error("OpenAI didn't accept that key."), { stop: true });
     if (quota) throw Object.assign(new Error("That OpenAI account has no credit left."), { stop: true });
     if (!r.ok) throw new Error(`OpenAI answered ${r.status}`);
@@ -26,7 +26,7 @@ async function openai(key, body) {
   }
 }
 const claudeReader = (key) => {
-  const Anthropic = require(path.join(__dirname, "../../out/sdk/node_modules/@anthropic-ai/sdk")), claude = new Anthropic({ apiKey: key, maxRetries: 4, timeout: 60000 });
+  const Anthropic = require(path.join(__dirname, "../../out/sdk/node_modules/@anthropic-ai/sdk")), claude = new Anthropic({ apiKey: key, maxRetries: 8, timeout: 60000 });
   return async (body) => {
     try { const a = await claude.messages.create(body); return { answer: live.readingFrom(a) || "failed", cost: price(a.usage.input_tokens, a.usage.output_tokens) }; }
     catch (e) {
@@ -38,7 +38,7 @@ const claudeReader = (key) => {
 };
 // Invented answers for the rehearsal: always right and copied exactly as printed, so any mistake it reports comes from the steps after the AI.
 const pretend = {
-  first: (d) => { const w = d.want, p = d.printed ?? { date: w.date, amount: w.amount && `$${w.amount.toFixed(2)}`, tax: null }; return { "Invoice Vendor": w.supplier ?? "X", "Invoice Number": w.number ?? null, "Invoice Category": "Miscellaneous", "Invoice Type": w.type === "income" ? "Income" : "Expense", "Invoice Date": p.date ?? null, "Invoice Vendor Text": null, "Invoice Recipient Text": null, "Invoice Total": p.amount ?? null, "Tax Amount": p.tax ?? null, "Is Financial Document": w.filed }; },
+  first: (d) => { const w = d.want, p = d.printed ?? { date: w.date, amount: w.amount && `${w.currency ?? "$"} ${w.amount.toFixed(2)}`, tax: w.tax && w.tax.toFixed(2) }; return { "Invoice Vendor": w.supplier ?? "X", "Invoice Number": w.number ?? null, "Invoice Category": "Miscellaneous", "Invoice Type": w.type === "income" ? "Income" : "Expense", "Invoice Date": p.date ?? null, "Invoice Vendor Text": null, "Invoice Recipient Text": null, "Invoice Total": p.amount ?? null, "Tax Amount": p.tax ?? null, "Is Financial Document": w.filed }; },
   second: (d) => { const w = d.want; return { supplier: w.supplier ?? null, amount: w.amount ?? null, currency: w.currency ?? null, date: w.date ?? null, kind: w.type === "income" ? "refund_or_credit" : "receipt", ...(d.route === "photo" ? { photo: { datePrinted: w.date ?? null, tax: w.tax ?? null, forAi: /AI/.test(d.group) } } : {}) }; },
 };
 
@@ -49,11 +49,11 @@ const pretend = {
   const secondBody = (d, text) => (d.route === "photo" ? live.photoRequestFor({ type: "image/jpeg", data: fs.readFileSync(path.join(folder(d), d.file)).toString("base64") }) : live.requestFor(text));
 
   if (mode === "--cost") {
-    // Text: about 3.5 characters a token. Photos and answers: what the earlier comparisons measured.
+    // Text: about 3.5 characters a token. Photos: what the earlier comparisons measured, and a cautious guess for the larger real ones.
     let first = 0, second = 0, photos = 0, todo = 0;
     for (const d of docs) {
       const { body } = prepare(d, folder(d)); if (saved["1" + hash(body)]) continue; todo++;
-      if (d.route === "photo") { photos++; first += price(3500, 160); second += 0.00041; } else { first += price(JSON.stringify(body).length / 3.5, 160); second += 0.00014 + price(d.text.length / 3.5, 0); }
+      if (d.route === "photo") { const large = d.set === "public"; photos++; first += price(large ? 10000 : 3500, 160); second += large ? 0.0009 : 0.00041; } else { first += price(JSON.stringify(body).length / 3.5, 160); second += 0.00014 + price(d.text.length / 3.5, 0); }
     }
     return console.log(`${todo} documents still to read (${photos} photos).\nFirst reader (OpenAI):  about $${first.toFixed(3)}\nSecond reader (Claude): about $${second.toFixed(3)}\nTogether:               about $${(first + second).toFixed(2)}. The run stops by itself at $${LIMIT.toFixed(2)}.`);
   }
@@ -80,7 +80,7 @@ const pretend = {
         const seen = await noticed(d), r = { noticed: seen, row: null };
         if (seen) {
           const { body, earlier } = prepare(d, folder(d)), f = await filed(d, structuredClone(await once("1", first, d, body)), earlier);
-          if (f) Object.assign(r, check(f, await once("2", second, d, secondBody(d, String(f.text || "").trim())), TODAY));
+          if (f) Object.assign(r, check(f, await once("2", second, d, secondBody(d, String(f.text || "").trim())), d.seen ?? TODAY));
         }
         results[i] = judge(d, r);
       } catch (e) { results[i] = judge(d, { failed: e.message }); }

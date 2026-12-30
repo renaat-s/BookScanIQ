@@ -39,7 +39,7 @@ function report(results, extra = []) {
     const f = all.filter((r) => r.outcome === "filed"), wrong = f.filter((r) => r.mistake), extraFiled = all.filter((r) => r.outcome === "should not be filed"), lost = all.filter((r) => ["missed", "dropped"].includes(r.outcome));
     const silent = [...wrong, ...extraFiled].filter((r) => !r.flagged);
     say(`${title}: ${all.length}`); say();
-    say(`  MISTAKES AGENTASSIST DIDN'T FLAG: ${silent.length}  (of ${wrong.length + extraFiled.length} documents with a mistake)`);
+    say(`  MISTAKES AGENTASSIST DIDN'T FLAG: ${silent.length}  (of ${wrong.length + extraFiled.length} documents with a mistake)`); say(`    of those, only the tax is off:  ${count(silent, (r) => r.marks && !r.problems.some((p) => !/^(tax|reference number): /.test(p)))}`);
     say(`  Purchases left out of the books:  ${lost.length}`); say(`  Every detail right:               ${f.length - wrong.length} of ${f.length} (${pct(f.length - wrong.length, f.length)})`);
     const fine = f.filter((r) => !r.mistake); say(`  Right, but still sent for a look: ${count(fine, (r) => r.flagged)} of ${fine.length} (refunds always are)`); say();
     table([["Detail", "Right", "", "Left blank", "Wrong", "Wrong and not flagged"], ...[...FIELDS, "number"].map((k) => { const l = f.filter((r) => r.marks[k]), n = (v) => count(l, (r) => r.marks[k] === v); return [NAMES[k], `${n("right")} of ${l.length}`, pct(n("right"), l.length), n("blank"), n("wrong"), count(l, (r) => r.marks[k] === "wrong" && !r.flagged)]; })]); say();
