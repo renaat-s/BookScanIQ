@@ -43,6 +43,7 @@ import { Amounts, CurrencyPicker, OriginalAmount, type Amount } from "@/componen
 import { useConvertTo } from "@/hooks/useConvertTo";
 import { amountsOf, currencyWords, dominantCurrency, formatMoney as formatCurrency, makeAxisFormatter, shownIn, statedCurrency, totalsByCurrency } from "@/lib/currency";
 import { LEDGER_UPDATED } from "@/lib/ledger-refresh";
+import { sheetAmount } from "../../supabase/functions/_shared/export-rules";
 const AlertsTab = lazy(() => import("@/components/alerts/AlertsTab"));
 const ExportCheck = lazy(() =>
   import("@/components/review/ExportCheck").then((m) => ({ default: m.ExportCheck })),
@@ -61,7 +62,10 @@ const ReviewQueueTab = lazy(() => import("@/components/review/ReviewQueueTab"));
 /** This month's rows in the sheet. The server sends each one's currency, so nothing is added across currencies. */
 interface LiveStats {
   totalDocuments: number;
-  entries: { type: string; amount: number; currency: string }[];
+  /** Null when the sheet couldn't be read. */
+  entries: { type: string; amount: number; currency: string }[] | null;
+  documentsFailed?: boolean;
+  totalsFailed?: boolean;
   usualCurrency: string;
 }
 
@@ -82,12 +86,6 @@ interface Invoice {
 
 type SortKey = "invoice_date" | "invoice_vendor" | "invoice_total" | "created_at";
 type SortDir = "asc" | "desc";
-
-const parseAmount = (v: string | null) => {
-  if (!v) return 0;
-  const n = parseFloat(v.replace(/[^0-9.-]/g, ""));
-  return isNaN(n) ? 0 : n;
-};
 
 const driveEmbed = (inv: Invoice) => {
   if (inv.file_id) return `https://drive.google.com/file/d/${inv.file_id}/preview`;
@@ -119,6 +117,8 @@ const tabClass =
 /** Text sizes in the boxes at the top. */
 const boxText = { one: "text-xl sm:text-[1.75rem]", several: "text-lg sm:text-2xl", digits: 0 };
 
+const NOT_LOADED = <span className="text-base font-medium">Not loaded</span>;
+
 const Dashboard = () => {
   const { user, loading: authLoading, subscription } = useAuth();
   const navigate = useNavigate();
@@ -147,6 +147,8 @@ const Dashboard = () => {
   const [density, setDensity] = useState<"comfortable" | "compact">("comfortable");
   const [liveStats, setLiveStats] = useState<LiveStats | null>(null);
   const [liveLoading, setLiveLoading] = useState(false);
+  /** The last try to read Google didn't work, so numbers may be missing or old. */
+  const [liveFailed, setLiveFailed] = useState(false);
   const DASHBOARD_TABS = ["overview", "analytics", "workspaces", "alerts", "review", "audit"] as const;
   const [activeTab, setActiveTabState] = useState<string>(() => {
     if (typeof window === "undefined") return "overview";
@@ -199,9 +201,14 @@ const Dashboard = () => {
     setLiveLoading(true);
     try {
       const { data, error } = await supabase.functions.invoke("dashboard-live-stats");
-      if (!error && Array.isArray(data?.entries)) setLiveStats(data);
+      // Without a Google connection there is nothing to read, and the app's own records are shown.
+      const failed = Boolean(error || data?.documentsFailed || data?.totalsFailed);
+      setLiveFailed(failed);
+      // Numbers already on screen are kept when a later try fails.
+      if (!error && (Array.isArray(data?.entries) || data?.totalsFailed)) setLiveStats((shown) => (failed && shown && !shown.documentsFailed && !shown.totalsFailed ? shown : data));
     } catch (e) {
       console.error("live stats error", e);
+      setLiveFailed(true);
     } finally {
       setLiveLoading(false);
     }
@@ -236,7 +243,7 @@ const Dashboard = () => {
   const moneyOf = useCallback(
     (inv: Invoice) => {
       const entry = byFile.get(inv.file_id ?? "");
-      return shownIn(parseAmount(inv.invoice_total), statedCurrency(inv.invoice_total, usualCurrency) ?? entry?.currency ?? usualCurrency, convertTo, entry);
+      return shownIn(sheetAmount(inv.invoice_total), statedCurrency(inv.invoice_total, usualCurrency) ?? entry?.currency ?? usualCurrency, convertTo, entry);
     },
     [byFile, usualCurrency, convertTo]
   );
@@ -279,8 +286,8 @@ const Dashboard = () => {
       let av: string | number = a[sortKey] ?? "";
       let bv: string | number = b[sortKey] ?? "";
       if (sortKey === "invoice_total") {
-        av = parseAmount(a.invoice_total);
-        bv = parseAmount(b.invoice_total);
+        av = sheetAmount(a.invoice_total);
+        bv = sheetAmount(b.invoice_total);
       } else {
         av = av || "";
         bv = bv || "";
@@ -340,7 +347,9 @@ const Dashboard = () => {
     };
   }, [invoices, thisMonthKey, lastMonthKey, totalsOf, moneyOf]);
 
-  const boxTotals = useMemo(() => (liveStats ? totalsByCurrency(liveStats.entries) : stats.totals), [liveStats, stats]);
+  const noDocuments = liveStats ? Boolean(liveStats.documentsFailed) : liveFailed;
+  const noTotals = liveStats ? !liveStats.entries : liveFailed;
+  const boxTotals = useMemo(() => (liveStats ? totalsByCurrency(liveStats.entries ?? []) : stats.totals), [liveStats, stats]);
   const boxes = {
     income: amountsOf(boxTotals, "income"),
     expense: amountsOf(boxTotals, "expense"),
@@ -546,33 +555,42 @@ const Dashboard = () => {
         <div className="container mx-auto max-w-6xl px-4 sm:px-6 py-6 sm:py-8 space-y-6 sm:space-y-8">
           {user && <ScanStatus userId={user.id} onFinished={handleRefresh} />}
           <AgentBriefing />
+          <div className="space-y-2">
           <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border shadow-card lg:grid-cols-4">
             <Stat
               label="Documents"
-              value={liveStats ? String(liveStats.totalDocuments) : String(stats.total)}
-              delta={stats.docsDelta}
+              value={noDocuments ? NOT_LOADED : liveStats ? String(liveStats.totalDocuments) : String(stats.total)}
+              delta={noDocuments ? null : stats.docsDelta}
               loading={liveLoading && !liveStats}
             />
             <Stat
               label="Income"
-              value={<Amounts list={boxes.income} usual={usualCurrency} {...boxText} />}
-              delta={comparable ? stats.incomeDelta : null}
+              value={noTotals ? NOT_LOADED : <Amounts list={boxes.income} usual={usualCurrency} {...boxText} />}
+              delta={comparable && !noTotals ? stats.incomeDelta : null}
               loading={liveLoading && !liveStats}
             />
             <Stat
               label="Expenses"
-              value={<Amounts list={boxes.expense} usual={usualCurrency} {...boxText} />}
-              delta={comparable ? stats.expenseDelta : null}
+              value={noTotals ? NOT_LOADED : <Amounts list={boxes.expense} usual={usualCurrency} {...boxText} />}
+              delta={comparable && !noTotals ? stats.expenseDelta : null}
               invertDelta
               loading={liveLoading && !liveStats}
             />
             <Stat
               label="Net position"
-              value={<Amounts list={boxes.net} usual={usualCurrency} {...boxText} />}
-              delta={comparable ? stats.netDelta : null}
+              value={noTotals ? NOT_LOADED : <Amounts list={boxes.net} usual={usualCurrency} {...boxText} />}
+              delta={comparable && !noTotals ? stats.netDelta : null}
               loading={liveLoading && !liveStats}
             />
           </dl>
+          {liveFailed && !liveLoading && (
+            <p role="status" className="text-sm font-medium text-foreground">
+              {noDocuments || noTotals
+                ? "We couldn't get these numbers from your Google account. Nothing is lost. Press Refresh to try again."
+                : "We couldn't reach your Google account just now, so these numbers may be out of date. Press Refresh to try again."}
+            </p>
+          )}
+          </div>
 
           <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4 sm:space-y-6">
             <div className="flex flex-col-reverse gap-3 border-b lg:flex-row lg:items-end lg:justify-between">

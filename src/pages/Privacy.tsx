@@ -105,7 +105,7 @@ const Privacy = () => {
                 <ul>
                   <li><strong>Account data:</strong> until you delete your account. Cancelling a subscription does not delete your data.</li>
                   <li><strong>After you delete your account:</strong> it is removed from our live database straight away. Backup copies are deleted within 90 days.</li>
-                  <li><strong>Processing records on our server:</strong> these can include document contents and are kept only as long as needed to trace faults.</li>
+                  <li><strong>Processing records on our server:</strong> these can include document contents. We keep them for 3 days so we can trace faults, and then they are deleted automatically, whether or not you delete your account.</li>
                   <li><strong>Payment and tax records, and support emails:</strong> as long as the law requires or as long as needed to deal with your request.</li>
                 </ul>
 

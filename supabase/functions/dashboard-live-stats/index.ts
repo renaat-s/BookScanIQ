@@ -241,14 +241,16 @@ if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders }
       chosenCurrency(admin, user.id).catch((e) => { console.error("chosen currency error", e); return null; }),
     ]);
 
-    const [totalDocuments, found] = await Promise.all([
+    // Null means Google didn't answer. That must never be shown as 0.
+    const [counted, read] = await Promise.all([
       creds.root_folder_id ? countDriveFiles(accessToken, creds.root_folder_id).catch((e) => {
-        console.error("drive count error", e); return 0;
+        console.error("drive count error", e); return null;
       }) : Promise.resolve(0),
       creds.user_spreadsheet_id ? fetchSheetEntries(accessToken, creds.user_spreadsheet_id, answered, usual).catch((e) => {
-        console.error("sheet totals error", e); return [] as SheetEntry[];
+        console.error("sheet totals error", e); return null;
       }) : Promise.resolve([] as SheetEntry[]),
     ]);
+    const found = read ?? [];
 
     const all = to ? await convert(admin, user.id, found, to).catch((e) => { console.error("conversion error", e); return found; }) : found;
     const entries = all.map(({ type, amount, currency }) => ({ type, amount, currency }));
@@ -258,8 +260,11 @@ if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders }
     const income = sum("income"), expense = sum("expense");
 
     return json({
-      totalDocuments,
-      entries,
+      // The app reads the two "Failed" fields. Pages opened before they existed fall back to their own records without "entries".
+      totalDocuments: counted ?? 0,
+      documentsFailed: counted === null,
+      totalsFailed: read === null,
+      entries: read === null ? null : entries,
       usualCurrency: to ?? usual,
       income,
       expense,

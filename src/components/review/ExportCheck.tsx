@@ -2,9 +2,11 @@ import { useState } from "react";
 import { ExternalLink, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { useAuth } from "@/contexts/AuthContext";
 import { platformName, useDailyExportCheck, type CheckedExport, type useExportCheck } from "@/hooks/useExportCheck";
 import { dateOf } from "@/lib/agent-assist";
 import { formatMoney } from "@/lib/currency";
+import { canUseAccountingIntegrations } from "@/lib/stripe-plans";
 
 const money = (amount: number | null | undefined, currency: string | null | undefined) =>
   amount === null || amount === undefined ? "no amount" : currency ? formatMoney(amount, currency) : Number(amount).toFixed(2);
@@ -48,6 +50,9 @@ const Row = ({ row, accept }: { row: CheckedExport; accept: (row: CheckedExport,
 /** What AgentAssist found when it compared the exports with the accounts themselves. */
 export function ExportCheck({ data, isError, checking, notes, due, check, accept }: ReturnType<typeof useExportCheck>) {
   useDailyExportCheck(due, check);
+  const { subscription } = useAuth();
+  // An unknown plan may just not have loaded yet.
+  const canExport = subscription.isDeveloper || !subscription.tier || canUseAccountingIntegrations(subscription.tier);
   if (isError) return <p role="alert" className="mb-8 text-sm font-medium text-destructive">The comparison with your accounts couldn't be loaded. Refresh to try again.</p>;
   if (!data?.connected.length) return null;
   const names = data.connected.map(platformName).join(" and ");
@@ -74,7 +79,7 @@ export function ExportCheck({ data, isError, checking, notes, due, check, accept
       {unsent.length > 0 && (
         <Card className="border-border bg-card p-4 text-sm text-foreground">
           <span className="font-medium">Approved, but not sent:</span> {unsent.slice(0, 5).map((e) => e.vendor || "Unknown vendor").join(", ")}{unsent.length > 5 ? ` and ${unsent.length - 5} more` : ""}.
-          {" "}Approved documents normally go out the next night, so please tell support if this doesn't clear.
+          {" "}{canExport ? "Approved documents normally go out the next night, so please tell support if this doesn't clear." : `Your plan doesn't include ${names}, so they wait here unless you upgrade.`}
         </Card>
       )}
       {accepted.length > 0 && (

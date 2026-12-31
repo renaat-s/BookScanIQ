@@ -30,7 +30,7 @@ import { useAgentAssist } from "@/contexts/AgentAssistContext";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { useReviewQueue, type ReviewEntry } from "@/hooks/useReviewQueue";
-import { getPlanByTier } from "@/lib/stripe-plans";
+import { canUseAccountingIntegrations, getPlanByTier } from "@/lib/stripe-plans";
 import { useLowCogMode } from "@/contexts/LowCogModeContext";
 import { Amounts } from "@/components/CurrencyAmounts";
 import { dominantCurrency, formatMoney, sumByCurrency } from "@/lib/currency";
@@ -253,6 +253,7 @@ export function ReviewQueueTab() {
   }, []);
 
   const unlocked = subscription.isDeveloper || Boolean(getPlanByTier(subscription.tier));
+  const canExport = subscription.isDeveloper || canUseAccountingIntegrations(subscription.tier);
 
   const pendingValue = useMemo(
     () => sumByCurrency(pending.filter((e) => e.amount)),
@@ -348,6 +349,15 @@ export function ReviewQueueTab() {
           </Button>
         </div>
       </div>
+
+      {!canExport && (
+        <Card className="flex flex-wrap items-center justify-between gap-3 border-border bg-card p-4 text-sm text-foreground">
+          <p className="min-w-0 basis-64 grow">
+            Your plan doesn't include Xero or QuickBooks, so approved documents stay in BookScanIQ. If you upgrade and connect one of them, they go out the next night.
+          </p>
+          <Button size="sm" onClick={() => navigate("/pricing")}>View plans</Button>
+        </Card>
+      )}
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <Card className="p-4">

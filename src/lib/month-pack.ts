@@ -91,7 +91,7 @@ export function buildMonth(d: MonthInput): MonthPack {
     return e ? entry(e, text) : { ...(i ? about(i) : { name: documents.get(file)?.filename || "A document", money: null }), text, file };
   });
   const here = (list: Finding[]) => list.filter((f) => f.file && belongs(f.file));
-  const accounts = [...notSent, ...here(d.unsent).filter((f) => !held.has(f.file!)).map((f) => ({ ...f, text: "You approved it, but it hasn't been sent. Please tell support if this doesn't clear." })), ...here(d.differences)];
+  const accounts = [...notSent, ...here(d.unsent).filter((f) => !held.has(f.file!)).map((f) => ({ ...f, text: "You approved it, but it hasn't been sent. Review shows why." })), ...here(d.differences)];
   const missing: Finding[] = d.missing.filter((m) => m.date && m.date >= start && m.date < end).map(({ date: _, ...f }) => f);
 
   /** Why a check can't vouch for the whole month, if it can't. */

@@ -40,7 +40,7 @@ Stops documents being posted twice, guessed at, or failing silently on the way t
 - `tests/agent-screen.cjs` checks what AgentAssist shows: lanes, questions, wording and text contrast in both themes.
 - `tests/totals.cjs` checks that totals and spending alerts keep each currency on its own.
 - `tests/accuracy/` measures how often the whole reading is right, on 203 made-up documents and 190 real receipts (Cruz and Castelli, https://doi.org/10.5281/zenodo.7213544, CC BY 4.0) with known answers. `python make-documents.py` and `python -I import-public.py` prepare them, `node run.cjs --cost` shows the price, `node run.cjs --try` rehearses it, and `node run.cjs` is the paid run. Answers are saved, so `node run.cjs --report` can score a changed step again for nothing. `node accuracy.cjs` tests the scoring. Not covered: scanned PDFs, Payment Guard, duplicates.
-- `tests/run.cjs` runs both patched workflows in a local n8n against stand-in services and a throwaway database.
+- `tests/run.cjs` runs both patched workflows in a local n8n against stand-in services and a throwaway database. Its parts also cover the plan check before exports, the pacing of scheduled scans, and dashboard numbers when Google does not answer. A full run takes several minutes: run it in the background, because cutting it off looks like failures.
 
 ## Installing (each step needs the owner's go-ahead)
 
@@ -66,6 +66,10 @@ Fifth round: push (migration, `agent-record`, `update-scan-progress`), then the 
 Sixth round: workflows only (Worker, V4), before 14 January 2027. Compare the models first.
 
 Seventh round: workflows only (Worker, V4), after the sixth.
+
+## How long n8n keeps documents
+
+n8n saves everything each run read, document contents included. The Privacy Policy promises 3 days, so the start script on the server must keep `-e EXECUTIONS_DATA_MAX_AGE=72`. A fault can only be traced while its run is kept.
 
 ## Not proven by the local tests
 

@@ -4,12 +4,21 @@ import { getScanAllowance } from "../_shared/scan-allowance.ts";
 
 /**
  * Cron-invoked scheduler for recurring auto-scans.
- * Runs hourly, picks up every enabled schedule whose next_run_at has passed,
+ * Runs every 2 minutes, picks up every enabled schedule whose next_run_at has passed,
  * creates a scan_job and fires the n8n backfill webhook for it.
  *
  * Protected by a shared secret header (x-cron-secret) since it is invoked
  * from pg_cron/pg_net rather than from an authenticated browser session.
  */
+
+/** Scans in progress at once, people's own included. The scanning server has little memory, so keep this low. */
+const AT_ONCE = 2;
+/** A scan older than this has finished or died, so it no longer counts. The longest real one took 13 minutes. */
+const SCAN_MS = 15 * 60_000;
+/** No new scan starts after this. With the wait below, a run ends before Supabase's 150-second limit. */
+const START_MS = 30_000;
+/** How long to wait for one scan to answer. */
+const WAIT_MS = 100_000;
 
 interface ScheduleRow {
   id: string;
@@ -83,6 +92,7 @@ Deno.serve(async (req) => {
     .select("id, user_id, frequency, day_of_week, hour_utc, lookback_weeks, timezone, next_run_at")
     .eq("enabled", true)
     .lte("next_run_at", now.toISOString())
+    .order("next_run_at", { ascending: true })
     .limit(200);
 
   if (dueError) {
@@ -99,7 +109,7 @@ Deno.serve(async (req) => {
   let triggered = 0;
   let blocked = 0;
 
-  for (const s of schedules) {
+  const runOne = async (s: ScheduleRow) => {
     // Claim the slot immediately so a slow webhook can't cause a double-run. If another run got here first, leave it.
     const nextRun = computeNextRun(s.frequency, s.day_of_week, s.hour_utc, now);
     const { data: claimed, error: claimError } = await supabase
@@ -110,7 +120,7 @@ Deno.serve(async (req) => {
       .eq("next_run_at", s.next_run_at)
       .select("id");
     if (claimError) console.error(`Couldn't claim schedule ${s.id}:`, claimError.message);
-    if (claimError || !claimed?.length) continue;
+    if (claimError || !claimed?.length) return;
 
     try {
       const { data: account } = await supabase.auth.admin.getUserById(s.user_id);
@@ -140,7 +150,7 @@ Deno.serve(async (req) => {
         });
 
         blocked++;
-        continue;
+        return;
       }
 
       const { data: job, error: jobError } = await supabase
@@ -159,7 +169,7 @@ Deno.serve(async (req) => {
       const from = new Date(now.getTime() - s.lookback_weeks * 7 * 24 * 60 * 60 * 1000);
 
       const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 120_000);
+      const timeout = setTimeout(() => controller.abort(), WAIT_MS);
 
       const res = await fetch(webhookUrl, {
         method: "POST",
@@ -199,7 +209,7 @@ Deno.serve(async (req) => {
         }),
         signal: controller.signal,
       }).catch((err) => {
-        // Still reading a long inbox after 2 minutes: the workflow carries on and completes the job itself.
+        // Still reading a long inbox after that: the workflow carries on and completes the job itself.
         if (controller.signal.aborted) return null;
         throw err;
       }).finally(() => clearTimeout(timeout));
@@ -229,6 +239,18 @@ Deno.serve(async (req) => {
         .update({ last_status: "failed", last_error: message })
         .eq("id", s.id);
     }
+  };
+
+  // The scanner answers before its heavy work, so what counts is how many scans are still in progress.
+  // Any schedule without room stays due, and a later run takes it.
+  const queue = [...schedules];
+  while (queue.length && Date.now() - now.getTime() < START_MS) {
+    const { count, error } = await supabase.from("scan_jobs").select("id", { count: "exact", head: true })
+      .in("status", ["pending", "running"]).gte("created_at", new Date(Date.now() - SCAN_MS).toISOString());
+    if (error) { console.error("Couldn't count the scans in progress:", error.message); break; }
+    const room = AT_ONCE - (count ?? 0);
+    if (room <= 0) break;
+    await Promise.all(queue.splice(0, room).map(runOne));
   }
 
   return new Response(JSON.stringify({ success: true, due: schedules.length, triggered, blocked }), {

@@ -83,6 +83,30 @@ export async function resolveTier(email: string | null | undefined): Promise<str
   return tierOfProduct(productId);
 }
 
+// One scan asks about every document in turn, so an answer is kept for a minute.
+const accountingPlans = new Map<string, { allowed: boolean; at: number }>();
+
+/** Whether this user's plan lets entries go to Xero and QuickBooks. When Stripe can't be reached they still go, so an outage never stops a paying customer. */
+export async function mayExport(
+  // deno-lint-ignore no-explicit-any
+  supabase: any,
+  userId: string,
+): Promise<boolean> {
+  const known = accountingPlans.get(userId);
+  if (known && Date.now() - known.at < 60_000) return known.allowed;
+  try {
+    if (!Deno.env.get("STRIPE_SECRET_KEY")) throw new Error("STRIPE_SECRET_KEY is not set");
+    const { data, error } = await supabase.auth.admin.getUserById(userId);
+    if (error) throw error;
+    const allowed = includesAccounting(await resolveTier(data.user?.email));
+    accountingPlans.set(userId, { allowed, at: Date.now() });
+    return allowed;
+  } catch (err) {
+    console.error("Plan lookup failed, allowing the export:", err instanceof Error ? err.message : err);
+    return true;
+  }
+}
+
 /** Documents already processed for this user in the current calendar month. */
 export async function getUsedThisMonth(
   // deno-lint-ignore no-explicit-any

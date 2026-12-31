@@ -7,8 +7,10 @@ let id = 100;
 const realFetch = globalThis.fetch;
 globalThis.fetch = (u, o) => realFetch(String(u).replace("https://", `http://127.0.0.1:${PORT}/`), o);
 const fns = {};
+Object.defineProperty(globalThis, "testPlan", { get: () => st.plan });
+const clock = Date.now.bind(Date); Date.now = () => clock() + (st.ahead || 0);
 globalThis.testClaude = async (body) => { (st.asked ??= []).push(body.messages[0].content); if (st.claude === "down") throw new Error("down"); return { stop_reason: "end_turn", content: [{ type: "text", text: JSON.stringify(st.claude) }] }; };
-globalThis.Deno = { env: { get: (k) => ({ N8N_WEBHOOK_SECRET: "test", N8N_BACKFILL_WEBHOOK_URL: "https://n8n.test/webhook/start-backfill", GOOGLE_CLIENT_ID: "a", GOOGLE_CLIENT_SECRET: "b", SUPABASE_URL: "x", SUPABASE_SERVICE_ROLE_KEY: "x", SUPABASE_ANON_KEY: "x", ANTHROPIC_API_KEY: st.claudeKey })[k] }, serve: (h) => { fns.next = h; } };
+globalThis.Deno = { env: { get: (k) => ({ N8N_WEBHOOK_SECRET: "test", N8N_BACKFILL_WEBHOOK_URL: "https://n8n.test/webhook/start-backfill", GOOGLE_CLIENT_ID: "a", GOOGLE_CLIENT_SECRET: "b", SUPABASE_URL: "x", SUPABASE_SERVICE_ROLE_KEY: "x", SUPABASE_ANON_KEY: "x", ANTHROPIC_API_KEY: st.claudeKey, STRIPE_SECRET_KEY: st.stripeKey })[k] }, serve: (h) => { fns.next = h; } };
 for (const f of ["review-gate", "sync-ledger-log", "agent-record", "dashboard-live-stats", "export-check", "missing-receipts", "month-file"]) { require(process.env.FN_DIR + "/" + f + ".cjs"); fns[f] = fns.next; }
 
 http.createServer((q, r) => {
@@ -64,11 +66,13 @@ async function handle(q, r, buf) {
     return s(f || {});
   }
   if (u.includes("/drive/v3/files")) {
+    if (st.fault.drive) return s({}, 503);
     if (q.method === "POST") { const f = { id: "fold" + ++id, ...j }; st.files.push(f); return s(f); }
     const nm = u.match(/name = '([^']+)' and '([^']+)' in parents/);
     return s({ files: nm ? st.files.filter((f) => f.name === nm[1] && f.parents?.includes(nm[2])) : st.files.filter((f) => !f.mimeType.includes("folder")) });
   }
   if (u.includes("/spreadsheets/")) {
+    if (st.fault.sheets) return s({}, 503);
     if (u.includes(":append")) { st.sheet.push(...j.values.map((row) => row.map((c) => String(c ?? "").replace(/^'/, "")))); return s({}); }
     return s(u.includes("sheets.properties") ? { sheets: [{ properties: { title: "S" } }] } : { values: st.sheet });
   }

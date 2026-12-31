@@ -55,7 +55,7 @@ const set = (o) => fetch(base + "/set", { method: "POST", body: JSON.stringify(o
     const esbuild = require(path.join(TOOLS, "esbuild"));
     for (const f of ["review-gate", "sync-ledger-log", "agent-record", "dashboard-live-stats", "run-scheduled-scans", "export-check", "missing-receipts", "month-file"]) {
       await esbuild.build({ entryPoints: [path.join(repo, "supabase/functions", f, "index.ts")], outfile: `${T}/${f}.cjs`, bundle: true, platform: "node", format: "cjs", logLevel: "error",
-        plugins: [{ name: "shim", setup: (b) => { b.onResolve({ filter: /anthropic-ai/ }, () => ({ path: path.join(__dirname, "anthropic-shim.cjs"), external: true })); b.onResolve({ filter: /supabase-js/ }, () => ({ path: path.join(__dirname, "supabase-shim.cjs"), external: true })); b.onResolve({ filter: /esm\.sh\/stripe/ }, () => ({ path: "fs", external: true })); } }] });
+        plugins: [{ name: "shim", setup: (b) => { b.onResolve({ filter: /anthropic-ai/ }, () => ({ path: path.join(__dirname, "anthropic-shim.cjs"), external: true })); b.onResolve({ filter: /supabase-js/ }, () => ({ path: path.join(__dirname, "supabase-shim.cjs"), external: true })); b.onResolve({ filter: /esm\.sh\/stripe/ }, () => ({ path: path.join(__dirname, "stripe-shim.cjs"), external: true })); } }] });
     }
     server = spawn(process.execPath, [path.join(__dirname, "server.cjs")], { env: { ...process.env, PORT, FN_DIR: T }, stdio: ["ignore", "pipe", "inherit"] });
     await new Promise((r) => server.stdout.once("data", r));
@@ -473,12 +473,62 @@ const set = (o) => fetch(base + "/set", { method: "POST", body: JSON.stringify(o
       ok("switching it off brings every currency back", lines(await top()) === "expense 1 GBP,expense 33200 KRW,expense 6 USD", lines(await top()));
 
       // Two timer runs at the same moment.
-      globalThis.Deno = { env: { get: (k) => ({ CRON_SECRET: "c", N8N_BACKFILL_WEBHOOK_URL: base + "/none" })[k] }, serve: (h) => { globalThis.timer = h; } };
+      globalThis.Deno = { env: { get: (k) => ({ CRON_SECRET: "c", N8N_BACKFILL_WEBHOOK_URL: base + "/none", STRIPE_SECRET_KEY: globalThis.testPlan && "k" })[k] }, serve: (h) => { globalThis.timer = h; } };
       require(T + "/run-scheduled-scans.cjs");
       await sql("insert into scan_schedules (user_id, enabled, frequency, day_of_week, hour_utc, lookback_weeks, next_run_at) values ($1, true, 'daily', 1, 5, 4, '2026-01-01T05:00:00Z')", [USER]);
       const tick = () => globalThis.timer(new Request("http://x/", { method: "POST", headers: { "x-cron-secret": "c" } })).then((r) => r.json());
       const runs = await Promise.all([tick(), tick()]);
       ok("two timer runs at once handle a schedule once", runs[0].due + runs[1].due >= 1 && runs[0].blocked + runs[1].blocked === 1 && (await sql("select 1 from audit_events where event_type='scan_blocked'")).length === 1, runs);
+
+      // Many schedules due at once: never more than two scans in progress.
+      await sql("delete from scan_schedules"); await sql("delete from scan_jobs");
+      for (let i = 0; i < 5; i++) {
+        const [{ id }] = await sql("insert into auth.users (id, email) values (gen_random_uuid(), $1) returning id", ["s" + i + "@test"]);
+        await sql("insert into scan_schedules (user_id, enabled, frequency, day_of_week, hour_utc, lookback_weeks, next_run_at) values ($1, true, 'daily', 1, 5, 4, $2)", [id, "2026-01-0" + (i + 1) + "T05:00:00Z"]);
+      }
+      const running = async () => (await sql("select u.email from scan_jobs j join auth.users u on u.id = j.user_id where j.status = 'running' order by 1")).map((x) => x.email.slice(0, 2)).join();
+      globalThis.testPlan = "enterprise";
+      let t = await tick();
+      ok("with five scans due, only two start, longest waiting first", t.triggered === 2 && (await running()) === "s0,s1", [t, await running()]);
+      t = await tick();
+      ok("no more start while those are in progress, and the rest stay due", t.triggered === 0 && t.due === 3, t);
+      await sql("update scan_jobs set status = 'completed' where user_id = (select id from auth.users where email = 's0@test')");
+      t = await tick();
+      ok("when one finishes, one more starts", t.triggered === 1 && (await running()) === "s1,s2", [t, await running()]);
+      await sql("update scan_jobs set created_at = now() - interval '16 minutes'");
+      t = await tick();
+      ok("a scan that died doesn't block the others for ever", t.triggered === 2 && t.due === 2, t);
+      globalThis.testPlan = null;
+
+      // The plan is checked before anything goes to Xero or QuickBooks.
+      const gate = (body) => fetch(base + "/functions/v1/review-gate", { method: "POST", body: JSON.stringify({ userId: USER, runId: "plan", ...body }) }).then((x) => x.json());
+      const askFor = (n) => gate({ action: "check", platform: "xero", driveFileId: "plan" + n, document: { vendor: "Planco", number: "PL-10" + n, amount: "£" + n + ".00", type: "Expense" } });
+      const planned = async () => (await sql("select count(*)::int n from accounting_exports where vendor in ('Planco', 'Waitco')"))[0].n;
+      const night = async () => (await gate({ action: "list-approved" })).entries.filter((e) => e.vendor === "Waitco").length;
+      let ahead = 0; const plan = (p) => set({ stripeKey: "k", plan: p, ahead: (ahead += 61_000) });
+      await sql("insert into ledger_entries (user_id, entry_date, month, type, amount, currency, vendor, invoice_number, drive_file_id, review_status, reviewed_at, currency_assumed, sheet_row_hash) values ($1, '2026-12-10', '2026-12', 'expense', 9, 'GBP', 'Waitco', 'WT-900', 'wait-file', 'approved', now(), false, 'wait')", [USER]);
+      await queue(false);
+      for (const p of ["starter", null]) {
+        await plan(p); const a = await askFor(1);
+        ok((p ?? "no") + " plan: a scan sends nothing to Xero or QuickBooks, and says why", a.approved === false && a.reason === "plan" && (await planned()) === 0, a);
+        ok((p ?? "no") + " plan: the nightly export sends nothing", (await night()) === 0 && (await planned()) === 0, await planned());
+      }
+      await plan("down");
+      ok("Stripe being down doesn't stop a paying customer", (await askFor(2)).approved === true, "");
+      await plan("solo");
+      ok("a plan with Xero and QuickBooks works as before", (await askFor(3)).approved === true, "");
+      ok("after an upgrade, an approved entry that waited goes out", (await night()) === 1, await sql("select vendor, platform, status, reason from accounting_exports where vendor = 'Waitco'"));
+
+      // Google not answering is said, never shown as 0.
+      const stats = () => fetch(base + "/functions/v1/dashboard-live-stats", { method: "POST" }).then((x) => x.json());
+      await sql("update user_credentials set root_folder_id = 'root' where user_id = $1", [USER]);
+      const fine = await stats();
+      await set({ fault: { sheets: true } }); const noSheet = await stats();
+      await set({ fault: { drive: true } }); const noDrive = await stats();
+      await set({ fault: {} });
+      ok("normal answers say nothing failed", Array.isArray(fine.entries) && !fine.totalsFailed && !fine.documentsFailed, fine);
+      ok("an unreadable sheet is reported, and the document count still works", noSheet.entries === null && noSheet.totalsFailed && !noSheet.documentsFailed, noSheet);
+      ok("an unreadable Drive is reported, and the totals still work", noDrive.documentsFailed && !noDrive.totalsFailed && Array.isArray(noDrive.entries), noDrive);
       s = await get("/state");
     }
     fs.writeFileSync(T + "/state.json", JSON.stringify(s, null, 1));

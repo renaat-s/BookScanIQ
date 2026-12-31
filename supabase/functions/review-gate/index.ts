@@ -5,6 +5,7 @@ import { corsHeadersFor } from "../_shared/cors.ts";
 import { type Doc, docKey, entryType, pairKey, parseMoney, statedCurrency } from "../_shared/export-rules.ts";
 import { claimExport, connectedPlatforms, type Decision, isPlatform, recordResult, settleLedger } from "../_shared/export-record.ts";
 import { qbBaseUrl, resolveQbEnv } from "../_shared/qb-env.ts";
+import { mayExport } from "../_shared/scan-allowance.ts";
 
 /** Entries prepared per nightly run. The rest follow the next night. */
 const NIGHTLY_LIMIT = 100;
@@ -101,6 +102,8 @@ Deno.serve(async (req) => {
         }
         const refuse = (reason: string) =>
           json({ gateEnabled, approved: false, alreadyExported: false, reason }, corsHeaders);
+        // Nothing is recorded, so the entry isn't lost: once approved, it goes out after an upgrade.
+        if (!(await mayExport(admin, userId))) return refuse("plan");
         const doc = docFrom(body.document, driveFileId);
 
         const { data: row, error: rowError } = await admin
@@ -161,6 +164,7 @@ Deno.serve(async (req) => {
         return json({ gateEnabled, entryId: row?.id ?? null, ...decision }, corsHeaders);
       }
 
+      if (!(await mayExport(admin, userId))) return json({ gateEnabled, approved: false, alreadyExported: false, reason: "plan" }, corsHeaders);
       if (!gateEnabled) return json({ gateEnabled: false, approved: true }, corsHeaders);
       if (!driveFileId) return json({ error: "driveFileId is required" }, corsHeaders, 400);
 
@@ -250,7 +254,7 @@ Deno.serve(async (req) => {
         return { ...e, currency, exchange_rate };
       };
 
-      const rows = await page(0);
+      const rows = (await mayExport(admin, userId)) ? await page(0) : [];
       let entries: Record<string, unknown>[] = [];
       if (!body.runId || dryRun) {
         entries = await Promise.all(rows.map((e) => priced(e)));
