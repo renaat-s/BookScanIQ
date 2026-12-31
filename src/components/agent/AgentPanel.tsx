@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { Switch } from "@/components/ui/switch";
@@ -80,6 +80,12 @@ const AgentPanel = () => {
           <p className="text-sm">
             Scans and exports carry on as usual. When you switch AgentAssist on, it saves what was read from each new document, a few short quotes from it and the
             check results, so it can show you why something needs a look.
+          </p>
+        )}
+        {(state === "off" || state === "silent") && (
+          <p className="text-sm">
+            While it's on, the text of each new document, or the photo if you uploaded one, is also sent to Anthropic, whose AI reads it a second time.{" "}
+            <Link to="/privacy" className="font-medium text-primary underline underline-offset-4">Privacy policy</Link>
           </p>
         )}
 

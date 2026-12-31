@@ -53,8 +53,9 @@ Deno.serve(async (req) => {
     }
 
     const tier = (await resolveTier(user.email).catch((e) => console.error("tier lookup failed", e))) || "free";
-    const isPriority = tier === "enterprise";
-    const recipient = isPriority ? PRIORITY_RECIPIENT : DEFAULT_RECIPIENT;
+    // Every plan sold with priority support is marked. Only Enterprise goes to its own address.
+    const isPriority = ["solo", "professional", "enterprise"].includes(tier);
+    const recipient = tier === "enterprise" ? PRIORITY_RECIPIENT : DEFAULT_RECIPIENT;
 
     const resendKey = Deno.env.get("RESEND_API_KEY");
     if (resendKey) {

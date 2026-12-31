@@ -20,7 +20,7 @@ const unwrap = <R extends { data: unknown; error: { message: string } | null }>(
 };
 
 async function load(userId: string) {
-  // The server's setting is the only truth. No row means this account hasn't been given AgentAssist.
+  // The server's setting is the only truth. Every account gets a row, switched off, when it is created.
   const setting = unwrap(await supabase.from("agent_settings").select("mode").eq("user_id", userId).maybeSingle());
   try { if (setting) localStorage.setItem(SEEN, "1"); else localStorage.removeItem(SEEN); } catch { /* storage unavailable */ }
   if (!setting) return null;

@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
 import { PLANS } from "@/lib/stripe-plans";
 import { toast } from "sonner";
+import AgentAssistSection from "@/components/AgentAssistSection";
 
 const copies = [
   {
@@ -146,21 +147,25 @@ const LandingSections = () => {
         </div>
       </section>
 
-      <section className={`${wrap} grid items-center gap-12 py-20 lg:grid-cols-2 lg:gap-20 lg:py-28`}>
-        <div>
-          <h2 className={h2}>You have the last word.</h2>
-          <p className="mt-5 max-w-[34em] text-lg text-muted-foreground">
-            Turn on the review queue and new documents wait for you. Correct the category, approve or reject,
-            and only what you approve goes to your accounting software.
-          </p>
-          <p className="mt-4 max-w-[34em] text-lg text-muted-foreground">
-            The audit log keeps a record of activity, so you can look back later.
-          </p>
-        </div>
-        <ReviewExample />
-      </section>
+      <AgentAssistSection />
 
       <section className="border-y bg-card">
+        <div className={`${wrap} grid items-center gap-12 py-20 lg:grid-cols-2 lg:gap-20 lg:py-28`}>
+          <div>
+            <h2 className={h2}>You have the last word.</h2>
+            <p className="mt-5 max-w-[34em] text-lg text-muted-foreground">
+              Turn on the review queue and new documents wait for you. Correct the category, approve or reject,
+              and only what you approve goes to your accounting software.
+            </p>
+            <p className="mt-4 max-w-[34em] text-lg text-muted-foreground">
+              The audit log keeps a record of activity, so you can look back later.
+            </p>
+          </div>
+          <ReviewExample />
+        </div>
+      </section>
+
+      <section>
         <div className={`${wrap} py-20 lg:py-28`}>
           <h2 className={h2}>What BookScanIQ can access</h2>
           <p className="mt-4 max-w-[38em] text-lg text-muted-foreground">
@@ -182,29 +187,31 @@ const LandingSections = () => {
         </div>
       </section>
 
-      <section className={`${wrap} grid gap-10 py-20 lg:grid-cols-[20rem_minmax(0,1fr)] lg:gap-20 lg:py-28`}>
-        <div>
-          <h2 className={h2}>Priced by how much you scan</h2>
-          <p className="mt-4 text-lg text-muted-foreground">No setup fees. Cancel anytime.</p>
-          <Link
-            to="/pricing"
-            className="mt-6 inline-flex items-center gap-2 font-medium text-primary underline-offset-4 hover:underline"
-          >
-            Compare plans <ArrowRight className="h-4 w-4" />
-          </Link>
+      <section className="border-t bg-card">
+        <div className={`${wrap} grid gap-10 py-20 lg:grid-cols-[20rem_minmax(0,1fr)] lg:gap-20 lg:py-28`}>
+          <div>
+            <h2 className={h2}>Priced by how much you scan</h2>
+            <p className="mt-4 text-lg text-muted-foreground">No setup fees. Cancel anytime.</p>
+            <Link
+              to="/pricing"
+              className="mt-6 inline-flex items-center gap-2 font-medium text-primary underline-offset-4 hover:underline"
+            >
+              Compare plans <ArrowRight className="h-4 w-4" />
+            </Link>
+          </div>
+          <ul className="divide-y border-y">
+            {PLANS.map((p) => (
+              <li key={p.name} className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-6 py-5 sm:grid-cols-[10rem_minmax(0,1fr)_auto]">
+                <h3 className="text-xl">{p.name}</h3>
+                <p className="order-3 col-span-2 text-muted-foreground sm:order-none sm:col-span-1">
+                  {p.maxScans ? `Up to ${p.maxScans} scans a month` : "Unlimited scans"}
+                  {p.hasAccountingIntegrations ? ", with Xero and QuickBooks" : ""}
+                </p>
+                <p className="tabular-nums"><span className="text-xl font-semibold">{p.monthlyPrice}</span> a month</p>
+              </li>
+            ))}
+          </ul>
         </div>
-        <ul className="divide-y border-y">
-          {PLANS.map((p) => (
-            <li key={p.name} className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-6 py-5 sm:grid-cols-[10rem_minmax(0,1fr)_auto]">
-              <h3 className="text-xl">{p.name}</h3>
-              <p className="order-3 col-span-2 text-muted-foreground sm:order-none sm:col-span-1">
-                {p.maxScans ? `Up to ${p.maxScans} scans a month` : "Unlimited scans"}
-                {p.hasAccountingIntegrations ? ", with Xero and QuickBooks" : ""}
-              </p>
-              <p className="tabular-nums"><span className="text-xl font-semibold">{p.monthlyPrice}</span> a month</p>
-            </li>
-          ))}
-        </ul>
       </section>
 
       <section className="paper paper-canary">

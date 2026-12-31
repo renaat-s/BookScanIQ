@@ -189,7 +189,7 @@ const Support = () => {
             <div className="py-6">
               <h2 className="text-lg">Priority support</h2>
               <p className="mt-1 text-muted-foreground">
-                Enterprise customers receive priority response. Included in the Enterprise plan.
+                We answer Solo, Professional and Enterprise customers first.
               </p>
             </div>
           </aside>

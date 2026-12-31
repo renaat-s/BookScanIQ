@@ -133,6 +133,23 @@ const Pricing = () => {
           );
         })}
       </div>
+      <section aria-labelledby="agentassist-plans" className="mt-8 grid gap-6 rounded-lg border bg-card p-6 sm:p-7 lg:grid-cols-[18rem_minmax(0,1fr)] lg:gap-12">
+        <div>
+          <h2 id="agentassist-plans" className="text-xl">AgentAssist is in every plan</h2>
+          <p className="mt-2 text-muted-foreground">It checks new documents and asks you when something doesn't add up. Off until you switch it on.</p>
+          <Link to="/#agentassist" className="mt-3 inline-block font-medium text-primary underline underline-offset-4">See what it does</Link>
+        </div>
+        <dl className="grid gap-6 sm:grid-cols-2 sm:gap-10">
+          <div>
+            <dt className="font-semibold">All plans</dt>
+            <dd className="mt-2 text-[15px]">A second reading by a different AI, warnings about changed bank details, reminders when a regular supplier's document is late, and the monthly download for your accountant.</dd>
+          </div>
+          <div>
+            <dt className="font-semibold">Solo, Professional and Enterprise</dt>
+            <dd className="mt-2 text-[15px]">Also checks what reached Xero or QuickBooks, and finds spending there that has no receipt.</dd>
+          </div>
+        </dl>
+      </section>
       <p className="mt-6">
         Prices are in US dollars. Any tax due is shown before you pay. By subscribing you agree to our{" "}
         <Link to="/terms" className="text-primary underline">Terms of Service</Link>.

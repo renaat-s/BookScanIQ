@@ -40,7 +40,7 @@ export const PLANS: PlanConfig[] = [
     hasAdvancedAnalytics: false,
     features: [
       "Up to 100 scans/month",
-      "Basic AI extraction",
+      "AI reading of invoices + receipts",
       "Basic analytics",
       "Email support",
       "Google Drive + Sheets sync",
@@ -83,7 +83,7 @@ export const PLANS: PlanConfig[] = [
     hasAdvancedAnalytics: true,
     features: [
       "Up to 500 scans/month",
-      "Advanced AI extraction",
+      "AI reading of invoices + receipts",
       "Advanced analytics",
       "Xero + QuickBooks integrations",
       "Priority support",
@@ -106,6 +106,7 @@ export const PLANS: PlanConfig[] = [
       "Unlimited scans",
       "Xero + QuickBooks integrations",
       "Advanced analytics",
+      "Priority support",
     ],
     popular: false,
   },

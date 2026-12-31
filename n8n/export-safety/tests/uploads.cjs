@@ -71,6 +71,7 @@ const server = http.createServer((q, r) => {
     for (const f of fs.readdirSync(dir).sort()) try { await sql(fs.readFileSync(path.join(dir, f), "utf8").replace(/CREATE EXTENSION IF NOT EXISTS pg_(cron|net)[^;]*;/gi, "")); } catch (e) { skipped.push(f + ": " + e.message); }
     ok("the new migration applies on top of the existing ones", !skipped.some((s) => s.startsWith("20261227")), skipped);
     await sql(`insert into auth.users (id, email) values ($1,'a@test'), ($2,'b@test')`, [USER, OTHER]);
+    await sql("delete from agent_settings"); // these tests start without AgentAssist
     const esbuild = require(path.join(process.env.TOOLS || path.join(repo, "node_modules"), "esbuild"));
     for (const [name, f] of [["upload", "upload-receipt"], ["progress", "update-scan-progress"], ["agent", "agent-record"]]) {
       await esbuild.build({ entryPoints: [path.join(repo, "supabase/functions", f, "index.ts")], outfile: `${T}/${f}.cjs`, bundle: true, platform: "node", format: "cjs", logLevel: "error",

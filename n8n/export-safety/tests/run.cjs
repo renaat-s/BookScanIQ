@@ -49,6 +49,15 @@ const set = (o) => fetch(base + "/set", { method: "POST", body: JSON.stringify(o
     ok("new migration applies on top of the existing ones", !skipped.some((s) => s.startsWith("202612")), skipped);
     await sql(`insert into auth.users (id, email) values ($1,'a@test'), ($2,'b@test')`, [USER, OTHER]);
     await sql(`insert into profiles (user_id) values ($1),($2) on conflict do nothing`, [USER, OTHER]);
+    {
+      const modes = async () => (await sql("select mode from agent_settings order by user_id = $1 desc", [USER])).map((r) => r.mode).join();
+      ok("a new account gets AgentAssist, switched off", (await modes()) === "off,off", await modes());
+      const forAll = fs.readFileSync(path.join(dir, "20261231180000_agentassist_for_everyone.sql"), "utf8");
+      await sql("delete from agent_settings where user_id = $1", [OTHER]); await sql("update agent_settings set mode = 'on'"); await sql(forAll);
+      ok("older accounts get it too, and nobody's choice changes", (await modes()) === "on,off", await modes());
+      // The tests below start without it.
+      await sql("delete from agent_settings");
+    }
     await sql(`insert into user_credentials (user_id, google_refresh_token, user_spreadsheet_id, xero_refresh_token, xero_tenant_id, quickbooks_refresh_token, qb_realm_id)
       values ($1,'g','sh','X','T','Q','R') on conflict (user_id) do update set google_refresh_token='g', user_spreadsheet_id='sh', xero_refresh_token='X', xero_tenant_id='T', quickbooks_refresh_token='Q', qb_realm_id='R'`, [USER]);
 
