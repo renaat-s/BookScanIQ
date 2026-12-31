@@ -243,6 +243,59 @@
   .agent-canary :focus-visible { --ring: 247 72% 42%; --background: var(--paper-canary); }
   .agent-line { background-color: hsl(50 90% 58%); }
 
+  /* Everything AgentAssist says sits on its own dark surface, in both themes, so it reads as someone
+     other than the page. Used with .dark, which brings the light text and controls that go on it. */
+  .agent-surface {
+    --background: 246 46% 11%; --card: 246 42% 14%; --secondary: 246 32% 22%; --border: 246 26% 31%; --muted-foreground: 236 28% 80%;
+    background-color: hsl(246 46% 11%);
+    color: hsl(var(--foreground));
+  }
+  .agent-button { box-shadow: inset 0 0 0 1px hsl(246 26% 36%); transition: background-color 0.15s ease; }
+  .agent-button:hover { background-color: hsl(246 40% 18%); }
+  .agent-button:focus-visible { outline-color: hsl(var(--ring)); }
+  html:not(.dark) .agent-button:focus-visible { outline-color: hsl(247 72% 42%); }
+  .agent-button-state { color: hsl(var(--paper-canary)); }
+  .agent-button:is([data-state="off"], [data-state="silent"]) .agent-button-state { color: hsl(var(--muted-foreground)); }
+  .agent-button[data-state="problem"] .agent-button-state { color: hsl(var(--paper-pink)); }
+  .agent-deck { border: 1px solid hsl(var(--border)); }
+  .agent-figures { border-top: 1px solid hsl(var(--border)); padding-top: 1.25rem; }
+  .agent-side { border-top: 1px solid hsl(var(--border)); background-color: hsl(246 42% 14%); }
+  @media (min-width: 1024px) { .agent-side { border-top: 0; border-left: 1px solid hsl(var(--border)); } }
+
+  .agent-glyph { fill: hsl(var(--paper-canary)); overflow: visible; }
+  .agent-glyph circle { transform-box: fill-box; transform-origin: center; transition: transform 0.45s cubic-bezier(0.2, 0.7, 0.2, 1); transition-delay: calc(var(--far) * 45ms); }
+  .agent-glyph:is([data-state="off"], [data-state="silent"]) { fill: hsl(236 24% 66%); }
+  .agent-glyph[data-state="problem"] { fill: hsl(var(--paper-pink)); }
+  .agent-glyph:is([data-state="questions"], [data-state="problem"]) circle:not([data-lit]) { fill: hsl(236 24% 58%); }
+  .agent-canary .agent-glyph { fill: hsl(var(--paper-ink)); }
+
+  .agent-strip { display: inline-flex; gap: 3px; }
+  .agent-strip i { width: 7px; height: 12px; border-radius: 2px; background-color: hsl(155 50% 40%); }
+  .agent-strip i[data-result="unclear"] { background-color: hsl(45 92% 50%); }
+  .agent-strip i[data-result="fail"] { background-color: hsl(344 78% 58%); }
+  .agent-strip i[data-result="not_run"] { background-color: transparent; box-shadow: inset 0 0 0 1.5px hsl(var(--input)); }
+
+  .agent-feed > li + li { margin-top: 0.875rem; padding-top: 0.875rem; border-top: 1px solid hsl(var(--border)); }
+  .agent-says { background-color: hsl(var(--secondary)); border-radius: 2px 12px 12px 12px; padding: 0.75rem 0.95rem; }
+
+  @media (prefers-reduced-motion: no-preference) {
+    /* Standing by: a slow ripple from the middle. Working: a reading line runs down the dots. */
+    .agent-glyph[data-state="on"] circle { animation: agent-ripple 5s ease-in-out calc(var(--far) * 0.22s) infinite; }
+    .agent-glyph[data-state="working"] circle { animation: agent-read 1.5s linear calc(var(--row) * 0.11s) infinite; }
+    .agent-glyph[data-state="questions"] circle[data-lit] { animation: agent-ask 2.4s ease-in-out 4; }
+    .agent-glyph-still circle { animation: none !important; }
+    .agent-line[data-state="working"] {
+      background: linear-gradient(90deg, hsl(50 90% 58%) 0 35%, hsl(247 72% 52%) 50%, hsl(50 90% 58%) 65%) 0 0 / 300% 100%;
+      animation: agent-travel 2.2s linear infinite;
+    }
+    .agent-panel[data-state="open"] .agent-says { animation: agent-arrive 0.35s cubic-bezier(0.2, 0.7, 0.2, 1) 0.15s backwards; }
+  }
+  @keyframes agent-ripple { 0%, 30%, 100% { opacity: 1; } 12% { opacity: 0.35; } }
+  @keyframes agent-read { 0%, 45%, 100% { opacity: 0.28; } 12% { opacity: 1; } }
+  @keyframes agent-ask { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+  @keyframes agent-travel { from { background-position: 100% 0; } to { background-position: -50% 0; } }
+  @keyframes agent-arrive { from { opacity: 0; transform: translateY(6px); } }
+
   /* Highlighter stroke: marks a value BookScanIQ has read. The resting
      state is fully drawn; the sweep only plays when motion is welcome. */
   .mark-read {

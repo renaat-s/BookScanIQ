@@ -72,4 +72,9 @@ for (const [theme, v] of [["light", light], ["dark", dark]]) {
     "text on hover": [v.foreground, v.secondary], "button hover": [v["accent-foreground"], v.accent], "links on card": [v.primary, v.card], "links on page": [v.primary, v.background], "errors on card": [v.destructive, v.card] };
   for (const [k, [a, b]] of Object.entries(pairs)) ok(`${theme}: ${k} is at least 4.5 to 1`, ratio(a, b) >= 4.5, ratio(a, b).toFixed(2));
 }
+// Its own dark surface, the same in both themes.
+const surface = { ...dark, ...vars(css.slice(css.indexOf(".agent-surface {"), css.indexOf("}", css.indexOf(".agent-surface {")))) };
+for (const on of ["background", "card", "secondary"]) for (const text of ["foreground", "muted-foreground", "primary", "destructive", "paper-canary", "paper-pink"])
+  ok(`AgentAssist surface: ${text} on ${on} is at least 4.5 to 1`, ratio(surface[text], surface[on]) >= 4.5, ratio(surface[text], surface[on]).toFixed(2));
+ok("every state has a short label, and none claims to be working when it isn't", ["problem", "off", "silent", "on"].every((x) => A.stateLabel(x, 0) && !/work/i.test(A.stateLabel(x, 0))) && A.stateLabel("questions", 2) === "2 questions", "");
 console.log(failed ? failed + " FAILED" : `ALL PASSED (${n})`); process.exit(failed ? 1 : 0);

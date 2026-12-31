@@ -4,6 +4,8 @@ import { Card } from "@/components/ui/card";
 import { useAgentAssist } from "@/contexts/AgentAssistContext";
 import { LANES, amountOf, briefing, dateOf, nameOf, type AgentItem, type Lane } from "@/lib/agent-assist";
 import { cn } from "@/lib/utils";
+import { AgentActivity } from "./AgentActivity";
+import { AgentGlyph } from "./AgentGlyph";
 import { AgentMark, AgentQuestion } from "./AgentParts";
 
 const ORDER: Lane[] = ["needs_you", "quick_look", "ready", "done"];
@@ -74,19 +76,45 @@ export const AgentLanes = () => {
   );
 };
 
-/** One line on the dashboard: what was checked and whether anything needs an answer. */
+/** On the dashboard: what it is doing, what it checked and whether anything needs an answer. */
 export const AgentBriefing = () => {
-  const { showing, items, questions, setOpen } = useAgentAssist();
+  const { showing, state, items, questions, setOpen } = useAgentAssist();
   if (!showing) return null;
-  const { checked, quickLook } = briefing(items, Date.now() - 7 * 864e5);
+  const report = briefing(items, Date.now() - 7 * 864e5), { checked, checks } = report;
+  const title = state === "working" ? "I'm working through a scan" : questions.length ? `I need ${questions.length === 1 ? "an answer" : "a few answers"} from you` : "I'm standing by";
+  const figures: [string, number][] = [["Read twice", report.twice], ["Need you", report.needsYou], ["Quick look", report.quickLook], ["Ready", report.ready]];
   return (
-    <section aria-label="AgentAssist briefing" className="agent-canary flex flex-wrap items-center justify-between gap-3 rounded-lg p-4">
-      <p className="min-w-0 basis-64 grow">
-        <span className="font-semibold">AgentAssist checked {checked} {checked === 1 ? "document" : "documents"} in the last 7 days.</span>{" "}
-        {questions.length ? `${questions.length} ${questions.length === 1 ? "needs" : "need"} an answer from you` : "Nothing needs an answer from you"}
-        {quickLook ? `, and ${quickLook} ${quickLook === 1 ? "is" : "are"} worth a quick look.` : "."}
-      </p>
-      <button type="button" data-agent-button onClick={() => setOpen(true)} className="paper-button rounded-md px-4 py-2 text-sm font-medium">{questions.length ? "Answer" : "Open report"}</button>
+    <section aria-label="AgentAssist briefing" data-state={state} className="dark agent-surface agent-deck overflow-hidden rounded-xl lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
+      <div className="flex flex-col justify-between gap-6 p-5 sm:p-7">
+        <div className="flex flex-col items-start gap-5 sm:flex-row sm:gap-7">
+          <AgentGlyph state={state} className="h-16 w-16 sm:h-24 sm:w-24" />
+          <div className="min-w-0">
+            <p className="text-sm font-medium text-muted-foreground">AgentAssist, your AI agent</p>
+            <h2 className="mt-1 text-2xl font-semibold leading-tight">{title}</h2>
+            <p className="mt-2 max-w-[36em]">
+              {checked ? `In the last 7 days I ran ${checks} ${checks === 1 ? "check" : "checks"} on ${checked} ${checked === 1 ? "document" : "documents"}. ` : "I'll check each new document as it's scanned or uploaded. "}
+              {questions.length ? `${questions.length} ${questions.length === 1 ? "needs" : "need"} an answer from you.` : checked ? "Nothing needs an answer from you." : ""}
+            </p>
+            <button type="button" data-agent-button onClick={() => setOpen(true)} className="agent-canary agent-canary-button mt-4 rounded-md px-4 py-2.5 text-sm font-semibold">{questions.length ? "Answer" : "Open report"}</button>
+          </div>
+        </div>
+        {checked > 0 && (
+          <dl className="agent-figures grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4">
+            {figures.map(([label, n]) => (
+              <div key={label} className="flex flex-col-reverse">
+                <dt className="text-sm text-muted-foreground">{label}</dt>
+                <dd className="text-xl font-semibold tabular-nums">{n}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+      </div>
+      {items.length > 0 && (
+        <div className="agent-side p-5 text-sm sm:px-7 sm:py-6">
+          <h3 className="mb-3 text-sm font-semibold">Latest work</h3>
+          <AgentActivity items={items} count={3} />
+        </div>
+      )}
     </section>
   );
 };

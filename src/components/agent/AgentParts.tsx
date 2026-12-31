@@ -1,10 +1,12 @@
 import { useId, useState, type ReactNode } from "react";
-import { AlertTriangle, ChevronDown, ClipboardCheck, ExternalLink, Loader2, PauseCircle } from "lucide-react";
+import { ChevronDown, ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAgentAssist } from "@/contexts/AgentAssistContext";
 import { CURRENCIES, currencyName } from "@/lib/currency";
 import { cn } from "@/lib/utils";
-import { LANES, WRONG, confirmationOf, dateOf, nameOf, questionText, stateText, type AgentCheck, type AgentItem, type Question } from "@/lib/agent-assist";
+import { LANES, WRONG, confirmationOf, dateOf, nameOf, questionText, stateLabel, stateText, type AgentCheck, type AgentItem, type Question } from "@/lib/agent-assist";
+import { passedText } from "./AgentActivity";
+import { AgentGlyph, CheckStrip } from "./AgentGlyph";
 
 const OTHER_CURRENCIES = CURRENCIES.filter((c) => !["GBP", "USD", "EUR"].includes(c));
 const CHECKS: Record<string, string> = {
@@ -18,30 +20,29 @@ const RESULTS: Record<AgentCheck["result"], string> = { fail: "Problem", unclear
 export const AgentButton = ({ className }: { className?: string }) => {
   const { available, state, questions, open, setOpen } = useAgentAssist();
   if (!available) return null;
-  const text = stateText(state, questions.length);
-  const Icon = state === "problem" ? AlertTriangle : state === "off" || state === "silent" ? PauseCircle : state === "working" ? Loader2 : ClipboardCheck;
-  const on = state === "on" || state === "working" || state === "questions";
   return (
     <button
       type="button"
       data-agent-button
       onClick={() => setOpen(!open)}
       aria-expanded={open}
-      aria-label={`AgentAssist: ${text}`}
-      className={cn("inline-flex h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-md border px-3 text-sm font-medium transition-colors",
-        on ? "agent-canary agent-canary-button border-transparent" : "border-input bg-card text-foreground hover:bg-secondary", className)}
+      aria-label={`AgentAssist: ${stateText(state, questions.length)}`}
+      data-state={state}
+      className={cn("dark agent-surface agent-button inline-flex h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg pl-2 pr-3 text-left", className)}
     >
-      <Icon className={cn("h-4 w-4 shrink-0", state === "working" && "animate-spin")} aria-hidden="true" />
-      <span className="hidden sm:inline lg:hidden xl:inline">AgentAssist: {text}</span>
-      <span className="inline-block first-letter:uppercase sm:hidden lg:inline-block xl:hidden">{text}</span>
+      <AgentGlyph state={state} className="h-7 w-7" />
+      <span className="grid leading-tight">
+        <span className="text-[13px] font-semibold">AgentAssist</span>
+        <span className="agent-button-state text-xs font-medium">{stateLabel(state, questions.length)}</span>
+      </span>
     </button>
   );
 };
 
 /** The thin line under the header while AgentAssist is on. */
 export const AgentLine = () => {
-  const { showing } = useAgentAssist();
-  return showing ? <div className="agent-line h-1" aria-hidden="true" /> : null;
+  const { showing, state } = useAgentAssist();
+  return showing ? <div className="agent-line h-1" data-state={state} aria-hidden="true" /> : null;
 };
 
 const DriveLink = ({ id, children }: { id: string; children: ReactNode }) => (
@@ -77,7 +78,8 @@ export const AgentWhy = ({ item }: { item: AgentItem }) => {
         </dl>
       </div>
       <div>
-        <p className="font-medium">{checks.filter((c) => c.result === "pass").length} of {checks.length} checks passed</p>
+        <p className="font-medium">{passedText(item)}</p>
+        <CheckStrip checks={checks} className="my-2" />
         <ul className="mt-1 space-y-1">
           {checks.map((c) => (
             <li key={c.id}><span className="font-medium">{CHECKS[c.id] ?? c.id}: {RESULTS[c.result].toLowerCase()}.</span> {c.reason}</li>
@@ -99,7 +101,8 @@ export const AgentMark = ({ item }: { item: AgentItem }) => {
   return (
     <div className="mt-2 space-y-2">
       <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}
-        className="agent-canary agent-canary-button inline-flex items-start gap-1.5 rounded px-2 py-1 text-left text-xs font-medium">
+        className="agent-canary agent-canary-button inline-flex items-start gap-1.5 rounded-md px-2 py-1 text-left text-xs font-medium">
+        <AgentGlyph state="on" className="agent-glyph-still h-4 w-4" />
         <span>{LANES[item.lane].title}: {item.reason}</span>
         <ChevronDown className={cn("mt-px h-3.5 w-3.5 shrink-0 transition-transform", open && "rotate-180")} aria-hidden="true" />
       </button>
@@ -137,8 +140,8 @@ export const AgentQuestion = ({ item, onSaved }: { item: AgentItem; onSaved: (me
     payment: [["I checked, it's genuine", "genuine"], ["It looks wrong", "suspicious"]],
   };
   return (
-    <div className="space-y-2" aria-busy={saving}>
-      <p className="break-words text-sm text-foreground">{wrong ? "What's wrong?" : questionText(item)}</p>
+    <div className="space-y-3" aria-busy={saving}>
+      <p className="agent-says break-words text-[15px] leading-relaxed text-foreground">{wrong ? "What's wrong?" : questionText(item)}</p>
       <div className="flex flex-wrap gap-2">
         {wrong ? (
           <>

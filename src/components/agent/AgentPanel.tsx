@@ -6,6 +6,8 @@ import { Switch } from "@/components/ui/switch";
 import { useAgentAssist } from "@/contexts/AgentAssistContext";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { briefing, nameOf, type AgentItem } from "@/lib/agent-assist";
+import { AgentActivity } from "./AgentActivity";
+import { AgentGlyph } from "./AgentGlyph";
 import { AgentQuestion, AgentWhy } from "./AgentParts";
 
 const WEEK = 7 * 864e5;
@@ -52,13 +54,14 @@ const AgentPanel = () => {
         side="right"
         onInteractOutside={(e) => { if (!mobile || (e.target as HTMLElement).closest?.("[data-agent-button]")) e.preventDefault(); }}
         onCloseAutoFocus={(e) => { e.preventDefault(); document.querySelector<HTMLElement>("header [data-agent-button]")?.focus(); }}
-        className="w-full space-y-6 overflow-y-auto border-l bg-card text-card-foreground sm:max-w-sm md:top-[69px] md:h-auto"
+        className="dark agent-surface agent-panel w-full space-y-6 overflow-y-auto border-l sm:max-w-[26rem] md:top-[69px] md:h-auto"
       >
-        <div className="flex items-start justify-between gap-4 pr-8">
-          <div>
+        <div className="flex items-center gap-4 pr-8">
+          <AgentGlyph state={state} className="h-16 w-16" />
+          <div className="min-w-0 flex-1">
             <SheetTitle>AgentAssist</SheetTitle>
             <SheetDescription>
-              {state === "problem" ? "I can't check right now." : state === "off" ? "Off. Your answers and history are kept."
+              {state === "problem" ? "I can't check right now." : state === "off" ? "Off. I'm not checking anything."
                 : state === "silent" ? "Checking silently. Results are saved but not shown." : "On. I check and explain. You approve."}
             </SheetDescription>
           </div>
@@ -123,10 +126,17 @@ const AgentPanel = () => {
               {!next && !said && <p className="text-sm text-muted-foreground">I'll ask here when something is missing or doesn't match.</p>}
             </section>
 
-            <section aria-labelledby="agent-report" className="space-y-1 text-sm">
+            {items.length > 0 && (
+              <section aria-labelledby="agent-latest" className="border-t pt-5 text-sm">
+                <h3 id="agent-latest" className="mb-3 text-base font-semibold">Latest work</h3>
+                <AgentActivity items={items} count={5} />
+              </section>
+            )}
+
+            <section aria-labelledby="agent-report" className="space-y-1 border-t pt-5 text-sm">
               <h3 id="agent-report" className="text-base font-semibold">Last 7 days</h3>
               {state === "working" && <p className="font-medium">A scan is running. New results appear when it finishes.</p>}
-              <p>{plural(report.checked, "document")} checked</p>
+              <p>{plural(report.checked, "document")} checked{report.checks > 0 && <>, {plural(report.checks, "check")} run</>}</p>
               {report.checked > 0 && (
                 <>
                   <p>{report.needsYou} {report.needsYou === 1 ? "needs" : "need"} you</p>
@@ -136,7 +146,7 @@ const AgentPanel = () => {
                   {report.done > 0 && <p>{report.done} you've checked</p>}
                 </>
               )}
-              <Button type="button" size="sm" className="!mt-3 bg-ink text-white hover:bg-ink hover:opacity-90" onClick={goToReview}>See all in Review</Button>
+              <Button type="button" size="sm" className="!mt-3" onClick={goToReview}>See all in Review</Button>
             </section>
 
             {exportsUnheld && (

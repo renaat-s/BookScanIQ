@@ -155,11 +155,17 @@ export function stateOf(s: { problem: boolean; mode: string; scanning: boolean; 
 export const stateText = (state: AgentState, questions: number) =>
   ({ problem: "problem", off: "off", silent: "silent", working: "working", on: "on", questions: `${questions} question${questions === 1 ? "" : "s"}` })[state];
 
+/** The same in the fewest words that still say what it is doing, for under its name. */
+export const stateLabel = (state: AgentState, questions: number) =>
+  ({ problem: "Can't connect", off: "Off", silent: "Silent", working: "Working", on: "Standing by", questions: stateText("questions", questions) })[state];
+
 export function briefing(items: AgentItem[], since: number) {
   const recent = items.filter((i) => new Date(i.doc.last_seen_at).getTime() >= since);
   const count = (lane: Lane) => recent.filter((i) => i.lane === lane).length;
   return {
     checked: recent.length, needsYou: count("needs_you"), quickLook: count("quick_look"), ready: count("ready"), done: count("done"),
+    checks: recent.reduce((n, i) => n + i.checks.filter((c) => c.result !== "not_run").length, 0),
+    twice: recent.filter((i) => i.checks.some((c) => c.id === "second_read" && c.result !== "not_run")).length,
     copies: recent.filter((i) => i.lane !== "done" && i.question === "duplicate").length,
   };
 }
