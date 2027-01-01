@@ -130,9 +130,8 @@ Deno.serve(async (req) => {
 
     const admin = createClient(supabaseUrl, serviceKey);
     const { data: creds } = await admin
-      .from("user_credentials")
+      .rpc("open_connection", { owner: user.id })
       .select("google_refresh_token, user_spreadsheet_id, last_ledger_sync_at, default_currency")
-      .eq("user_id", user.id)
       .single();
 
     if (!creds?.google_refresh_token || !creds?.user_spreadsheet_id) {

@@ -84,9 +84,8 @@ Deno.serve(async (req) => {
     }
 
     const { data: connections } = await admin
-      .from("user_credentials")
+      .rpc("open_connection", { owner: user.id })
       .select("google_refresh_token, xero_refresh_token, quickbooks_refresh_token")
-      .eq("user_id", user.id)
       .maybeSingle();
     await revokeConnections(connections);
 

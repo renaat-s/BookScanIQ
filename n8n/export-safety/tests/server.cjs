@@ -36,8 +36,10 @@ async function handle(q, r, buf) {
     r.writeHead(res.status, { "content-type": "application/json" }); return r.end(text);
   }
   if (u.includes("renew-accounting-token")) return st.fault.renew === j.provider ? s({}, 500) : s({ [j.provider === "xero" ? "xero_access_token" : "qb_access_token"]: "t" });
+  // A key that arrives still locked is refused, as the real services would.
+  if (/enc(:|%3A)v1/i.test(b) && !u.includes("user_credentials")) { st.lockedKeySent = true; return s({ error: "invalid_grant" }, 400); }
   if (/oauth2|identity\.xero|oauth\.platform|\/token/.test(u)) return s({ access_token: "t", refresh_token: "n" });
-  if (u.includes("user_credentials")) return q.method === "GET" ? s([{ user_id: USER, google_refresh_token: "g", xero_expense_account: "429", quickbooks_expense_account: "EXP", xero_tenant_id: "T", xero_refresh_token: "X", qb_realm_id: "R", quickbooks_refresh_token: "Q" }]) : (st.cred++, s({}));
+  if (/user_credentials|rpc\/open_connection/.test(u)) return q.method === "GET" ? s([{ user_id: USER, google_refresh_token: "g", xero_expense_account: "429", quickbooks_expense_account: "EXP", xero_tenant_id: "T", xero_refresh_token: "X", qb_realm_id: "R", quickbooks_refresh_token: "Q" }]) : (st.cred++, s({}));
   if (u.includes("update-scan-progress") || u.startsWith("/progress")) {
     for (const d of j?.invoices || []) {
       const v = [USER, d.fileId ?? null, d["Invoice Vendor"], d["Invoice Total"], d["Invoice Number"], d["Invoice Type"]];

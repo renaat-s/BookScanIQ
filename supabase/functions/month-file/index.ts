@@ -23,7 +23,7 @@ Deno.serve(async (req) => {
     const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
     const [setting, creds, entry, document] = await Promise.all([
       admin.from("agent_settings").select("mode").eq("user_id", user.id).maybeSingle().then(must),
-      admin.from("user_credentials").select("google_refresh_token").eq("user_id", user.id).maybeSingle().then(must),
+      admin.rpc("open_connection", { owner: user.id }).select("google_refresh_token").maybeSingle().then(must),
       admin.from("ledger_entries").select("id").eq("user_id", user.id).eq("drive_file_id", fileId).limit(1).then(must),
       admin.from("documents").select("id").eq("user_id", user.id).eq("drive_file_id", fileId).limit(1).then(must),
     ]);

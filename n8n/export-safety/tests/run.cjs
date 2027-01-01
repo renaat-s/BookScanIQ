@@ -1,10 +1,11 @@
 // Runs both patched workflows in a local n8n against stand-in services and a throwaway database.
 // Needs: PostgreSQL tools, n8n installed globally, and TOOLS = a node_modules folder with esbuild.
 // TEST_DIR = where temporary files go. Set it outside the project if a dev server is watching this folder, or it slows the run to a crawl.
-// Usage: node run.cjs     (after ../patch-accuracy.cjs). Runs the five parts side by side; "node run.cjs scan" runs one.
+// Usage: node run.cjs     (after ../patch-connection-keys.cjs). Runs the five parts side by side; "node run.cjs scan" runs one.
 const { execFileSync, spawn, spawnSync } = require("child_process");
 const fs = require("fs"), path = require("path");
 const build = require("./build.cjs");
+const { VAULT } = require("./vault.cjs");
 const PARTS = ["scan", "queue", "answers", "agent", "sync"], PART = process.argv[2];
 if (!PART) {
   Promise.all(PARTS.map((p) => new Promise((done) => {
@@ -38,6 +39,7 @@ const set = (o) => fetch(base + "/set", { method: "POST", body: JSON.stringify(o
   const sql = async (s, a) => (await pool.query(s, a)).rows;
   try {
     await sql(`create role anon; create role authenticated; create role service_role bypassrls; create schema auth; create schema extensions;
+      ${VAULT}
       create table auth.users (id uuid primary key, email text, raw_user_meta_data jsonb, created_at timestamptz default now());
       create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('test.uid', true), '')::uuid $$;
       create function auth.role() returns text language sql stable as $$ select current_user::text $$;
@@ -75,7 +77,7 @@ const set = (o) => fetch(base + "/set", { method: "POST", body: JSON.stringify(o
       p.stdout.on("data", (d) => (o += d)); p.stderr.on("data", (d) => (o += d));
       p.on("close", (code) => { fs.appendFileSync(T + "/n8n.log", `\n### ${a}\n${o}`); res({ code, o }); });
     });
-    for (const [w, f] of [["v4", "accuracy-fixes/Invoice IQ V4 - accuracy fixes.json"], ["sweep", "attachments/InvoiceIQ Approved Export Sweep - attachments.json"]]) {
+    for (const [w, f] of [["v4", "connection-keys/Invoice IQ V4 - connection keys.json"], ["sweep", "connection-keys/InvoiceIQ Approved Export Sweep - connection keys.json"]]) {
       if (PART === "sync") break; // needs no workflow
       fs.writeFileSync(`${T}/${w}.json`, build(w, path.join(__dirname, "../out", f), PORT, USER));
       await n8n("import:workflow", `--input=${T}/${w}.json`);

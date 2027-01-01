@@ -224,9 +224,8 @@ if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders }
 
     const admin = createClient(supabaseUrl, serviceKey);
     const { data: creds } = await admin
-      .from("user_credentials")
+      .rpc("open_connection", { owner: user.id })
       .select("google_refresh_token, root_folder_id, user_spreadsheet_id, default_currency")
-      .eq("user_id", user.id)
       .single();
 
     if (!creds?.google_refresh_token) {

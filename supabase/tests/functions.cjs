@@ -20,7 +20,7 @@ class Stripe {
   billingPortal = { sessions: { create: async () => ({ url: "https://stripe.test/portal" }) } };
 }
 const keys = [];
-const createClient = (_url, key) => (keys.push(key), { from: shim.createClient().from, auth: {
+const createClient = (_url, key) => (keys.push(key), { from: shim.createClient().from, rpc: shim.createClient().rpc, auth: {
   getUser: async () => (st.user ? { data: { user: st.user }, error: null } : { data: { user: null }, error: { message: "no" } }),
   admin: { getUserById: async () => ({ data: { user: st.user }, error: null }), deleteUser: async (id) => { calls.push(["deleteUser", id]); await shim.pool.query("delete from auth.users where id=$1", [id]); return { error: null }; } } } });
 const load = (name) => {
@@ -133,7 +133,7 @@ const seed = async () => {
   env.N8N_INSTALL_DIRECTORY_WEBHOOK_URL = "https://n8n.test/install";
   const setup = load("install-directory");
   reset(); st.fetch = () => ({ status: 200, body: { root_folder_id: "R", folder_mapping: { a: 1 }, user_spreadsheet_id: "S" } }); r = await setup();
-  const [saved] = await db("select root_folder_id, user_spreadsheet_id, google_refresh_token from public.user_credentials where user_id=$1", [A]);
+  const [saved] = await db("select root_folder_id, user_spreadsheet_id, google_refresh_token from public.open_connection($1)", [A]);
   ok("workspace setup: folders saved, Google connection kept", r.status === 200 && saved.root_folder_id === "R" && saved.user_spreadsheet_id === "S" && saved.google_refresh_token === "gt", { r, saved });
   ok("workspace setup: saved by the server, not the user's session", keys.includes("service"), keys);
 
@@ -144,7 +144,7 @@ const seed = async () => {
   st.fetch = (u) => { if (u.includes("xero")) throw new Error("down"); return { status: 200, body: {} }; };
   const before = await left(B); r = await del();
   ok("delete: every live subscription cancelled", calls.filter((x) => x[0] === "cancel").map((x) => x[1]).join() === "s1,s3,s4", calls);
-  ok("delete: Google, Xero and QuickBooks told", ["googleapis.com/revoke", "xero.com", "intuit.com"].every((u) => fetched(u).length === 1), calls);
+  ok("delete: Google, Xero and QuickBooks told, each with its opened key", ["googleapis.com/revoke", "xero.com", "intuit.com"].every((u) => fetched(u).length === 1) && ["googleapis.com/revoke", "xero.com", "intuit.com"].every((u) => { const b = fetched(u)[0][2].body, key = typeof b === "string" ? JSON.parse(b).token : b.get("token"); return key && !key.startsWith("enc:"); }), calls);
   ok("delete: finishes even if one of them is down, nothing left", r.status === 200 && (await left(A)) === 0, r);
   ok("delete: other user untouched", (await left(B)) === before, before);
   console.log(`\n${n - failed}/${n} passed`); await shim.pool.end(); process.exit(failed ? 1 : 0);

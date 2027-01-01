@@ -43,7 +43,7 @@ class Query {
   async run() {
     // Like the real service: never more than 1,000 rows per request.
     if (this.op === "select" && !this.count && !/limit/.test(this.tail)) this.tail = " limit 1000";
-    const t = `public.${q(this.table)}`;
+    const t = `public.${q(this.table)}${this.call ?? ""}`;
     const filter = () => (this.where.length ? " where " + this.where.join(" and ") : "");
     let sql;
     if (this.op === "select") sql = `select ${this.cols} from ${t}${filter()}${this.orders.length ? " order by " + this.orders.join(",") : ""}${this.tail}`;
@@ -67,4 +67,6 @@ class Query {
   }
   then(a, b) { return this.run().then(a, b); }
 }
-module.exports = { pool, createClient: () => ({ from: (t) => new Query(t), auth: { admin: { getUserById: async (id) => ({ data: { user: { id, email: "someone@test" } } }) }, getUser: async () => ({ data: { user: { id: process.env.TEST_USER } } }) } }) };
+/** A database function that returns rows, read like a table. */
+const rpc = (name, args) => { const x = new Query(name); x.call = `(${Object.entries(args).map(([k, v]) => `${q(k)} => ${x.arg(v)}`).join(", ")})`; return x; };
+module.exports = { pool, createClient: () => ({ from: (t) => new Query(t), rpc, auth: { admin: { getUserById: async (id) => ({ data: { user: { id, email: "someone@test" } } }) }, getUser: async () => ({ data: { user: { id: process.env.TEST_USER } } }) } }) };

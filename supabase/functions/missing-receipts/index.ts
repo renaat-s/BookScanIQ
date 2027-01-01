@@ -108,7 +108,7 @@ Deno.serve(async (req) => {
 
     const [setting, creds] = await Promise.all([
       admin.from("agent_settings").select("mode, receipts_checked_at").eq("user_id", userId).maybeSingle().then(must) as Promise<Row | null>,
-      admin.from("user_credentials").select("google_refresh_token, xero_refresh_token, xero_tenant_id, quickbooks_refresh_token, qb_realm_id, qb_environment, default_currency").eq("user_id", userId).maybeSingle().then(must) as Promise<Row | null>,
+      admin.rpc("open_connection", { owner: userId }).select("google_refresh_token, xero_refresh_token, xero_tenant_id, quickbooks_refresh_token, qb_realm_id, qb_environment, default_currency").maybeSingle().then(must) as Promise<Row | null>,
     ]);
     if (setting?.mode !== "on") return json({ off: true });
 

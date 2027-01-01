@@ -311,7 +311,6 @@ Deno.serve(async (req) => {
           qbEnvironment,
           qbApiBaseUrl,
           qbRealmId: credRow?.qb_realm_id ?? null,
-          qbRefreshToken: credRow?.quickbooks_refresh_token ?? null,
           defaultCurrency,
           homeCurrency,
           entries,

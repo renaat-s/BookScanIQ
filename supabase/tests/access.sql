@@ -17,7 +17,7 @@ begin;
 select pg_temp.t('authenticated', :'a', 'first sign-in saves the Google connection', 'rows 1', $$select public.save_google_connection('g1')$$);
 select pg_temp.t('authenticated', :'a', 'second sign-in replaces it', 'rows 1', $$select public.save_google_connection('g2')$$);
 select pg_temp.t('authenticated', :'b', 'another user saves theirs', 'rows 1', $$select public.save_google_connection('gb')$$);
-select case when (select string_agg(google_refresh_token, ',' order by email) from public.user_credentials) = 'g2,gb' then 'ok   ' else 'FAIL ' end || 'each token landed in its own row';
+select case when (select string_agg(o.google_refresh_token, ',' order by c.email) from public.user_credentials c, public.open_connection(c.user_id) o) = 'g2,gb' then 'ok   ' else 'FAIL ' end || 'each token landed in its own row';
 select pg_temp.t('anon', '', 'signed-out visitor cannot save a connection', 'denied', $$select public.save_google_connection('x')$$);
 select pg_temp.t('authenticated', :'a', 'browser cannot read ' || c, 'denied', format('select %I from public.user_credentials', c)) from unnest(array['google_refresh_token','xero_refresh_token','quickbooks_refresh_token','*']) c where c <> '*';
 select pg_temp.t('authenticated', :'a', 'browser cannot select every column', 'denied', 'select * from public.user_credentials');

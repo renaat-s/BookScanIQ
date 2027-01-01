@@ -1,6 +1,7 @@
 // The whole upload path: the real upload-receipt function, the patched "Invoice IQ V4" behind a real n8n webhook, and the
 // real update-scan-progress function, on a throwaway database. Google, OpenAI and the PDF reader are stand-ins; no live key is used.
-// Usage: node uploads.cjs   (after ../patch-accuracy.cjs). Same needs as run.cjs.
+// Usage: node uploads.cjs   (after ../patch-connection-keys.cjs). Same needs as run.cjs.
+const { VAULT } = require("./vault.cjs");
 const http = require("http"), fs = require("fs"), path = require("path"), crypto = require("crypto"), { execFileSync, spawn, spawnSync } = require("child_process");
 const repo = path.join(__dirname, "../../.."), T = path.join(__dirname, "t", "uploads");
 const PG = process.env.PG_BIN || "C:/Program Files/PostgreSQL/17/bin", N8N = process.env.N8N_DIR || path.join(process.env.APPDATA || "", "npm/node_modules/n8n");
@@ -42,7 +43,7 @@ const server = http.createServer((q, r) => {
       }
       if (u.includes("mistral")) { st.pdfReads++; const key = Buffer.from(j.document.document_url.split(",")[1], "base64").toString("latin1").match(/KEY-\w+/)?.[0]; return s({ pages: [{ index: 0, markdown: key + (st.texts[key] || "") }] }); }
       if (/oauth2|identity|oauth\.platform/.test(u)) return s({ access_token: "t", refresh_token: "n" });
-      if (u.includes("user_credentials")) return s([{ user_id: USER, google_refresh_token: "g", business_name: "Own Studio", user_spreadsheet_id: "sh", uncat_folder_id: "uncat", folder_mapping: { "2026_02_February_Expense": "feb" } }]);
+      if (/user_credentials|rpc\/open_connection/.test(u)) return s([{ user_id: USER, google_refresh_token: "g", business_name: "Own Studio", user_spreadsheet_id: "sh", uncat_folder_id: "uncat", folder_mapping: { "2026_02_February_Expense": "feb" } }]);
       if (u.includes("/upload/drive")) {
         const p = b.split(/--bookscaniq[^\r\n]*\r?\n?/).filter((x) => x.trim()), meta = JSON.parse(p[0].split("\r\n\r\n")[1]), data = Buffer.from(p[1].split("\r\n\r\n")[1].trim(), "base64");
         const f = { id: "file" + (st.drive.length + 1), ...meta, md5Checksum: crypto.createHash("md5").update(data).digest("hex"), mimeType: "x" }; st.drive.push(f); return s(f);
@@ -63,6 +64,7 @@ const server = http.createServer((q, r) => {
   let live;
   try {
     await sql(`create role anon; create role authenticated; create role service_role bypassrls; create schema auth; create schema extensions;
+      ${VAULT}
       create table auth.users (id uuid primary key, email text, raw_user_meta_data jsonb, created_at timestamptz default now());
       create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('test.uid', true), '')::uuid $$;
       create function auth.role() returns text language sql stable as $$ select current_user::text $$;
@@ -81,7 +83,7 @@ const server = http.createServer((q, r) => {
     await new Promise((r) => server.listen(PORT, "127.0.0.1", r));
 
     // The upload branch only, with its real webhook. Exports to Xero and QuickBooks are covered by run.cjs.
-    const w = [].concat(JSON.parse(fs.readFileSync(path.join(__dirname, "../out/accuracy-fixes/Invoice IQ V4 - accuracy fixes.json"), "utf8")))[0], names = new Set(), todo = ["H0 Invoice Document Receiver"], nodes = [], connections = {};
+    const w = [].concat(JSON.parse(fs.readFileSync(path.join(__dirname, "../out/connection-keys/Invoice IQ V4 - connection keys.json"), "utf8")))[0], names = new Set(), todo = ["H0 Invoice Document Receiver"], nodes = [], connections = {};
     while (todo.length) {
       const n = todo.pop(); if (names.has(n) || /^[FI]-1/.test(n)) continue; names.add(n);
       const x = structuredClone(w.nodes.find((y) => y.name === n)); delete x.credentials; nodes.push(x);

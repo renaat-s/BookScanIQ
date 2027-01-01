@@ -29,7 +29,7 @@ Deno.serve(async (req) => {
     if (settingError) throw settingError;
     if (!RECORDS(setting?.mode)) return json({ recorded: 0, off: true });
 
-    const { data: creds, error: credsError } = await admin.from("user_credentials").select("default_currency, google_refresh_token, business_name").eq("user_id", userId).maybeSingle();
+    const { data: creds, error: credsError } = await admin.rpc("open_connection", { owner: userId }).select("default_currency, google_refresh_token, business_name").maybeSingle();
     if (credsError) throw credsError;
     const defaultCurrency = (creds?.default_currency || "GBP").toUpperCase(), now = new Date().toISOString();
 
