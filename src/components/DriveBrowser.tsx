@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -30,6 +30,8 @@ interface FolderResp {
   rootFolderId: string | null;
 }
 
+type Path = { id: string; name: string }[];
+
 const isFolder = (m: string) => m === "application/vnd.google-apps.folder";
 
 const iconFor = (m: string) => {
@@ -46,10 +48,11 @@ const previewUrlFor = (f: DriveFile) =>
     : `https://drive.google.com/file/d/${f.id}/preview`;
 
 const DriveBrowser = ({ rootFolderId }: { rootFolderId: string }) => {
-  const [stack, setStack] = useState<{ id: string; name: string }[]>([
+  const [stack, setStack] = useState<Path>([
     { id: rootFolderId, name: "BookScanIQ" },
   ]);
-  const [data, setData] = useState<FolderResp | null>(null);
+  // The list stays on screen while the next folder loads, so it remembers which folder it belongs to.
+  const [shown, setShown] = useState<{ path: Path; data: FolderResp } | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [preview, setPreview] = useState<DriveFile | null>(null);
@@ -57,32 +60,38 @@ const DriveBrowser = ({ rootFolderId }: { rootFolderId: string }) => {
   const [deleting, setDeleting] = useState(false);
 
   const currentId = stack[stack.length - 1].id;
+  const data = shown?.data ?? null;
+  const outdated = !!shown && shown.path[shown.path.length - 1].id !== currentId;
+  const lastLoad = useRef(0);
 
-  const load = useCallback(async (folderId: string) => {
+  const load = useCallback(async (path: Path) => {
+    const mine = ++lastLoad.current;
     setLoading(true);
     setError(null);
     try {
       const { data, error } = await supabase.functions.invoke("drive-browse", {
-        body: { folderId },
+        body: { folderId: path[path.length - 1].id },
       });
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
-      setData(data as FolderResp);
+      // A slow answer for a folder the user has already left is ignored.
+      if (mine === lastLoad.current) setShown({ path, data: data as FolderResp });
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to load folder");
+      if (mine === lastLoad.current) setError(e instanceof Error ? e.message : "Failed to load folder");
     } finally {
-      setLoading(false);
+      if (mine === lastLoad.current) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    load(currentId);
-  }, [currentId, load]);
+    load(stack);
+  }, [stack, load]);
 
   const openFolder = (f: DriveFile) => {
-    setStack((s) => [...s, { id: f.id, name: f.name }]);
+    // Opened from the list on screen, so clicking again while it loads can't add it twice.
+    if (f.id !== currentId) setStack([...(shown?.path ?? stack), { id: f.id, name: f.name }]);
   };
-  const goTo = (i: number) => setStack((s) => s.slice(0, i + 1));
+  const goTo = (i: number) => i < stack.length - 1 && setStack((s) => s.slice(0, i + 1));
   const goUp = () => stack.length > 1 && setStack((s) => s.slice(0, -1));
 
   const handleDelete = async () => {
@@ -96,7 +105,7 @@ const DriveBrowser = ({ rootFolderId }: { rootFolderId: string }) => {
       if (resp?.error) throw new Error(resp.error);
       toast({ title: "Deleted", description: `"${toDelete.name}" moved to Drive Trash.` });
       setToDelete(null);
-      await load(currentId);
+      await load(stack);
     } catch (e) {
       toast({
         title: "Delete failed",
@@ -118,12 +127,12 @@ const DriveBrowser = ({ rootFolderId }: { rootFolderId: string }) => {
         <div className="flex items-center gap-1">
           <Button
             variant="ghost" size="sm" className="gap-1.5"
-            onClick={() => load(currentId)} disabled={loading}
+            onClick={() => load(stack)} disabled={loading}
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
             Refresh
           </Button>
-          {data?.folder?.webViewLink && (
+          {!outdated && data?.folder?.webViewLink && (
             <a href={data.folder.webViewLink} target="_blank" rel="noreferrer">
               <Button variant="ghost" size="sm" className="gap-1.5">
                 Open in Drive <ExternalLink className="w-3.5 h-3.5" />
@@ -163,12 +172,12 @@ const DriveBrowser = ({ rootFolderId }: { rootFolderId: string }) => {
         </div>
       )}
 
-      <div className="rounded-lg border border-border/60 overflow-hidden bg-background/40">
-        {loading && !data ? (
+      <div className="rounded-lg border border-border/60 overflow-hidden bg-background/40" aria-busy={loading}>
+        {loading && (!data || outdated) ? (
           <div className="py-16 flex items-center justify-center">
             <Loader2 className="w-5 h-5 animate-spin text-primary" />
           </div>
-        ) : !data || data.files.length === 0 ? (
+        ) : error && (!data || outdated) ? null : !data || data.files.length === 0 ? (
           <div className="py-16 text-center text-sm text-muted-foreground">
             This folder is empty.
           </div>
