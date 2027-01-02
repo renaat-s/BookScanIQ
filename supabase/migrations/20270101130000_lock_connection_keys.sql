@@ -27,19 +27,18 @@ END $$;
 
 REVOKE ALL ON FUNCTION public.lock_connection_key(uuid, text, text), public.lock_connection_keys() FROM PUBLIC, anon, authenticated, service_role;
 
--- No key may be renewed between being read and being locked.
-LOCK TABLE public.user_credentials IN SHARE ROW EXCLUSIVE MODE;
-
-DROP TRIGGER IF EXISTS lock_connection_keys ON public.user_credentials;
-CREATE TRIGGER lock_connection_keys
-  BEFORE INSERT OR UPDATE OF google_refresh_token, xero_refresh_token, quickbooks_refresh_token ON public.user_credentials
-  FOR EACH ROW EXECUTE FUNCTION public.lock_connection_keys();
-
 -- Locks the keys already stored, then opens each one again. If any differs, all of this is undone.
+-- One block, because Supabase adds no BEGIN and COMMIT around a migration, and LOCK TABLE is refused without them.
 DO $$
 DECLARE
   r record;
 BEGIN
+  -- No key may be renewed between being read and being locked.
+  LOCK TABLE public.user_credentials IN SHARE ROW EXCLUSIVE MODE;
+  DROP TRIGGER IF EXISTS lock_connection_keys ON public.user_credentials;
+  CREATE TRIGGER lock_connection_keys
+    BEFORE INSERT OR UPDATE OF google_refresh_token, xero_refresh_token, quickbooks_refresh_token ON public.user_credentials
+    FOR EACH ROW EXECUTE FUNCTION public.lock_connection_keys();
   FOR r IN SELECT user_id, google_refresh_token AS g, xero_refresh_token AS x, quickbooks_refresh_token AS q FROM public.user_credentials LOOP
     UPDATE public.user_credentials SET google_refresh_token = r.g, xero_refresh_token = r.x, quickbooks_refresh_token = r.q WHERE user_id = r.user_id;
     IF NOT EXISTS (SELECT 1 FROM public.open_connection(r.user_id) o WHERE o.google_refresh_token IS NOT DISTINCT FROM public.open_connection_key(r.user_id, 'google', r.g)

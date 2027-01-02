@@ -53,7 +53,10 @@ const file = (f) => fs.readFileSync(path.join(root, f), "utf8");
     await sql("update vault.secrets set name = 'away' where name = 'connection_key'");
     ok("without the vault key nothing is locked", /missing from the vault/.test(await fails("begin;" + file(LOCK) + ";commit;")) && same(await stored(A), first) && !(await sql("select 1 from pg_trigger where tgname = 'lock_connection_keys'")).length);
     await sql("update vault.secrets set name = 'connection_key' where name = 'away'");
-    await sql(file(LOCK));
+    // Supabase sends a migration one statement at a time, without BEGIN and COMMIT.
+    const steps = file(LOCK).match(/(?:\$\$[\s\S]*?\$\$|--[^\n]*|\/\*[\s\S]*?\*\/|[^;])+;/g), refused = [];
+    for (const s of steps) { const e = await fails(s); if (e) refused.push(e); }
+    ok("it installs the way Supabase runs it", steps.length === 4 && !refused.length, [steps.length, refused]);
     const now = await stored(A);
     ok("every stored key is locked", [now.g, now.x, now.q].every(locked) && locked((await stored(B)).g), now.g);
     ok("nothing readable is left in the row", !/Google-token|xero-x|RT1-/.test(JSON.stringify(await sql("select * from user_credentials"))));
